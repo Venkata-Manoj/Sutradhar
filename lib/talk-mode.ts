@@ -1,6 +1,7 @@
 export type TalkState =
   | "idle"
   | "listening"
+  | "paused"
   | "transcribing"
   | "thinking"
   | "speaking"
@@ -8,6 +9,8 @@ export type TalkState =
 
 export type TalkEvent =
   | "START"
+  | "PAUSE"
+  | "RESUME"
   | "STOP"
   | "SILENCE"
   | "MAX_DURATION"
@@ -34,9 +37,15 @@ export function transitionTalkState(state: TalkState, event: TalkEvent): TalkSta
       if (event === "START") return "listening";
       return state;
     case "listening":
+      if (event === "PAUSE") return "paused";
       if (event === "STOP" || event === "SILENCE" || event === "MAX_DURATION") {
         return "transcribing";
       }
+      if (event === "ERROR") return "error";
+      return state;
+    case "paused":
+      if (event === "RESUME") return "listening";
+      if (event === "STOP") return "transcribing";
       if (event === "ERROR") return "error";
       return state;
     case "transcribing":

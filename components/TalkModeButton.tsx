@@ -11,7 +11,7 @@ import {
   type TalkState,
 } from "@/lib/talk-mode";
 import { isAllowedLanguageId, OUTPUT_LANGUAGES } from "@/lib/languages";
-import { MicIcon, StopIcon } from "./Icons";
+import { MicIcon, PauseIcon, PlayIcon, StopIcon } from "./Icons";
 
 function mapBcp47ToLangId(code?: string): string | undefined {
   if (!code) return undefined;
@@ -27,6 +27,7 @@ export function TalkModeButton({
   onBargeIn,
   onStopAll,
   onTranscriptSubmit,
+  onTranscriptDraft,
   onUnauthorized,
   relistenTrigger,
 }: {
@@ -36,6 +37,7 @@ export function TalkModeButton({
   onBargeIn: () => void;
   onStopAll: () => void;
   onTranscriptSubmit: (transcript: string, detectedLanguageId?: string) => void;
+  onTranscriptDraft?: (transcript: string, detectedLanguageId?: string) => void;
   onUnauthorized?: () => void;
   /** Incremented by parent when Bulbul playback finishes cleanly. */
   relistenTrigger: number;
@@ -44,22 +46,43 @@ export function TalkModeButton({
   const [level, setLevel] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [conversationMode, setConversationMode] = useState(false);
+  // Auto-send is OFF by default and resets to OFF whenever voice mode turns off
+  const [autoSend, setAutoSend] = useState(false);
 
   const talkStateRef = useRef<TalkState>("idle");
+  const autoSendRef = useRef(false);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number>(0);
   const maxTimerRef = useRef<number>(0);
+  const elapsedBeforePauseRef = useRef<number>(0);
+  const segmentStartRef = useRef<number>(0);
   const chunksRef = useRef<BlobPart[]>([]);
   const cancelledRef = useRef(false);
   const emptyTurnsRef = useRef(0);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const lastRelistenRef = useRef(relistenTrigger);
 
+  useEffect(() => {
+    autoSendRef.current = autoSend;
+  }, [autoSend]);
+
   const setState = useCallback((next: TalkState) => {
     talkStateRef.current = next;
     setTalkState(next);
+  }, []);
+
+  const resetAutoSendOff = useCallback(() => {
+    autoSendRef.current = false;
+    setAutoSend(false);
+  }, []);
+
+  const clearMaxTimer = useCallback(() => {
+    if (maxTimerRef.current) {
+      window.clearTimeout(maxTimerRef.current);
+      maxTimerRef.current = 0;
+    }
   }, []);
 
   const cleanupMedia = useCallback(() => {
@@ -67,10 +90,7 @@ export function TalkModeButton({
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = 0;
     }
-    if (maxTimerRef.current) {
-      window.clearTimeout(maxTimerRef.current);
-      maxTimerRef.current = 0;
-    }
+    clearMaxTimer();
     if (audioCtxRef.current) {
       audioCtxRef.current.close().catch(() => {});
       audioCtxRef.current = null;
@@ -80,8 +100,10 @@ export function TalkModeButton({
       mediaStreamRef.current = null;
     }
     recorderRef.current = null;
+    elapsedBeforePauseRef.current = 0;
+    segmentStartRef.current = 0;
     setLevel(0);
-  }, []);
+  }, [clearMaxTimer]);
 
   const stopRecording = useCallback(() => {
     const rec = recorderRef.current;
@@ -92,20 +114,64 @@ export function TalkModeButton({
     }
   }, [cleanupMedia]);
 
+  const armMaxDurationTimer = useCallback(() => {
+    clearMaxTimer();
+    segmentStartRef.current = Date.now();
+    const remaining = Math.max(250, MAX_TALK_DURATION_MS - elapsedBeforePauseRef.current);
+    maxTimerRef.current = window.setTimeout(() => {
+      if (talkStateRef.current === "listening") {
+        setState(transitionTalkState(talkStateRef.current, "MAX_DURATION"));
+        stopRecording();
+      }
+    }, remaining);
+  }, [clearMaxTimer, setState, stopRecording]);
+
   const cancelAll = useCallback(() => {
     cancelledRef.current = true;
     stopRecording();
     cleanupMedia();
     setErrorMsg(null);
+    setConversationMode(false);
+    // Reset auto-send OFF when voice mode is turned off
+    resetAutoSendOff();
     setState(transitionTalkState(talkStateRef.current, "CANCEL"));
     onStopAll();
-  }, [cleanupMedia, onStopAll, setState, stopRecording]);
+  }, [cleanupMedia, onStopAll, resetAutoSendOff, setState, stopRecording]);
+
+  const togglePause = useCallback(() => {
+    const rec = recorderRef.current;
+    if (!rec) return;
+
+    if (talkStateRef.current === "listening" && rec.state === "recording") {
+      elapsedBeforePauseRef.current += Date.now() - segmentStartRef.current;
+      clearMaxTimer();
+      try {
+        rec.pause();
+      } catch {
+        // Browser may not support MediaRecorder.pause
+      }
+      setLevel(0);
+      setState(transitionTalkState(talkStateRef.current, "PAUSE"));
+      return;
+    }
+
+    if (talkStateRef.current === "paused") {
+      try {
+        if (rec.state === "paused") rec.resume();
+      } catch {
+        // Ignore resume failure
+      }
+      setState(transitionTalkState(talkStateRef.current, "RESUME"));
+      armMaxDurationTimer();
+    }
+  }, [armMaxDurationTimer, clearMaxTimer, setState]);
 
   const startListening = useCallback(async () => {
     setErrorMsg(null);
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setErrorMsg("Microphone is not supported in this browser.");
       setState("error");
+      resetAutoSendOff();
       return;
     }
 
@@ -114,11 +180,13 @@ export function TalkModeButton({
       mediaStreamRef.current = stream;
       chunksRef.current = [];
       cancelledRef.current = false;
+      elapsedBeforePauseRef.current = 0;
       setState("listening");
 
-      // Web Audio RMS silence detector (1.5s silence auto-stop)
+      // Web Audio RMS silence detector (auto-stops only when Auto-send is ticked!)
       const AudioCtx =
-        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         const ctx = new AudioCtx();
         audioCtxRef.current = ctx;
@@ -131,7 +199,16 @@ export function TalkModeButton({
         let lastLoudMs = Date.now();
 
         const monitor = () => {
-          if (talkStateRef.current !== "listening") return;
+          if (talkStateRef.current !== "listening" && talkStateRef.current !== "paused") {
+            return;
+          }
+          if (talkStateRef.current === "paused") {
+            // Reset silence clock while paused so resuming never cuts off abruptly
+            lastLoudMs = Date.now();
+            setLevel(0);
+            rafRef.current = window.requestAnimationFrame(monitor);
+            return;
+          }
           analyser.getFloatTimeDomainData(buf);
           const rms = computeRmsLevel(buf);
           setLevel(Math.min(1, rms * 10));
@@ -139,7 +216,11 @@ export function TalkModeButton({
           if (rms >= SILENCE_RMS_THRESHOLD) {
             heardSpeech = true;
             lastLoudMs = now;
-          } else if (heardSpeech && now - lastLoudMs >= SILENCE_TIMEOUT_MS) {
+          } else if (
+            autoSendRef.current &&
+            heardSpeech &&
+            now - lastLoudMs >= SILENCE_TIMEOUT_MS
+          ) {
             setState(transitionTalkState(talkStateRef.current, "SILENCE"));
             stopRecording();
             return;
@@ -166,8 +247,10 @@ export function TalkModeButton({
         const blobParts = [...chunksRef.current];
         const wasCancelled = cancelledRef.current;
         const usedMime = recorder.mimeType || "audio/webm";
+        const shouldAutoSend = autoSendRef.current;
         cleanupMedia();
         if (wasCancelled) {
+          resetAutoSendOff();
           setState("idle");
           return;
         }
@@ -177,6 +260,7 @@ export function TalkModeButton({
           setState("error");
           if (emptyTurnsRef.current >= MAX_EMPTY_CONVERSATION_TURNS) {
             setConversationMode(false);
+            resetAutoSendOff();
           }
           return;
         }
@@ -210,45 +294,68 @@ export function TalkModeButton({
               setState("error");
               if (emptyTurnsRef.current >= MAX_EMPTY_CONVERSATION_TURNS) {
                 setConversationMode(false);
+                resetAutoSendOff();
               }
               return;
             }
 
             emptyTurnsRef.current = 0;
-            setState(transitionTalkState(talkStateRef.current, "TRANSCRIPT_OK"));
             const detectedLang = languageLocked ? undefined : mapBcp47ToLangId(data.languageCode);
-            onTranscriptSubmit(transcript, detectedLang);
+
+            if (shouldAutoSend || conversationMode) {
+              setState(transitionTalkState(talkStateRef.current, "TRANSCRIPT_OK"));
+              onTranscriptSubmit(transcript, detectedLang);
+            } else {
+              // Put transcript into composer for review without auto-sending
+              if (onTranscriptDraft) {
+                onTranscriptDraft(transcript, detectedLang);
+              } else {
+                onTranscriptSubmit(transcript, detectedLang);
+              }
+              resetAutoSendOff();
+              setState("idle");
+            }
           } catch (err) {
             setErrorMsg(err instanceof Error ? err.message : "Speech recognition failed.");
             setState("error");
+            resetAutoSendOff();
           }
         })();
       };
 
       recorder.start();
-      maxTimerRef.current = window.setTimeout(() => {
-        if (talkStateRef.current === "listening") {
-          setState(transitionTalkState(talkStateRef.current, "MAX_DURATION"));
-          stopRecording();
-        }
-      }, MAX_TALK_DURATION_MS);
+      armMaxDurationTimer();
     } catch {
       cleanupMedia();
       setErrorMsg("Microphone access was denied. Allow mic permission and tap Talk to retry.");
       setState("error");
+      resetAutoSendOff();
     }
-  }, [cleanupMedia, languageLocked, onTranscriptSubmit, onUnauthorized, setState, stopRecording]);
+  }, [
+    armMaxDurationTimer,
+    cleanupMedia,
+    conversationMode,
+    languageLocked,
+    onTranscriptDraft,
+    onTranscriptSubmit,
+    onUnauthorized,
+    resetAutoSendOff,
+    setState,
+    stopRecording,
+  ]);
 
-  // Sync external thinking/speaking states cleanly
+  // Sync external thinking/speaking states and turn off Auto-send when voice mode finishes idle
   useEffect(() => {
     if (isSpeaking && (talkStateRef.current === "thinking" || talkStateRef.current === "idle")) {
       setState("speaking");
     } else if (!isSpeaking && !isThinking && talkStateRef.current === "speaking") {
       setState("idle");
+      if (!conversationMode) resetAutoSendOff();
     } else if (!isThinking && !isSpeaking && talkStateRef.current === "thinking") {
       setState("idle");
+      if (!conversationMode) resetAutoSendOff();
     }
-  }, [isSpeaking, isThinking, setState]);
+  }, [conversationMode, isSpeaking, isThinking, resetAutoSendOff, setState]);
 
   // Conversation mode auto-relisten after answer finishes playing
   useEffect(() => {
@@ -256,9 +363,11 @@ export function TalkModeButton({
       lastRelistenRef.current = relistenTrigger;
       if (conversationMode && emptyTurnsRef.current < MAX_EMPTY_CONVERSATION_TURNS) {
         void startListening();
+      } else if (!conversationMode) {
+        resetAutoSendOff();
       }
     }
-  }, [conversationMode, relistenTrigger, startListening]);
+  }, [conversationMode, relistenTrigger, resetAutoSendOff, startListening]);
 
   // Wake Lock API while conversation mode is active
   useEffect(() => {
@@ -290,7 +399,7 @@ export function TalkModeButton({
       void startListening();
       return;
     }
-    if (talkState === "listening") {
+    if (talkState === "listening" || talkState === "paused") {
       setState(transitionTalkState(talkState, "STOP"));
       stopRecording();
       return;
@@ -300,8 +409,9 @@ export function TalkModeButton({
     }
   }
 
+  const isRecordingPhase = talkState === "listening" || talkState === "paused";
   const activeBusy =
-    talkState === "listening" ||
+    isRecordingPhase ||
     talkState === "transcribing" ||
     talkState === "thinking" ||
     talkState === "speaking" ||
@@ -310,14 +420,18 @@ export function TalkModeButton({
 
   const statusLabel =
     talkState === "listening"
-      ? "Listening… tap to send"
-      : talkState === "transcribing"
-        ? "Transcribing…"
-        : isThinking || talkState === "thinking"
-          ? "Thinking…"
-          : isSpeaking || talkState === "speaking"
-            ? "Speaking… tap Talk to interrupt"
-            : "Hands-free Talk";
+      ? autoSend
+        ? "Listening… auto-sends on pause"
+        : "Listening… tap Send when done"
+      : talkState === "paused"
+        ? "Paused · tap Resume or Send"
+        : talkState === "transcribing"
+          ? "Transcribing…"
+          : isThinking || talkState === "thinking"
+            ? "Thinking…"
+            : isSpeaking || talkState === "speaking"
+              ? "Speaking… tap Talk to interrupt"
+              : "Hands-free Talk";
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-3">
@@ -332,16 +446,26 @@ export function TalkModeButton({
         <button
           type="button"
           onClick={handleTapTalk}
-          aria-label={talkState === "listening" ? "Stop listening and send" : "Start hands-free Talk mode"}
+          aria-label={
+            isRecordingPhase
+              ? autoSend
+                ? "Stop listening and send"
+                : "Stop listening and put text in box"
+              : "Start hands-free Talk mode"
+          }
           className={`relative flex h-16 w-16 cursor-pointer items-center justify-center rounded-full text-xs font-semibold shadow-sm transition-transform active:scale-95 ${
             talkState === "listening"
               ? "bg-[#b81514] text-white"
-              : "bg-[#4250d5] text-white hover:bg-[#3333cc]"
+              : talkState === "paused"
+                ? "bg-[#a5460f] text-white"
+                : "bg-[#4250d5] text-white hover:bg-[#3333cc]"
           }`}
         >
           <span className="flex flex-col items-center gap-0.5 leading-none">
             <MicIcon className="h-5 w-5" />
-            <span className="text-[10px]">{talkState === "listening" ? "Send" : "Talk"}</span>
+            <span className="text-[10px]">
+              {isRecordingPhase ? (autoSend ? "Send" : "Done") : "Talk"}
+            </span>
           </span>
         </button>
       </div>
@@ -351,6 +475,28 @@ export function TalkModeButton({
           <span className="text-xs font-semibold text-[var(--ink-primary)]" aria-live="polite">
             {statusLabel}
           </span>
+
+          {isRecordingPhase && (
+            <button
+              type="button"
+              onClick={togglePause}
+              aria-label={talkState === "paused" ? "Resume voice recording" : "Pause voice recording"}
+              className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 text-[11px] font-medium text-[var(--ink-primary)] hover:border-[var(--sarvam-blue)]"
+            >
+              {talkState === "paused" ? (
+                <>
+                  <PlayIcon className="h-2.5 w-2.5" />
+                  <span>Resume</span>
+                </>
+              ) : (
+                <>
+                  <PauseIcon className="h-2.5 w-2.5" />
+                  <span>Pause</span>
+                </>
+              )}
+            </button>
+          )}
+
           {activeBusy && (
             <button
               type="button"
@@ -365,7 +511,10 @@ export function TalkModeButton({
 
         {/* Live mic level meter while listening */}
         {talkState === "listening" && (
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]" aria-hidden="true">
+          <div
+            className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]"
+            aria-hidden="true"
+          >
             <div
               className="h-full rounded-full bg-[#b81514] transition-all duration-75"
               style={{ width: `${Math.max(8, Math.round(level * 100))}%` }}
@@ -373,18 +522,34 @@ export function TalkModeButton({
           </div>
         )}
 
-        <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--ink-secondary)]">
-          <input
-            type="checkbox"
-            checked={conversationMode}
-            onChange={(e) => {
-              emptyTurnsRef.current = 0;
-              setConversationMode(e.target.checked);
-            }}
-            className="h-3.5 w-3.5 accent-[var(--sarvam-blue)]"
-          />
-          <span>Conversation mode (auto-listen after reply)</span>
-        </label>
+        {/* User-controlled Pause/Auto-send & Conversation mode checkboxes */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--ink-secondary)]">
+            <input
+              type="checkbox"
+              checked={autoSend}
+              onChange={(e) => {
+                autoSendRef.current = e.target.checked;
+                setAutoSend(e.target.checked);
+              }}
+              className="h-3.5 w-3.5 accent-[var(--sarvam-blue)]"
+            />
+            <span>Auto-send on silence (resets off after voice mode)</span>
+          </label>
+
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--ink-secondary)]">
+            <input
+              type="checkbox"
+              checked={conversationMode}
+              onChange={(e) => {
+                emptyTurnsRef.current = 0;
+                setConversationMode(e.target.checked);
+              }}
+              className="h-3.5 w-3.5 accent-[var(--sarvam-blue)]"
+            />
+            <span>Conversation mode</span>
+          </label>
+        </div>
 
         {errorMsg && (
           <p className="text-[11px] font-medium text-[var(--error-text)]">{errorMsg}</p>

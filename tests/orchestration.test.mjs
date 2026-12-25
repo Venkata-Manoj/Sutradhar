@@ -975,8 +975,11 @@ test("J0: global OCR cache key ignores language/contentType and recovers with no
   assert.equal(Boolean(recovered.ocrText.trim()), true);
 });
 
-test("J: Talk mode state machine handles full flow, barge-in, and cancel at every step", () => {
+test("J: Talk mode state machine handles full flow, pause/resume, barge-in, and cancel at every step", () => {
   assert.equal(transitionTalkState("idle", "START"), "listening");
+  assert.equal(transitionTalkState("listening", "PAUSE"), "paused");
+  assert.equal(transitionTalkState("paused", "RESUME"), "listening");
+  assert.equal(transitionTalkState("paused", "STOP"), "transcribing");
   assert.equal(transitionTalkState("listening", "SILENCE"), "transcribing");
   assert.equal(transitionTalkState("transcribing", "TRANSCRIPT_OK"), "thinking");
   assert.equal(transitionTalkState("thinking", "SPEAK_START"), "speaking");
@@ -984,7 +987,7 @@ test("J: Talk mode state machine handles full flow, barge-in, and cancel at ever
   // Barge-in
   assert.equal(transitionTalkState("speaking", "BARGE_IN"), "listening");
   // Cancel from every active stage
-  for (const st of ["listening", "transcribing", "thinking", "speaking", "error"]) {
+  for (const st of ["listening", "paused", "transcribing", "thinking", "speaking", "error"]) {
     assert.equal(transitionTalkState(st, "CANCEL"), "idle");
   }
   assert.equal(computeRmsLevel([0, 0, 0, 0]), 0);

@@ -2743,6 +2743,15 @@ export function OmniComposer() {
                     overrideLanguageId: detectedLangId,
                   });
                 }}
+                onTranscriptDraft={(transcript, detectedLangId) => {
+                  if (detectedLangId && !languageLocked) {
+                    setOutputLanguageId(detectedLangId);
+                  }
+                  setQuestion((prev) =>
+                    prev.trim() ? `${prev.trim()} ${transcript}` : transcript
+                  );
+                  textareaRef.current?.focus({ preventScroll: true });
+                }}
                 onUnauthorized={() => setNeedsUnlock(true)}
               />
 
