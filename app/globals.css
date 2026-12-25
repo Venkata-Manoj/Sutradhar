@@ -33,6 +33,7 @@
 html {
   scroll-behavior: smooth;
   scrollbar-color: #c9c4b8 #faf9f6;
+  overflow-x: clip;
 }
 
 body {
@@ -40,6 +41,24 @@ body {
   color: var(--ink-primary);
   font-family: var(--font-sans), sans-serif;
   text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+button,
+a,
+select,
+input,
+textarea {
+  touch-action: manipulation;
+}
+
+.tap-target {
+  touch-action: manipulation;
+}
+
+.below-fold {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 600px;
 }
 
 h1,
@@ -199,7 +218,7 @@ a {
 @keyframes stage-enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -208,7 +227,7 @@ a {
 }
 
 .animate-stage-enter {
-  animation: stage-enter 280ms var(--ease-out-expo) both;
+  animation: stage-enter 200ms var(--ease-out-expo) both;
 }
 
 @keyframes caret-blink {
@@ -289,6 +308,38 @@ a {
 
 .pipeline-col:hover .col-icon {
   transform: translateY(-3px) scale(1.06);
+}
+
+.persona-response-surface {
+  --p-font-size: 15.5px;
+  --p-line-height: 1.7;
+  --p-pad: 1.25rem;
+  --p-gap: 0.75rem;
+  font-size: var(--p-font-size);
+  line-height: var(--p-line-height);
+  padding: var(--p-pad);
+}
+
+.persona-response-surface[data-font-scale="compact"] {
+  --p-font-size: 14.5px;
+}
+
+.persona-response-surface[data-font-scale="comfortable"] {
+  --p-font-size: 16.5px;
+}
+
+.persona-response-surface[data-density="tight"] {
+  --p-pad: 1rem;
+  --p-line-height: 1.6;
+}
+
+.persona-response-surface[data-density="relaxed"] {
+  --p-pad: 1.375rem;
+  --p-line-height: 1.8;
+}
+
+.persona-response-surface[data-contrast="high"] {
+  color: #0b0b0a;
 }
 
 @media (prefers-reduced-motion: reduce) {

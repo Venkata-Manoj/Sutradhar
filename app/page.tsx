@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   ArrowDownIcon,
   ArrowRightIcon,
@@ -13,139 +14,120 @@ import { OmniComposer } from "@/components/OmniComposer";
 import { ScrollSpectrumBar } from "@/components/ScrollSpectrumBar";
 import { TryPersonaButton } from "@/components/TryPersonaButton";
 import { PERSONA_CONFIGS } from "@/config/personas";
+import { OUTPUT_LANGUAGES } from "@/lib/languages";
 import { PERSONA_LIST } from "@/lib/personas-meta";
 
 const PIPELINE_STAGES = [
   {
     name: "Sarvam Vision",
-    role: "Multimodal Ingestion",
+    role: "On-Demand Reading",
     detail:
-      "Parses book pages, scanned bills, receipts, and multi-page PDFs into clean reading-order Markdown across 22 Indian languages and English.",
+      "Runs only when a new image or PDF arrives, cached by SHA-256 hash. Returns extracted text, cues, and explicit uncertainty notes.",
     metric: "doc-ai/v1/job/parse",
     Icon: EyeScanIcon,
   },
   {
-    name: "Sarvam Prism",
-    role: "Calibrated Routing & Eval",
+    name: "Controlled Router",
+    role: "Rules Before Models",
     detail:
-      "Returns structured probability distributions across all five persona modes in a single synchronous pass—no brittle prompt parsing required.",
-    metric: "POST /v2/systemone",
+      "Applies user lock, then explicit style requests, then session rules with cooldown. Calls Sarvam Prism only when auto-routing needs it.",
+    metric: "lib/persona-router.ts",
     Icon: RouteIcon,
   },
   {
     name: "Sarvam 105B",
-    role: "Dynamic Persona Reasoning",
+    role: "One Call Per Turn",
     detail:
-      "Streams grounded, code-mixed responses in Hinglish, Tanglish, or native Indic scripts alongside UI-adaptation headers and dialogue cues.",
+      "Streams answers while keeping full conversation history, cached image context, and chosen language across style switches.",
     metric: "sarvam-105b-conversations",
     Icon: SparkReasonIcon,
   },
   {
-    name: "Sarvam's latest TTS model",
-    role: "Expressive Voice Output",
+    name: "Sarvam's Latest TTS model + Eval",
+    role: "Ordered Audio & Check",
     detail:
-      "Synthesizes sentence-chunked replies with distinct voices, natural pacing, and emotion tags—including two-voice podcast debates.",
-    metric: "POST /text-to-speech/stream",
+      "Plays sentence chunks in order and changes voices only between replies. Falls back to text on errors. Prism evaluation runs asynchronously.",
+    metric: "/api/tts /api/evaluate",
     Icon: VolumeIcon,
   },
 ];
 
 const PERSONA_ROWS = PERSONA_LIST.map((meta) => {
   const cfg = PERSONA_CONFIGS[meta.id];
-  const voices = cfg.secondaryVoicePreset
-    ? `${cfg.voicePreset.speaker} + ${cfg.secondaryVoicePreset.speaker}`
-    : cfg.voicePreset.speaker;
-  return { ...meta, voices };
+  return {
+    ...meta,
+    voice: cfg.voicePreset.speaker,
+    density: `${cfg.theme.fontScale} / ${cfg.theme.spacingDensity}`,
+  };
 });
 
 const ARCHITECTURE_LAYERS = [
   {
-    layer: "Client Workspace",
-    tech: "Next.js 15 App Router · React 19",
+    layer: "Versioned Personas",
+    tech: "config/personas.ts (v1.0.0)",
     responsibility:
-      "Drag-and-drop file composer, schema-driven persona theming, live SSE token stream, and sequential audio playback with text-only fallback.",
+      "Three versioned configs store instructions, constraints, style examples, voices for Sarvam's Latest TTS model, allowlisted theme tokens, and Prism rubrics.",
   },
   {
-    layer: "API Gateway",
-    tech: "Server-only Node.js Route Handlers",
+    layer: "Priority Routing",
+    tech: "lib/persona-router.ts + Prism",
     responsibility:
-      "Enforces 10 MB upload caps, correlation IDs, exponential retry/backoff, and strict isolation of SARVAM_API_KEY off the client bundle.",
+      "Enforces lock > explicit request > session rule > Prism threshold and cooldown, recording a plain reason for every turn.",
   },
   {
-    layer: "Vision Ingestion",
-    tech: "Sarvam Vision (Document AI Parse)",
+    layer: "Untrusted OCR Guard",
+    tech: "lib/visual-context.ts",
     responsibility:
-      "Creates async parse jobs, polls terminal status, and extracts structured Markdown/text from printed or scanned documents.",
+      "Wraps image text inside <untrusted_image_data> tags, flags injection patterns, forbids sensitive identity guesses, and falls back on timeouts.",
   },
   {
-    layer: "Routing & Guardrails",
-    tech: "Sarvam Prism (Decisions API)",
+    layer: "Bounded Sessions",
+    tech: "lib/session-store.ts (memory)",
     responsibility:
-      "Pre-generation persona selection with a 0.90 probability flag threshold; Phase 3 adds post-turn adherence, tone, and grounding scoring.",
+      "Stores cross-persona history, language preference, lock state, and SHA-256 visual cache with TTL and size limits.",
   },
   {
-    layer: "Reasoning Core",
-    tech: "Sarvam 105B (V2 Chat Completions)",
+    layer: "Ordered Audio Queue",
+    tech: "lib/audio-queue.ts + /api/tts",
     responsibility:
-      "Hydrates recent session turns, injects persona rules, strips internal OMNI_META directives, and streams spoken-ready text tokens.",
+      "Sequence-numbered chunks, instant abort on interrupt or switch, Play/Pause/Resume/Stop/Replay, FIFO server lock, and text fallback.",
   },
   {
-    layer: "Speech Synthesis",
-    tech: "Sarvam's latest TTS model",
+    layer: "Async Prism Eval",
+    tech: "lib/evaluator.ts + /api/evaluate",
     responsibility:
-      "Sanitizes to the 12 supported tags, chunks replies under 500 characters per call, and serializes in-flight synthesis to avoid 429 limits.",
-  },
-];
-
-const GATE_BENCHMARKS = [
-  {
-    fixture: "non-fiction-1.jpeg",
-    persona: "Socratic Debater",
-    accent: "#1d4ed8",
-    prob: "91.0%",
-    vision: "2,864 ms",
-    prism: "135 ms",
-    ttft: "217 ms",
-    tts: "210 ms / 199 ms",
-  },
-  {
-    fixture: "utility_bill.png",
-    persona: "FinePrint Auditor",
-    accent: "#b45309",
-    prob: "97.5%",
-    vision: "6,756 ms",
-    prism: "223 ms",
-    ttft: "325 ms",
-    tts: "195 ms",
-  },
-  {
-    fixture: "procrastination_rant.txt",
-    persona: "Interrupt Coach",
-    accent: "#be123c",
-    prob: "96.1%",
-    vision: "Text (1 ms)",
-    prism: "114 ms",
-    ttft: "153 ms",
-    tts: "196 ms",
+      "Checks persona consistency, tone, instruction adherence, and safety after the reply completes. Never alters prompts automatically.",
   },
 ];
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
-      {/* Top navigation */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--surface-canvas)]/92 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
-          <a href="#top" className="inline-flex items-center gap-2.5 text-[var(--ink-primary)]">
-            <GatewayMark className="h-7 w-7" />
-            <span className="font-[family-name:var(--font-display)] text-[16px] font-semibold tracking-tight">
-              Omni-Persona Engine
+    <div className="min-h-dvh bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+      <a
+        href="#studio"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[var(--ink-primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+      >
+        Skip to guide
+      </a>
+
+      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--surface-canvas)]/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-8">
+          <a
+            href="#top"
+            className="inline-flex min-h-[44px] items-center gap-2 text-[var(--ink-primary)]"
+          >
+            <GatewayMark className="h-6 w-6 shrink-0 sm:h-7 sm:w-7" />
+            <span className="font-[family-name:var(--font-display)] text-[15px] font-semibold tracking-tight sm:text-[16px]">
+              Omni Guide
             </span>
           </a>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-7 text-sm text-[var(--ink-secondary)] md:flex">
+          <nav
+            aria-label="Primary navigation"
+            className="hidden items-center gap-7 text-sm text-[var(--ink-secondary)] md:flex"
+          >
             <a href="#studio" className="transition-colors hover:text-[var(--ink-primary)]">
-              Studio
+              Guide
             </a>
             <a href="#pipeline" className="transition-colors hover:text-[var(--ink-primary)]">
               Pipeline
@@ -154,21 +136,16 @@ export default function HomePage() {
               Personas
             </a>
             <a href="#architecture" className="transition-colors hover:text-[var(--ink-primary)]">
-              Architecture
-            </a>
-            <a href="#benchmarks" className="transition-colors hover:text-[var(--ink-primary)]">
-              Benchmarks
+              Safety
             </a>
           </nav>
 
           <a
             href="#studio"
-            className="interactive-pill rounded-full bg-[var(--ink-primary)] px-4 py-2 text-xs font-medium text-white transition-opacity hover:opacity-88"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--ink-primary)] px-4 py-2 text-xs font-medium text-white transition-opacity duration-150 hover:opacity-88 active:scale-[0.98]"
           >
-            <span className="pill-inner gap-1.5">
-              <span>Try studio</span>
-              <ArrowRightIcon className="h-3.5 w-3.5" />
-            </span>
+            <span>Open guide</span>
+            <ArrowRightIcon className="h-3.5 w-3.5" />
           </a>
         </div>
         <ScrollSpectrumBar />
@@ -176,58 +153,48 @@ export default function HomePage() {
 
       <main id="top">
         {/* Hero */}
-        <section className="mx-auto max-w-6xl px-5 pb-14 pt-12 sm:px-8 sm:pt-16 lg:pt-20">
-          <div className="grid items-center gap-12 lg:grid-cols-12">
+        <section className="mx-auto max-w-6xl px-4 pb-10 pt-8 sm:px-8 sm:pb-12 sm:pt-14">
+          <div className="grid items-center gap-10 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <h1 className="max-w-[16ch] text-4xl font-semibold leading-[1.05] tracking-[-0.03em] text-[var(--ink-primary)] sm:text-5xl lg:text-[3.75rem]">
-                One pipeline. Five voices. Built for how India speaks.
+              <h1 className="max-w-[16ch] text-[2.25rem] font-semibold leading-[1.06] tracking-[-0.03em] text-[var(--ink-primary)] sm:text-5xl lg:text-[3.4rem]">
+                One guide. Three voices. Same context.
               </h1>
-              <p className="mt-6 max-w-[54ch] text-lg leading-[1.6] text-[var(--ink-secondary)]">
-                Upload a dense book page, a confusing restaurant bill, or a late-night Hinglish
-                rant. Omni-Persona Engine reads the input with Sarvam Vision, routes intent with
-                Sarvam Prism, reasons through Sarvam 105B, and answers aloud with Sarvam&apos;s
-                latest TTS model.
+              <p className="mt-4 max-w-[54ch] text-base leading-[1.6] text-[var(--ink-secondary)] sm:text-lg">
+                Upload a museum plaque, printed sign, or document page. Switch between detailed
+                notes, plain language, and short stories in 7 Indian languages without starting over.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-4">
+              <div className="mt-6 flex flex-wrap items-center gap-3">
                 <a
                   href="#studio"
-                  className="interactive-pill rounded-full bg-[var(--ink-primary)] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-88"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--ink-primary)] px-5 py-2.5 text-sm font-medium text-white transition-opacity duration-150 hover:opacity-88 active:scale-[0.98]"
                 >
-                  <span className="pill-inner">
-                    <span>Open live studio</span>
-                    <ArrowDownIcon className="h-4 w-4" />
-                  </span>
+                  <span>Try live guide</span>
+                  <ArrowDownIcon className="h-4 w-4" />
                 </a>
                 <a
                   href="#personas"
-                  className="interactive-pill rounded-full border border-[var(--border-strong)] bg-white px-5 py-3 text-sm font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-strong)] bg-white px-5 py-2.5 text-sm font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--surface-subtle)] active:scale-[0.98]"
                 >
-                  <span className="pill-inner">
-                    <span>Explore five personas</span>
-                  </span>
+                  <span>See 3 personas</span>
                 </a>
               </div>
 
-              <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-[var(--border-hairline)] pt-6 text-sm text-[var(--ink-secondary)]">
-                <div>
-                  <span className="font-mono-data font-semibold text-[var(--ink-primary)]">
-                    114 ms
-                  </span>{" "}
-                  warm Prism routing
-                </div>
-                <div>
-                  <span className="font-mono-data font-semibold text-[var(--ink-primary)]">
-                    153 ms
-                  </span>{" "}
-                  fastest 105B TTFT
-                </div>
-                <div>
-                  <span className="font-mono-data font-semibold text-[var(--ink-primary)]">
-                    195 ms
-                  </span>{" "}
-                  first-audio TTFB
-                </div>
+              <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--ink-secondary)]">
+                <span>
+                  <strong className="font-mono-data text-[var(--ink-primary)]">3</strong> versioned
+                  personas
+                </span>
+                <span>
+                  <strong className="font-mono-data text-[var(--ink-primary)]">
+                    {OUTPUT_LANGUAGES.length}
+                  </strong>{" "}
+                  verified languages
+                </span>
+                <span>
+                  <strong className="font-mono-data text-[var(--ink-primary)]">1</strong> 105B call
+                  per turn
+                </span>
               </div>
             </div>
 
@@ -235,61 +202,53 @@ export default function HomePage() {
               <InteractiveGateway />
             </div>
           </div>
-          <div className="spectrum-rule mt-14 opacity-80" />
+          <div className="spectrum-rule mt-10 opacity-80" />
         </section>
 
         {/* Live Studio */}
-        <section id="studio" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="text-3xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)]">
-                Live multimodal studio
-              </h2>
-              <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-                Drop a real PNG, JPG, or PDF, pick a sample preset, or type directly. The theme,
-                reasoning persona, and spoken voice adapt on the fly without reloading the page.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-white px-3.5 py-1.5 text-xs font-medium text-[var(--ink-secondary)]">
-              <span className="h-2 w-2 rounded-full bg-emerald-600" />
-              Phase 2 live · Phase 3 Prism eval drawer next
-            </span>
+        <section id="studio" className="scroll-mt-20 mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
+          <div className="mb-6">
+            <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)] sm:text-3xl">
+              Plaque, sign &amp; document guide
+            </h2>
+            <p className="mt-1.5 max-w-[62ch] text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]">
+              Reads printed text via Sarvam Vision OCR (not unlabeled photo captioning). Ask a
+              question, then change style or language while keeping the same subject in memory.
+            </p>
           </div>
 
           <OmniComposer />
         </section>
 
-        {/* Four-Model Pipeline */}
+        {/* Pipeline */}
         <section
           id="pipeline"
-          className="scroll-mt-20 border-y border-[var(--border-hairline)] bg-white"
+          className="below-fold scroll-mt-20 border-y border-[var(--border-hairline)] bg-white"
         >
-          <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
             <div className="max-w-2xl">
-              <h2 className="text-3xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)]">
-                Four Sarvam models, one continuous loop
+              <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)] sm:text-3xl">
+                How routing and speech stay predictable
               </h2>
-              <p className="mt-3 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-                Instead of shipping disconnected single-purpose wrappers, every input crosses the
-                same orchestration threshold and leaves as a grounded, spoken response.
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]">
+                Every step runs through clear rules, untrusted-data boundaries, and utterance-level
+                audio switching instead of three disconnected prompts.
               </p>
             </div>
 
-            <div className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
               {PIPELINE_STAGES.map(({ name, role, detail, metric, Icon }) => (
                 <div
                   key={name}
-                  className="pipeline-col flex flex-col border-t border-[var(--border-strong)] pt-5 transition-colors hover:border-[var(--sarvam-blue)]"
+                  className="flex flex-col border-t border-[var(--border-strong)] pt-4 transition-colors duration-200 hover:border-[var(--sarvam-blue)]"
                 >
-                  <span className="col-icon inline-flex w-fit">
-                    <Icon className="h-5 w-5 text-[var(--sarvam-blue)]" />
-                  </span>
-                  <h3 className="mt-4 text-lg font-semibold text-[var(--ink-primary)]">{name}</h3>
+                  <Icon className="h-5 w-5 text-[var(--sarvam-blue)]" />
+                  <h3 className="mt-3 text-base font-semibold text-[var(--ink-primary)]">{name}</h3>
                   <p className="mt-0.5 text-xs font-medium text-[var(--ink-muted)]">{role}</p>
-                  <p className="mt-3 flex-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  <p className="mt-2.5 flex-1 text-sm leading-relaxed text-[var(--ink-secondary)]">
                     {detail}
                   </p>
-                  <p className="font-mono-data mt-4 text-[11px] text-[var(--ink-muted)]">
+                  <p className="font-mono-data mt-3 text-[11px] text-[var(--ink-muted)]">
                     {metric}
                   </p>
                 </div>
@@ -298,96 +257,98 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Five Personas Matrix */}
-        <section id="personas" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <h2 className="text-3xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)]">
-                Dynamic persona matrix
-              </h2>
-              <p className="mt-3 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-                Every persona binds its own system prompt, cultural phrasing rules, accent palette,
-                and verified voice preset on Sarvam&apos;s latest TTS model. Select any row to load
-                its sample directly into the studio.
-              </p>
-            </div>
+        {/* Three Versioned Personas */}
+        <section
+          id="personas"
+          className="below-fold scroll-mt-20 mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16"
+        >
+          <div className="max-w-2xl">
+            <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)] sm:text-3xl">
+              Three versioned personas
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]">
+              Stored as config (v1.0.0) with allowlisted colors, typography scale, voice presets for
+              Sarvam&apos;s Latest TTS model, and Prism evaluation rubrics. Models cannot inject CSS or UI code.
+            </p>
           </div>
 
-          <div className="mt-10 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
+          <div className="mt-8 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
             {PERSONA_ROWS.map((p) => (
               <div
                 key={p.id}
-                className="interactive-row grid items-start gap-4 px-2 py-6 transition-colors hover:bg-white/75 sm:grid-cols-12 sm:items-center sm:px-3"
+                className="grid items-start gap-3 px-1 py-5 transition-colors hover:bg-white/75 sm:grid-cols-12 sm:items-center sm:px-3"
               >
-                <div className="row-shift sm:col-span-3">
+                <div className="sm:col-span-3">
                   <div className="flex items-center gap-2.5">
                     <span
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: p.accentColor }}
+                      style={{ backgroundColor: p.theme.accentColor }}
                     />
                     <span className="font-[family-name:var(--font-display)] text-base font-semibold text-[var(--ink-primary)]">
-                      {p.label}
+                      {p.displayName}
                     </span>
                   </div>
                   <p className="mt-0.5 pl-5 text-xs text-[var(--ink-muted)]">
-                    {p.subtitle} · {p.track}
+                    {p.subtitle}, v{p.version}
                   </p>
                 </div>
 
                 <p className="text-sm leading-relaxed text-[var(--ink-secondary)] sm:col-span-5">
-                  {p.routingCriteria}
+                  {p.summary}
                 </p>
 
                 <div className="sm:col-span-2">
-                  <p className="font-mono-data break-words text-[11px] leading-relaxed text-[var(--ink-muted)]">
-                    {p.voices}
+                  <p className="font-mono-data text-[11px] text-[var(--ink-primary)]">
+                    {p.voice}
+                  </p>
+                  <p className="font-mono-data mt-0.5 text-[10px] text-[var(--ink-muted)]">
+                    {p.density}
                   </p>
                 </div>
 
                 <div className="sm:col-span-2 sm:text-right">
-                  <TryPersonaButton personaId={p.id} accentColor={p.accentColor} />
+                  <TryPersonaButton personaId={p.id} accentColor={p.theme.accentColor} />
                 </div>
               </div>
             ))}
           </div>
         </section>
 
-        {/* Architecture & Security */}
+        {/* Safety & Architecture */}
         <section
           id="architecture"
-          className="scroll-mt-20 border-y border-[var(--border-hairline)] bg-[var(--surface-subtle)]/65"
+          className="below-fold scroll-mt-20 border-y border-[var(--border-hairline)] bg-[var(--surface-subtle)]/65"
         >
-          <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
-            <div className="grid gap-12 lg:grid-cols-12">
+          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8 sm:py-16">
+            <div className="grid gap-10 lg:grid-cols-12">
               <div className="lg:col-span-4">
-                <h2 className="text-3xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)]">
-                  Decoupled for low-latency streaming
+                <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)] sm:text-3xl">
+                  Built on Next.js with no extra infra
                 </h2>
-                <p className="mt-3 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-                  Every Sarvam API key lives strictly inside server-side route handlers. Built for
-                  a 3-day hackathon sprint without unnecessary auth boilerplate, heavy ORMs, or
-                  fragile client-side secrets.
+                <p className="mt-2.5 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]">
+                  Uses server-side route handlers and bounded in-memory sessions. No Redis, no
+                  database, no WebSockets, and no browser-exposed API keys.
                 </p>
 
-                <div className="mt-6 space-y-2.5 text-sm text-[var(--ink-secondary)]">
+                <div className="mt-5 space-y-2.5 text-sm text-[var(--ink-secondary)]">
                   <div className="flex items-start gap-2">
                     <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                    <span>Zero client exposure of SARVAM_API_KEY</span>
+                    <span>Server-only SARVAM_API_KEY and 10 MB upload cap</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                    <span>Strict 10 MB upload cap &amp; PNG/JPG/PDF validation</span>
+                    <span>Untrusted OCR fenced against prompt injection</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                    <span>FIFO concurrency queue prevents TTS 429 spikes</span>
+                    <span>Text fallback on TTS errors and Vision timeouts</span>
                   </div>
                 </div>
               </div>
 
-              <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)] bg-white px-6 lg:col-span-8">
+              <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)] bg-white px-5 lg:col-span-8 sm:px-6">
                 {ARCHITECTURE_LAYERS.map((item) => (
-                  <div key={item.layer} className="grid gap-2 py-5 sm:grid-cols-12 sm:gap-4">
+                  <div key={item.layer} className="grid gap-1.5 py-4 sm:grid-cols-12 sm:gap-4 sm:py-5">
                     <div className="sm:col-span-4">
                       <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
                         {item.layer}
@@ -405,78 +366,30 @@ export default function HomePage() {
             </div>
           </div>
         </section>
-
-        {/* Measured Benchmarks */}
-        <section
-          id="benchmarks"
-          className="scroll-mt-20 mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20"
-        >
-          <div className="max-w-2xl">
-            <h2 className="text-3xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)]">
-              Measured gate timings
-            </h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-              Recorded locally on 25 December 2026 via{" "}
-              <code className="rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 text-xs">
-                scripts/test-phase2-gate.mjs
-              </code>{" "}
-              against real test fixtures. First-audio timings reflect Sarvam&apos;s latest TTS model
-              over HTTP streaming with zero synthesis warnings.
-            </p>
-          </div>
-
-          <div className="mt-8 overflow-x-auto border-y border-[var(--border-hairline)]">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)]">
-                  <th className="py-3.5 pr-4">Fixture</th>
-                  <th className="py-3.5 pr-4">Routed Persona</th>
-                  <th className="py-3.5 pr-4 text-right">Prism Prob.</th>
-                  <th className="py-3.5 pr-4 text-right">Ingest</th>
-                  <th className="py-3.5 pr-4 text-right">Prism</th>
-                  <th className="py-3.5 pr-4 text-right">105B TTFT</th>
-                  <th className="py-3.5 text-right">TTS TTFB</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-hairline)] tabular-nums">
-                {GATE_BENCHMARKS.map((row) => (
-                  <tr key={row.fixture} className="hover:bg-white/70">
-                    <td className="font-mono-data py-4 pr-4 text-xs text-[var(--ink-primary)]">
-                      {row.fixture}
-                    </td>
-                    <td className="py-4 pr-4 font-medium" style={{ color: row.accent }}>
-                      {row.persona}
-                    </td>
-                    <td className="font-mono-data py-4 pr-4 text-right text-xs">{row.prob}</td>
-                    <td className="font-mono-data py-4 pr-4 text-right text-xs text-[var(--ink-secondary)]">
-                      {row.vision}
-                    </td>
-                    <td className="font-mono-data py-4 pr-4 text-right text-xs">{row.prism}</td>
-                    <td className="font-mono-data py-4 pr-4 text-right text-xs">{row.ttft}</td>
-                    <td className="font-mono-data py-4 text-right text-xs">{row.tts}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
       </main>
 
-      {/* Footer */}
       <footer className="border-t border-[var(--border-hairline)] bg-white">
         <div className="spectrum-rule opacity-75" />
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-5 py-8 text-xs text-[var(--ink-secondary)] sm:flex-row sm:items-center sm:px-8">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-medium text-[var(--ink-primary)]">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 py-7 text-xs text-[var(--ink-secondary)] sm:flex-row sm:items-center sm:px-8">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex shrink-0 items-center gap-2 font-medium text-[var(--ink-primary)]">
               <GatewayMark className="h-5 w-5" />
-              Omni-Persona Engine
+              Omni Guide
             </span>
-            <span className="hidden text-[var(--border-strong)] sm:inline">·</span>
-            <span>Sarvam AI Year-End Hackathon (Dec 25–28, 2026)</span>
+            <span className="text-[var(--ink-muted)]">/ Adaptive Visual Guide</span>
           </div>
-          <p className="text-[var(--ink-muted)]">
-            Powered by Sarvam Vision · Sarvam Prism · Sarvam 105B · Sarvam&apos;s latest TTS model
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[var(--ink-muted)]">
+            <Link href="/privacy" className="hover:text-[var(--ink-primary)] hover:underline">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-[var(--ink-primary)] hover:underline">
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/ai-ethics" className="hover:text-[var(--ink-primary)] hover:underline">
+              AI Ethics &amp; Limitations
+            </Link>
+            <span>Sarvam Vision, Prism, 105B, and Sarvam&apos;s Latest TTS model</span>
+          </div>
         </div>
       </footer>
     </div>

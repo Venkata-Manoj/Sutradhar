@@ -2,27 +2,30 @@ export interface OutputLanguageOption {
   id: string;
   label: string;
   nativeLabel: string;
-  /** BCP-47 code sent to Sarvam's latest TTS model (empty = use persona default). */
+  /** BCP-47 code sent to Sarvam's Latest TTS model. */
   ttsLanguageCode: string;
   /** Strong instruction appended to the system prompt when explicitly selected. */
   promptInstruction: string;
+  /** Verified live with Sarvam's Latest TTS model during this upgrade. */
+  verified: boolean;
+  /** Keywords to detect explicit user language requests in text. */
+  requestAliases: string[];
 }
 
+/**
+ * Only configured and live-verified languages are exposed in the UI selector.
+ * Verified via POST /text-to-speech/stream (Sarvam's Latest TTS model, warn=none).
+ */
 export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
-  {
-    id: "auto",
-    label: "Auto",
-    nativeLabel: "Match persona",
-    ttsLanguageCode: "",
-    promptInstruction: "",
-  },
   {
     id: "en-IN",
     label: "English",
     nativeLabel: "English",
     ttsLanguageCode: "en-IN",
     promptInstruction:
-      "Respond strictly in crisp, natural Indian English (Latin script only). Do not switch into Hindi or another Indic language unless quoting a brief proper noun.",
+      "Respond strictly in clear, natural Indian English (Latin script only).",
+    verified: true,
+    requestAliases: ["english", "inglish", "angrezi", "अंग्रेज़ी", "इंग्लिश"],
   },
   {
     id: "hinglish",
@@ -30,7 +33,9 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     nativeLabel: "हिंग्लिश",
     ttsLanguageCode: "hi-IN",
     promptInstruction:
-      "Respond in lively, natural Hinglish — conversational Hindi mixed with everyday English words. Write Hindi words in Devanagari script (e.g. बिलकुल सही, ध्यान से देखो) and keep common English terms in Latin script so speech synthesis sounds authentic.",
+      "Respond in natural, respectful Hinglish: conversational Hindi mixed with everyday English nouns. Write Hindi words in Devanagari script and keep English terms in Latin script so speech synthesis sounds natural.",
+    verified: true,
+    requestAliases: ["hinglish", "हिंग्लिश"],
   },
   {
     id: "hi-IN",
@@ -38,7 +43,9 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     nativeLabel: "हिन्दी",
     ttsLanguageCode: "hi-IN",
     promptInstruction:
-      "Respond fully in natural, everyday Hindi written in Devanagari script. Avoid switching to English sentences; keep only unavoidable brand names or numbers simple.",
+      "Respond fully in natural, everyday Hindi written in Devanagari script (हिन्दी). Keep only unavoidable proper nouns simple.",
+    verified: true,
+    requestAliases: ["hindi", "हिन्दी", "हिंदी"],
   },
   {
     id: "ta-IN",
@@ -46,7 +53,9 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     nativeLabel: "தமிழ்",
     ttsLanguageCode: "ta-IN",
     promptInstruction:
-      "Respond in natural, conversational Tamil written in Tamil script (தமிழ்). Everyday technical nouns may stay in English only if natural for Tanglish speakers.",
+      "Respond in natural, conversational Tamil written in Tamil script (தமிழ்).",
+    verified: true,
+    requestAliases: ["tamil", "தமிழ்", "tamizh"],
   },
   {
     id: "te-IN",
@@ -55,6 +64,8 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     ttsLanguageCode: "te-IN",
     promptInstruction:
       "Respond in natural, conversational Telugu written in Telugu script (తెలుగు).",
+    verified: true,
+    requestAliases: ["telugu", "తెలుగు"],
   },
   {
     id: "kn-IN",
@@ -63,6 +74,8 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     ttsLanguageCode: "kn-IN",
     promptInstruction:
       "Respond in natural, conversational Kannada written in Kannada script (ಕನ್ನಡ).",
+    verified: true,
+    requestAliases: ["kannada", "ಕನ್ನಡ"],
   },
   {
     id: "ml-IN",
@@ -71,46 +84,8 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     ttsLanguageCode: "ml-IN",
     promptInstruction:
       "Respond in natural, conversational Malayalam written in Malayalam script (മലയാളം).",
-  },
-  {
-    id: "mr-IN",
-    label: "Marathi",
-    nativeLabel: "मराठी",
-    ttsLanguageCode: "mr-IN",
-    promptInstruction:
-      "Respond in natural, conversational Marathi written in Devanagari script (मराठी).",
-  },
-  {
-    id: "bn-IN",
-    label: "Bengali",
-    nativeLabel: "বাংলা",
-    ttsLanguageCode: "bn-IN",
-    promptInstruction:
-      "Respond in natural, conversational Bengali written in Bengali script (বাংলা).",
-  },
-  {
-    id: "gu-IN",
-    label: "Gujarati",
-    nativeLabel: "ગુજરાતી",
-    ttsLanguageCode: "gu-IN",
-    promptInstruction:
-      "Respond in natural, conversational Gujarati written in Gujarati script (ગુજરાતી).",
-  },
-  {
-    id: "pa-IN",
-    label: "Punjabi",
-    nativeLabel: "ਪੰਜਾਬੀ",
-    ttsLanguageCode: "pa-IN",
-    promptInstruction:
-      "Respond in natural, conversational Punjabi written in Gurmukhi script (ਪੰਜਾਬੀ).",
-  },
-  {
-    id: "od-IN",
-    label: "Odia",
-    nativeLabel: "ଓଡ଼ିଆ",
-    ttsLanguageCode: "od-IN",
-    promptInstruction:
-      "Respond in natural, conversational Odia written in Odia script (ଓଡ଼ିଆ).",
+    verified: true,
+    requestAliases: ["malayalam", "മലയാളം"],
   },
 ];
 
@@ -123,7 +98,21 @@ export const OUTPUT_LANGUAGES_BY_ID: Record<string, OutputLanguageOption> =
     {} as Record<string, OutputLanguageOption>
   );
 
+export const ALLOWED_TTS_LANGUAGE_CODES = new Set(
+  OUTPUT_LANGUAGES.map((l) => l.ttsLanguageCode)
+);
+
+export const DEFAULT_LANGUAGE_ID = "en-IN";
+
 export function getOutputLanguage(id?: string): OutputLanguageOption {
-  if (!id) return OUTPUT_LANGUAGES_BY_ID.auto;
-  return OUTPUT_LANGUAGES_BY_ID[id] ?? OUTPUT_LANGUAGES_BY_ID.auto;
+  if (!id) return OUTPUT_LANGUAGES_BY_ID[DEFAULT_LANGUAGE_ID];
+  return OUTPUT_LANGUAGES_BY_ID[id] ?? OUTPUT_LANGUAGES_BY_ID[DEFAULT_LANGUAGE_ID];
+}
+
+export function isAllowedLanguageId(id: string): boolean {
+  return id in OUTPUT_LANGUAGES_BY_ID;
+}
+
+export function isAllowedTtsLanguageCode(code: string): boolean {
+  return ALLOWED_TTS_LANGUAGE_CODES.has(code);
 }

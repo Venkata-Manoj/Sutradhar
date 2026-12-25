@@ -43,4 +43,5 @@ next-env.d.ts
 # local agent state files (never commit or push)
 PROJECT_SUMMARY.md
 PROGRESS_CHECKLIST.md
+ROGUE_EVAL_AUDIT.txt
 .impeccable/

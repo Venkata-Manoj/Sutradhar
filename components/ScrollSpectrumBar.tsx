@@ -1,27 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 
+/**
+ * Updates scroll progress directly on the DOM node via rAF to avoid
+ * triggering React re-renders on every scroll tick.
+ */
 export function ScrollSpectrumBar() {
-  const [progress, setProgress] = useState(0);
+  const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let rafId = 0;
 
     const update = () => {
-      const scrollTop = window.scrollY;
-      const maxScroll = Math.max(
-        document.documentElement.scrollHeight - window.innerHeight,
-        1
-      );
-      setProgress(Math.min(Math.max(scrollTop / maxScroll, 0), 1));
+      const el = barRef.current;
+      if (el) {
+        const maxScroll = Math.max(
+          document.documentElement.scrollHeight - window.innerHeight,
+          1
+        );
+        const progress = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
+        el.style.transform = `scaleX(${progress})`;
+      }
       rafId = 0;
     };
 
     const onScroll = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(update);
-      }
+      if (!rafId) rafId = window.requestAnimationFrame(update);
     };
 
     update();
@@ -37,12 +42,13 @@ export function ScrollSpectrumBar() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-transparent"
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px]"
     >
       <div
-        className="h-full origin-left"
+        ref={barRef}
+        className="h-full origin-left will-change-transform"
         style={{
-          transform: `scaleX(${progress})`,
+          transform: "scaleX(0)",
           background:
             "linear-gradient(90deg, #1d4ed8 0%, #4f63df 42%, #e07a3a 76%, #c94a17 100%)",
         }}

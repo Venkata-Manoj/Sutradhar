@@ -4,29 +4,26 @@ import "./globals.css";
 
 const archivo = Archivo({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   variable: "--font-display",
   display: "swap",
 });
 
 const hankenGrotesk = Hanken_Grotesk({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
   variable: "--font-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Omni-Persona Engine — Multimodal AI Pipeline on Sarvam AI",
+  title: "Omni Guide: Adaptive Visual Guide on Sarvam AI",
   description:
-    "Ingest book pages, bills, or code-mixed text and watch Sarvam Vision, Sarvam Prism, Sarvam 105B, and Sarvam's latest TTS model switch persona, theme, and voice in real time.",
+    "Upload an exhibit, plaque, or document image and switch between Expert Guide, Simple Explainer, and Storyteller across 7 verified languages without losing context.",
 };
 
 export default function RootLayout({

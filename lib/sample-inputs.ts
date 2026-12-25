@@ -4,55 +4,50 @@ export interface SampleInput {
   id: string;
   personaId: PersonaId;
   title: string;
-  tag: string;
-  language: string;
+  subtitle: string;
   text: string;
+  defaultQuery: string;
+  suggestedFollowUp: string;
 }
 
 /**
- * Curated realistic test inputs covering all 5 personas so anyone can
- * manually exercise auto-routing, persona switching, and Sarvam's latest TTS model
- * with a single click or copy-paste.
+ * Demo presets for the adaptive cultural/exhibit visual guide.
+ * Users can also upload any image/PDF (including tests/fixtures/*.jpeg|png).
  */
 export const SAMPLE_INPUTS: SampleInput[] = [
   {
-    id: "sample-debater",
-    personaId: "socratic_debater",
-    title: "Book Claim",
-    tag: "Footnote Radio",
-    language: "en-IN",
-    text: "Chapter 4 — The Myth of Unlimited Willpower: Most productivity books insist that discipline is an infinite muscle you simply need to flex harder. Yet controlled studies of shift workers and students consistently show that decision quality collapses after sustained cognitive load, regardless of motivation. True reliability comes from redesigning defaults and removing friction, not from heroic self-control at 11 PM.",
+    id: "sample-exhibit",
+    personaId: "expert_guide",
+    title: "Museum Plaque",
+    subtitle: "Expert Guide",
+    text: "Gallery 3, Bronze Lamp (Deepa), Catalog #GM-214. Plaque text: 'Tall standing oil lamp with multi-tiered wick trays and lotus-bud finial. Acquired 1968. Exact foundry and casting date remain unconfirmed in the museum ledger.'",
+    defaultQuery: "Explain what this exhibit plaque tells us, and what remains uncertain.",
+    suggestedFollowUp: "Explain the same thing more simply in Telugu.",
   },
   {
-    id: "sample-auditor",
-    personaId: "fineprint_auditor",
-    title: "Restaurant Bill",
-    tag: "FinePrint Sniffer",
-    language: "en-IN",
-    text: "Bistro Courtyard, Indiranagar — Tax Invoice #BC-4419\nDate: 24 Dec 2026 | Table 7\n1x Masala Paneer Tikka .......... ₹420\n2x Butter Garlic Naan ........... ₹180\n1x Cold Coffee .................. ₹240\n1x Cold Coffee .................. ₹240\nSubtotal: ₹1,080\nService Charge (10% discretionary): ₹108\nPlatform Convenience Fee: ₹45\nCGST (2.5%): ₹30.83 | SGST (2.5%): ₹30.83\nTotal Payable: ₹1,294.66\nNote: Service charge is optional on request. No refunds after invoice settlement.",
+    id: "sample-stepwell",
+    personaId: "simple_explainer",
+    title: "Stepwell Sign",
+    subtitle: "Simple Explainer",
+    text: "Visitor Notice, Historic Stepwell (Baoli): Descending carved stone galleries collect seasonal rainwater to cool the lower pavilions by several degrees during peak summer. Visitors are asked to remain on marked steps and avoid touching carved sandstone faces.",
+    defaultQuery: "Explain how this stepwell works in simple words.",
+    suggestedFollowUp: "Tell me about this like a story in Hindi.",
   },
   {
-    id: "sample-interrupt",
-    personaId: "interrupt_coach",
-    title: "Hinglish Rant",
-    tag: "Micro-Interrupt",
-    language: "en-IN",
-    text: "Yaar kal subah se pakka project finish karunga soch raha hu, but abhi tak bas VS Code theme change kiya aur 40 minute Instagram reels dekh liye. Har baar lagta hai bas 10 min aur break le leta hu, phir raat ko guilt hota hai.",
-  },
-  {
-    id: "sample-family",
-    personaId: "family_bridge",
-    title: "Elder Update",
-    tag: "Grandma Dispatch",
-    language: "hi-IN",
-    text: "Quick update for dadi & papa: hackathon going super well, reached Bengaluru office safely, ate proper dal chawal for lunch, might come home next Sunday by afternoon train. Tell dadi to take her BP tablet on time.",
-  },
-  {
-    id: "sample-speaking",
-    personaId: "speaking_coach",
-    title: "Shadowing Phrase",
-    tag: "Shadowing Lab",
-    language: "en-IN",
-    text: "Help me sound more natural and polite in Hindi when asking a senior colleague to review my presentation before tomorrow's meeting. Right now I say: 'Sir kal meeting hai toh mera slides check kardo jaldi.'",
+    id: "sample-manuscript",
+    personaId: "storyteller",
+    title: "Exhibition Card",
+    subtitle: "Storyteller",
+    text: "Folio Note, Trade Routes Map Card: 'Coastal spice and cotton routes connected Malabar ports with inland guild towns. Merchants recorded weights, monsoon timings, and harbour dues in compact ledgers. Original manuscript margins show repair marks from archival conservation.'",
+    defaultQuery: "Bring this trade-route card to life as a short story without inventing dates.",
+    suggestedFollowUp: "Now give me the precise expert summary in Tamil.",
   },
 ];
+
+export const SAMPLE_INPUTS_BY_ID: Record<string, SampleInput> = SAMPLE_INPUTS.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<string, SampleInput>
+);

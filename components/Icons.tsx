@@ -42,100 +42,6 @@ export function GatewayMark({ className = "h-7 w-7" }: { className?: string }) {
   );
 }
 
-/**
- * Crisp architectural gateway hero graphic representing the 4-model threshold.
- * Pure specified vector geometry (no sketchy illustration).
- */
-export function GatewayThresholdGraphic() {
-  return (
-    <svg
-      viewBox="0 0 380 374"
-      fill="none"
-      className="h-auto w-full max-w-[380px]"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="gate-stroke-main" x1="40" y1="300" x2="340" y2="30" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#1D4ED8" />
-          <stop offset="48%" stopColor="#5A6CE8" />
-          <stop offset="78%" stopColor="#E07A3A" />
-          <stop offset="100%" stopColor="#C94A17" />
-        </linearGradient>
-        <linearGradient id="gate-wash" x1="190" y1="40" x2="190" y2="310" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2454D8" stopOpacity="0.09" />
-          <stop offset="60%" stopColor="#E07A3A" stopOpacity="0.06" />
-          <stop offset="100%" stopColor="#FAF9F6" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-
-      {/* Concentric outer doorway arches */}
-      <path
-        d="M34 316V172C34 85.844 103.844 16 190 16C276.156 16 346 85.844 346 172V316"
-        fill="url(#gate-wash)"
-        stroke="url(#gate-stroke-main)"
-        strokeWidth="1.5"
-        strokeOpacity="0.65"
-      />
-      <path
-        d="M66 316V176C66 107.517 121.517 52 190 52C258.483 52 314 107.517 314 176V316"
-        stroke="url(#gate-stroke-main)"
-        strokeWidth="1.25"
-        strokeOpacity="0.5"
-        strokeDasharray="4 6"
-      />
-      <path
-        d="M98 316V180C98 129.19 139.19 88 190 88C240.81 88 282 129.19 282 180V316"
-        stroke="url(#gate-stroke-main)"
-        strokeWidth="1.75"
-      />
-      <path
-        d="M132 316V184C132 151.968 157.968 126 190 126C222.032 126 248 151.968 248 184V316"
-        stroke="url(#gate-stroke-main)"
-        strokeWidth="1.2"
-        strokeOpacity="0.55"
-      />
-
-      {/* Base horizon line */}
-      <line x1="16" y1="316" x2="364" y2="316" stroke="#141413" strokeOpacity="0.16" strokeWidth="1" />
-
-      {/* 4 model nodes positioned cleanly along the inner arch threshold */}
-      <circle cx="98" cy="180" r="6" fill="#FAF9F6" stroke="#1D4ED8" strokeWidth="2.2" />
-      <circle cx="144" cy="99" r="6" fill="#FAF9F6" stroke="#4F63DF" strokeWidth="2.2" />
-      <circle cx="236" cy="99" r="6" fill="#FAF9F6" stroke="#D96B2B" strokeWidth="2.2" />
-      <circle cx="282" cy="180" r="6" fill="#FAF9F6" stroke="#C94A17" strokeWidth="2.2" />
-
-      {/* Central focal ring */}
-      <circle cx="190" cy="192" r="26" fill="#FFFFFF" stroke="url(#gate-stroke-main)" strokeWidth="1.75" />
-      <circle cx="190" cy="192" r="6" fill="url(#gate-stroke-main)" />
-
-      {/* Subtle signal bars radiating horizontally inside central ring */}
-      <line x1="176" y1="192" x2="176" y2="192" stroke="#2454D8" strokeWidth="2.4" strokeLinecap="round" />
-      <line x1="173" y1="186" x2="173" y2="198" stroke="#2454D8" strokeWidth="2" strokeLinecap="round" />
-      <line x1="207" y1="186" x2="207" y2="198" stroke="#C94A17" strokeWidth="2" strokeLinecap="round" />
-
-      {/* Crisp typographic stage labels */}
-      <text x="86" y="206" textAnchor="end" fill="#52504B" fontSize="11" fontWeight="600">
-        Vision
-      </text>
-      <text x="142" y="84" textAnchor="end" fill="#52504B" fontSize="11" fontWeight="600">
-        Prism
-      </text>
-      <text x="238" y="84" textAnchor="start" fill="#52504B" fontSize="11" fontWeight="600">
-        105B
-      </text>
-      <text x="294" y="206" textAnchor="start" fill="#52504B" fontSize="11" fontWeight="600">
-        Voice
-      </text>
-      <text x="190" y="342" textAnchor="middle" fill="#141413" fontSize="12" fontWeight="600">
-        5 Dynamic Personas
-      </text>
-      <text x="190" y="360" textAnchor="middle" fill="#6F6C65" fontSize="10.5">
-        Ingest · Route · Reason · Speak
-      </text>
-    </svg>
-  );
-}
-
 export function UploadIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" {...base} {...props}>
@@ -184,6 +90,50 @@ export function StopIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" {...base} {...props}>
       <rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function PauseIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
+      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function ReplayIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
+
+export function LockIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+export function UnlockIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 7.6-1.7" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <path d="m6 9 6 6 6-6" />
     </svg>
   );
 }

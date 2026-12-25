@@ -1,64 +1,75 @@
 import type { PersonaId, PersonaMeta } from "./types";
 
+export const PERSONA_CONFIG_VERSION = "1.0.0";
+
 export const PERSONA_LIST: PersonaMeta[] = [
   {
-    id: "socratic_debater",
-    label: "Socratic Debater",
-    subtitle: "Footnote Radio",
-    track: "Read More Books",
+    id: "expert_guide",
+    displayName: "Expert Guide",
+    label: "Expert Guide",
+    subtitle: "Curator Notes",
+    summary: "Precise, informative, structured context grounded strictly in visible evidence.",
+    version: PERSONA_CONFIG_VERSION,
+    theme: {
+      accentColor: "#1d4ed8",
+      accentBg: "#eff6ff",
+      accentBorder: "#bfdbfe",
+      accentText: "#1e3a8a",
+      fontScale: "normal",
+      spacingDensity: "tight",
+      contrastMode: "high",
+    },
     accentColor: "#1d4ed8",
     accentBg: "#eff6ff",
     accentBorder: "#bfdbfe",
     routingCriteria:
-      "Non-fiction book page, essay excerpt, chapter highlight, philosophy, psychology, economics, or intellectual argument/claim to debate or critique.",
+      "Requests for technical, historical, architectural, analytical, or detailed factual explanation of an exhibit, inscription, document, bill, or page.",
     defaultLanguage: "en-IN",
   },
   {
-    id: "fineprint_auditor",
-    label: "FinePrint Auditor",
-    subtitle: "FinePrint Sniffer",
-    track: "Save More Money",
-    accentColor: "#b45309",
-    accentBg: "#fffbeb",
-    accentBorder: "#fde68a",
-    routingCriteria:
-      "Restaurant bill, utility bill, electricity/water/broadband invoice, rent receipt, tax invoice, itemized charges, warranty card, fees, GST, or terms & conditions.",
-    defaultLanguage: "en-IN",
-  },
-  {
-    id: "interrupt_coach",
-    label: "Interrupt Coach",
-    subtitle: "Micro-Interrupt",
-    track: "Stop Procrastinating",
-    accentColor: "#be123c",
-    accentBg: "#fff1f2",
-    accentBorder: "#fecdd3",
-    routingCriteria:
-      "Procrastination rant, stalling, doomscrolling, distractions, task list, study/work avoidance, Hinglish/Tanglish venting about not getting things done.",
-    defaultLanguage: "hi-IN",
-  },
-  {
-    id: "family_bridge",
-    label: "Family Bridge",
-    subtitle: "Grandma Dispatch",
-    track: "Call Family More",
+    id: "simple_explainer",
+    displayName: "Simple Explainer",
+    label: "Simple Explainer",
+    subtitle: "Plain Words",
+    summary: "Accessible, concise, jargon-free explanation anyone can grasp quickly.",
+    version: PERSONA_CONFIG_VERSION,
+    theme: {
+      accentColor: "#047857",
+      accentBg: "#ecfdf5",
+      accentBorder: "#a7f3d0",
+      accentText: "#065f46",
+      fontScale: "comfortable",
+      spacingDensity: "relaxed",
+      contrastMode: "high",
+    },
     accentColor: "#047857",
     accentBg: "#ecfdf5",
     accentBorder: "#a7f3d0",
     routingCriteria:
-      "Personal life update, message meant for parents, grandparents, or elders, family check-in, warm greeting, or casual update to turn into a respectful native-language message.",
-    defaultLanguage: "hi-IN",
+      "Requests to simplify, summarize briefly, explain like a beginner or child, remove jargon, or give quick plain-language takeaways.",
+    defaultLanguage: "en-IN",
   },
   {
-    id: "speaking_coach",
-    label: "Speaking Coach",
-    subtitle: "Shadowing Lab",
-    track: "Learn a New Skill",
-    accentColor: "#6d28d9",
-    accentBg: "#f5f3ff",
-    accentBorder: "#ddd6fe",
+    id: "storyteller",
+    displayName: "Storyteller",
+    label: "Storyteller",
+    subtitle: "Living Heritage",
+    summary: "Engaging narrative voice that brings details to life without inventing facts.",
+    version: PERSONA_CONFIG_VERSION,
+    theme: {
+      accentColor: "#b45309",
+      accentBg: "#fffbeb",
+      accentBorder: "#fde68a",
+      accentText: "#92400e",
+      fontScale: "comfortable",
+      spacingDensity: "normal",
+      contrastMode: "standard",
+    },
+    accentColor: "#b45309",
+    accentBg: "#fffbeb",
+    accentBorder: "#fde68a",
     routingCriteria:
-      "Language learning phrase, pronunciation practice, regional-language snippet to shadow or repeat, grammar/phrasing coaching, or translation practice.",
+      "Requests for a story, narrative walkthrough, vivid scene-setting, evocative cultural context, or engaging tour-guide style.",
     defaultLanguage: "en-IN",
   },
 ];
@@ -78,3 +89,7 @@ export const PRISM_PERSONA_CRITERIA: Record<PersonaId, string> = PERSONA_LIST.re
   },
   {} as Record<PersonaId, string>
 );
+
+export function isValidPersonaId(value: unknown): value is PersonaId {
+  return typeof value === "string" && value in PERSONAS_BY_ID;
+}

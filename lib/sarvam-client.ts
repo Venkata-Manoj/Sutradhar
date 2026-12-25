@@ -18,7 +18,7 @@ function sleep(ms: number) {
 export async function sarvamFetch(
   path: string,
   init: RequestInit = {},
-  options: { retries?: number; timeoutMs?: number } = {}
+  options: { retries?: number; timeoutMs?: number; signal?: AbortSignal } = {}
 ): Promise<Response> {
   const { apiKey, baseUrl } = getSarvamConfig();
   const retries = options.retries ?? 2;
@@ -28,8 +28,18 @@ export async function sarvamFetch(
   let lastError: Error | undefined;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
+    if (options.signal?.aborted) {
+      throw new DOMException("Request aborted", "AbortError");
+    }
+
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let timedOut = false;
+    const onExternalAbort = () => controller.abort();
+    options.signal?.addEventListener("abort", onExternalAbort, { once: true });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
 
     try {
       const headers = new Headers(init.headers);
@@ -51,11 +61,20 @@ export async function sarvamFetch(
         : 400 * Math.pow(2, attempt);
       await sleep(delayMs);
     } catch (err) {
-      lastError = err instanceof Error ? err : new Error(String(err));
-      if (attempt === retries) throw lastError;
+      if (options.signal?.aborted) {
+        throw new DOMException("Request aborted", "AbortError");
+      }
+      if (timedOut) {
+        lastError = new Error(`Upstream Sarvam request timed out after ${timeoutMs}ms.`);
+        if (attempt === retries) throw lastError;
+      } else {
+        lastError = err instanceof Error ? err : new Error(String(err));
+        if (attempt === retries) throw lastError;
+      }
       await sleep(400 * Math.pow(2, attempt));
     } finally {
       clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onExternalAbort);
     }
   }
 
@@ -63,7 +82,7 @@ export async function sarvamFetch(
 }
 
 // ---------------------------------------------------------------------------
-// Sarvam Vision — Document AI Parse (POST /doc-ai/v1/job/parse)
+// Sarvam Vision: Document AI Parse (POST /doc-ai/v1/job/parse)
 // ---------------------------------------------------------------------------
 
 interface DocAiJobCreateResponse {
@@ -152,27 +171,36 @@ function extractMarkdownFromResults(payload: unknown): string {
   return blocks.join("\n\n").trim();
 }
 
+const MAX_VISION_RESULTS_BYTES = 2 * 1024 * 1024; // 2 MB cap for parsed JSON
+
 export async function parseDocumentWithVision(params: {
   file: Blob;
   fileName: string;
   language?: string;
   contentType?: "printed" | "handwritten" | "mixed";
   maxPollMs?: number;
-}): Promise<{ jobId: string; status: string; extractedText: string; rawResults: unknown }> {
+  signal?: AbortSignal;
+}): Promise<{ jobId: string; status: string; partial: boolean; extractedText: string; rawResults: unknown }> {
   const form = new FormData();
   form.append("file", params.file, params.fileName);
   form.append("language", params.language || "en-IN");
   form.append("output_format", "md");
   form.append("content_type", params.contentType || "printed");
 
-  const createRes = await sarvamFetch("/doc-ai/v1/job/parse", {
-    method: "POST",
-    body: form,
-  });
+  const maxPollMs = params.maxPollMs ?? Number(process.env.VISION_TIMEOUT_MS || "45000");
+
+  // Non-idempotent POST: retries: 0 prevents duplicate billable Vision jobs on proxy timeouts
+  const createRes = await sarvamFetch(
+    "/doc-ai/v1/job/parse",
+    {
+      method: "POST",
+      body: form,
+    },
+    { retries: 0, timeoutMs: Math.min(maxPollMs, 30_000), signal: params.signal }
+  );
 
   if (!createRes.ok) {
-    const errText = await createRes.text();
-    throw new Error(`Sarvam Vision job creation failed (${createRes.status}): ${errText}`);
+    throw new Error(`Sarvam Vision job creation failed (HTTP ${createRes.status}).`);
   }
 
   const created = (await createRes.json()) as DocAiJobCreateResponse;
@@ -182,54 +210,67 @@ export async function parseDocumentWithVision(params: {
   }
 
   const terminal = new Set(["completed", "partially_completed", "failed", "rejected"]);
-  const deadline = Date.now() + (params.maxPollMs ?? 90_000);
+  const deadline = Date.now() + maxPollMs;
   let status = created.status || "pending";
-  let pollDelay = 1000;
+  let pollDelay = 900;
 
   while (!terminal.has(status)) {
+    if (params.signal?.aborted) {
+      throw new DOMException("Vision polling aborted", "AbortError");
+    }
     if (Date.now() > deadline) {
-      throw new Error(`Sarvam Vision job ${jobId} timed out after polling.`);
+      throw new Error(`Sarvam Vision job ${jobId} timed out after ${maxPollMs}ms.`);
     }
     await sleep(pollDelay);
-    pollDelay = Math.min(pollDelay + 500, 3000);
+    pollDelay = Math.min(pollDelay + 450, 2500);
 
-    const statusRes = await sarvamFetch(`/doc-ai/v1/job/${encodeURIComponent(jobId)}/status`, {
-      method: "GET",
-    });
+    const statusRes = await sarvamFetch(
+      `/doc-ai/v1/job/${encodeURIComponent(jobId)}/status`,
+      { method: "GET" },
+      { retries: 1, timeoutMs: 15_000, signal: params.signal }
+    );
     if (!statusRes.ok) {
-      const errText = await statusRes.text();
-      throw new Error(`Sarvam Vision status poll failed (${statusRes.status}): ${errText}`);
+      throw new Error(`Sarvam Vision status poll failed (HTTP ${statusRes.status}).`);
     }
     const statusJson = (await statusRes.json()) as DocAiStatusResponse;
     status = statusJson.status;
 
     if (status === "failed" || status === "rejected") {
-      throw new Error(
-        `Sarvam Vision job ${jobId} ended with ${status}: ${statusJson.error || statusJson.message || "unknown error"}`
-      );
+      throw new Error(`Sarvam Vision job ${jobId} ended with status ${status}.`);
     }
   }
 
-  const resultsRes = await sarvamFetch(`/doc-ai/v1/job/${encodeURIComponent(jobId)}/results`, {
-    method: "GET",
-  });
+  const resultsRes = await sarvamFetch(
+    `/doc-ai/v1/job/${encodeURIComponent(jobId)}/results`,
+    { method: "GET" },
+    { retries: 1, timeoutMs: 15_000, signal: params.signal }
+  );
   if (!resultsRes.ok) {
-    const errText = await resultsRes.text();
-    throw new Error(`Sarvam Vision results fetch failed (${resultsRes.status}): ${errText}`);
+    throw new Error(`Sarvam Vision results fetch failed (HTTP ${resultsRes.status}).`);
   }
 
-  const rawResults = await resultsRes.json();
+  const contentLen = Number(resultsRes.headers.get("content-length") || "0");
+  if (contentLen > MAX_VISION_RESULTS_BYTES) {
+    throw new Error(`Sarvam Vision results exceeded ${MAX_VISION_RESULTS_BYTES} byte limit.`);
+  }
+  const rawText = await resultsRes.text();
+  if (rawText.length > MAX_VISION_RESULTS_BYTES) {
+    throw new Error(`Sarvam Vision results exceeded ${MAX_VISION_RESULTS_BYTES} byte limit.`);
+  }
+  const rawResults = JSON.parse(rawText) as unknown;
   const extractedText = extractMarkdownFromResults(rawResults);
 
-  if (!extractedText) {
-    throw new Error(`Sarvam Vision job ${jobId} returned no readable text.`);
-  }
-
-  return { jobId, status, extractedText, rawResults };
+  return {
+    jobId,
+    status,
+    partial: status === "partially_completed",
+    extractedText,
+    rawResults,
+  };
 }
 
 // ---------------------------------------------------------------------------
-// Sarvam Prism — Decisions API (POST /v2/systemone)
+// Sarvam Prism: Decisions API (POST /v2/systemone)
 // ---------------------------------------------------------------------------
 
 export type PrismQuestion =
@@ -274,6 +315,8 @@ export interface PrismResponse {
 export async function callPrismDecisions(params: {
   state: string | Record<string, unknown> | unknown[];
   questions: Record<string, PrismQuestion>;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }): Promise<{ data: PrismResponse; latencyMs: number }> {
   const start = Date.now();
   const res = await sarvamFetch(
@@ -287,13 +330,12 @@ export async function callPrismDecisions(params: {
         questions: params.questions,
       }),
     },
-    { retries: 2, timeoutMs: 30_000 }
+    { retries: 1, timeoutMs: params.timeoutMs ?? 15_000, signal: params.signal }
   );
 
   const latencyMs = Date.now() - start;
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Sarvam Prism failed (${res.status}): ${errText}`);
+    throw new Error(`Sarvam Prism failed (HTTP ${res.status}).`);
   }
 
   const data = (await res.json()) as PrismResponse;
@@ -301,7 +343,7 @@ export async function callPrismDecisions(params: {
 }
 
 // ---------------------------------------------------------------------------
-// Sarvam 105B — V2 Chat Completions (POST /v2/chat/completions)
+// Sarvam 105B: V2 Chat Completions (POST /v2/chat/completions)
 // ---------------------------------------------------------------------------
 
 export interface ChatMessage {
@@ -315,11 +357,12 @@ export async function callChatCompletionStream(params: {
   temperature?: number;
   maxTokens?: number;
   reasoningEffort?: "low" | "medium" | "high" | "max";
+  signal?: AbortSignal;
 }): Promise<Response> {
   const body: Record<string, unknown> = {
     model: params.model,
     messages: params.messages,
-    temperature: params.temperature ?? 0.6,
+    temperature: params.temperature ?? 0.4,
     max_tokens: params.maxTokens ?? 400,
     stream: true,
   };
@@ -334,19 +377,18 @@ export async function callChatCompletionStream(params: {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     },
-    { retries: 2, timeoutMs: 60_000 }
+    { retries: 1, timeoutMs: 45_000, signal: params.signal }
   );
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Sarvam 105B chat failed (${res.status}): ${errText}`);
+    throw new Error(`Sarvam 105B chat failed (HTTP ${res.status}).`);
   }
 
   return res;
 }
 
 // ---------------------------------------------------------------------------
-// Sarvam's latest TTS model (bulbul:v4-pro) — HTTP Stream (POST /text-to-speech/stream)
+// Sarvam's Latest TTS model: HTTP Stream (POST /text-to-speech/stream)
 // ---------------------------------------------------------------------------
 
 export async function callLatestTtsStream(params: {
@@ -357,6 +399,7 @@ export async function callLatestTtsStream(params: {
   pitch?: number;
   loudness?: number;
   outputAudioCodec?: "mp3" | "wav" | "aac" | "flac" | "opus" | "linear16";
+  signal?: AbortSignal;
 }): Promise<Response> {
   const body: Record<string, unknown> = {
     model: "bulbul:v4-pro",
@@ -377,12 +420,11 @@ export async function callLatestTtsStream(params: {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     },
-    { retries: 2, timeoutMs: 90_000 }
+    { retries: 1, timeoutMs: 90_000, signal: params.signal }
   );
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Sarvam's latest TTS model failed (${res.status}): ${errText}`);
+    throw new Error(`Sarvam's Latest TTS model failed (HTTP ${res.status}).`);
   }
 
   return res;

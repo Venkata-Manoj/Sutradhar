@@ -1,6 +1,12 @@
 import { getPersonaConfig } from "@/config/personas";
-import { PERSONAS_BY_ID } from "@/lib/personas-meta";
+import { isAllowedTtsLanguageCode } from "@/lib/languages";
+import { isValidPersonaId } from "@/lib/personas-meta";
 import { callLatestTtsStream } from "@/lib/sarvam-client";
+import {
+  enforceRequestGuards,
+  getHourlyRateLimit,
+  HOUR_MS,
+} from "@/lib/security";
 import { sanitizeTextForTts } from "@/lib/tts-utils";
 import type { PersonaId } from "@/lib/types";
 
@@ -8,39 +14,77 @@ export const runtime = "nodejs";
 export const maxDuration = 120;
 
 const MAX_TTS_CHARS = 500;
+const MAX_TTS_QUEUE = 12;
 
-function isValidPersonaId(value: string): value is PersonaId {
-  return value in PERSONAS_BY_ID;
+interface TtsLockState {
+  queue: Promise<void>;
+  depth: number;
 }
 
-// Lightweight FIFO lock to respect subscription concurrency limits on Sarvam's latest TTS model
-const globalForTtsLock = globalThis as unknown as { __omniTtsQueue?: Promise<void> };
+// Bounded FIFO lock to respect subscription concurrency limits on Sarvam's Latest TTS model
+const globalForTtsLock = globalThis as unknown as { __omniTtsLock?: TtsLockState };
+const lockState: TtsLockState = globalForTtsLock.__omniTtsLock ?? {
+  queue: Promise.resolve(),
+  depth: 0,
+};
+globalForTtsLock.__omniTtsLock = lockState;
 
-async function withTtsLock<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = globalForTtsLock.__omniTtsQueue ?? Promise.resolve();
+async function withBoundedTtsLock<T>(signal: AbortSignal, fn: () => Promise<T>): Promise<T> {
+  if (lockState.depth >= MAX_TTS_QUEUE) {
+    throw new Error("TTS_QUEUE_FULL");
+  }
+  lockState.depth += 1;
+
+  const prev = lockState.queue;
   let release!: () => void;
   const next = new Promise<void>((resolve) => {
     release = resolve;
   });
-  globalForTtsLock.__omniTtsQueue = prev.then(() => next);
-  await prev;
+  lockState.queue = prev.then(() => next);
+
+  // Stop waiting immediately if client cancels while queued
+  let onAbort: (() => void) | undefined;
   try {
+    await new Promise<void>((resolve, reject) => {
+      if (signal.aborted) {
+        reject(new DOMException("TTS cancelled while queued", "AbortError"));
+        return;
+      }
+      onAbort = () => reject(new DOMException("TTS cancelled while queued", "AbortError"));
+      signal.addEventListener("abort", onAbort, { once: true });
+      prev.then(resolve, resolve);
+    });
+    if (onAbort) signal.removeEventListener("abort", onAbort);
+
+    if (signal.aborted) {
+      throw new DOMException("TTS request aborted before synthesis", "AbortError");
+    }
     return await fn();
   } finally {
+    if (onAbort) signal.removeEventListener("abort", onAbort);
+    lockState.depth = Math.max(0, lockState.depth - 1);
     release();
   }
 }
 
 export async function POST(request: Request) {
+  const guardErr = enforceRequestGuards(request, {
+    route: "tts",
+    label: "voice synthesis",
+    limit: getHourlyRateLimit("RATE_LIMIT_TTS_PER_HOUR", 30),
+    windowMs: HOUR_MS,
+  });
+  if (guardErr) return guardErr;
+
   const correlationId = crypto.randomUUID().slice(0, 8);
   const start = Date.now();
 
   const body = (await request.json().catch(() => null)) as {
     text?: string;
     personaId?: string;
-    speakerKey?: "primary" | "secondary";
     languageCode?: string;
     codec?: "mp3" | "wav";
+    sequence?: number;
   } | null;
 
   const rawText = body?.text?.trim();
@@ -62,36 +106,43 @@ export async function POST(request: Request) {
   if (sanitized.length > MAX_TTS_CHARS) {
     return new Response(
       JSON.stringify({
-        error: `Text chunk exceeds Sarvam's latest TTS model ${MAX_TTS_CHARS}-character limit (got ${sanitized.length}). Split into sentences first.`,
+        error: `Text chunk exceeds ${MAX_TTS_CHARS}-character limit (got ${sanitized.length}).`,
         correlationId,
       }),
       { status: 400, headers: { "Content-Type": "application/json" } }
     );
   }
 
-  const personaId: PersonaId =
-    body?.personaId && isValidPersonaId(body.personaId) ? body.personaId : "socratic_debater";
+  const personaId: PersonaId = isValidPersonaId(body?.personaId)
+    ? body.personaId
+    : "expert_guide";
   const config = getPersonaConfig(personaId);
 
-  const preset =
-    body?.speakerKey === "secondary" && config.secondaryVoicePreset
-      ? config.secondaryVoicePreset
-      : config.voicePreset;
+  const requestedLang = body?.languageCode?.trim() || config.voicePreset.languageCode;
+  if (!isAllowedTtsLanguageCode(requestedLang)) {
+    return new Response(
+      JSON.stringify({
+        error: `Unsupported TTS language code "${requestedLang}".`,
+        correlationId,
+      }),
+      { status: 400, headers: { "Content-Type": "application/json" } }
+    );
+  }
 
-  const languageCode = body?.languageCode?.trim() || preset.languageCode;
   const codec = body?.codec === "wav" ? "wav" : "mp3";
+  const sequence = typeof body?.sequence === "number" ? body.sequence : 0;
 
   try {
-    // Buffer the short chunk inside the lock so the next queued segment doesn't trigger a 429 in-flight error
-    const result = await withTtsLock(async () => {
+    const result = await withBoundedTtsLock(request.signal, async () => {
       const upstream = await callLatestTtsStream({
         text: sanitized,
-        languageCode,
-        speaker: preset.speaker,
-        pace: preset.pace,
-        pitch: preset.pitch,
-        loudness: preset.loudness,
+        languageCode: requestedLang,
+        speaker: config.voicePreset.speaker,
+        pace: config.voicePreset.pace,
+        pitch: config.voicePreset.pitch,
+        loudness: config.voicePreset.loudness,
         outputAudioCodec: codec,
+        signal: request.signal,
       });
       const ttfbMs = Date.now() - start;
       const bytes = await upstream.arrayBuffer();
@@ -105,8 +156,10 @@ export async function POST(request: Request) {
       "Content-Type": result.contentType,
       "Cache-Control": "no-store",
       "x-correlation-id": correlationId,
-      "x-omni-speaker": preset.speaker,
-      "x-omni-tts-model": "Sarvam's latest TTS model",
+      "x-omni-speaker": config.voicePreset.speaker,
+      "x-omni-language": requestedLang,
+      "x-omni-sequence": String(sequence),
+      "x-omni-tts-model": config.ttsModelLabel,
       "x-omni-ttfb-ms": String(result.ttfbMs),
       "x-omni-total-ms": String(Date.now() - start),
     };
@@ -116,6 +169,21 @@ export async function POST(request: Request) {
 
     return new Response(result.bytes, { status: 200, headers });
   } catch (err) {
+    if (err instanceof Error && err.message === "TTS_QUEUE_FULL") {
+      return new Response(
+        JSON.stringify({
+          error: "Voice queue is busy. Showing text response while retrying shortly.",
+          correlationId,
+        }),
+        { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "3" } }
+      );
+    }
+    if (err instanceof Error && err.name === "AbortError") {
+      return new Response(JSON.stringify({ error: "TTS cancelled.", correlationId }), {
+        status: 499,
+        headers: { "Content-Type": "application/json", "x-correlation-id": correlationId },
+      });
+    }
     const message = err instanceof Error ? err.message : "Voice synthesis failed.";
     return new Response(
       JSON.stringify({ error: message, correlationId }),
