@@ -8,7 +8,7 @@ Live demo: [https://sutradhar-alpha.vercel.app](https://sutradhar-alpha.vercel.a
 
 ## Screenshots & Demo Video
 
-![Dark theme](public\dark.png)
+![Dark theme](public/dark.png)
 
 ---
 
@@ -26,6 +26,8 @@ Point at any plaque, sign or book page and hear it explained by **Acharya · आ
 
 ## New Features
 
+- **Hands-free Talk mode**: tap the 64px **Talk** button to speak out loud in any supported language. Web Audio RMS detects 1.5s of silence (30s max), **Saaras (`saaras:v4`)** transcribes and auto-detects language (`language_code="unknown"`), **Sarvam 105B** answers grounded in the active source, and **Bulbul (`bulbul:v4-pro`)** speaks back in the detected language. Includes barge-in, Stop at any stage, optional Conversation mode with Wake Lock, and the same rate limits / daily cap.
+- **PDF Chapters (Book Page mode)**: lazy-loads `pdfjs-dist` with a same-origin worker (`/pdf.worker.min.mjs`) when a PDF is picked. Pick up to 10 pages (40,000 char cap): pages with a real text layer extract free in the browser, while scanned pages go one JPEG at a time to **Document AI** (`"Reading page X of Y"`). Stored as one `[p.N]`-marked source with **Chapter summary**, **Explain page N**, **Quiz me on this chapter** (5 questions with page citations), and jump-to-page highlighting in **What I read**.
 - **Full-page drag & drop + clipboard paste**: drag any PNG, JPG, WebP, or PDF anywhere onto the window (with animated dashed overlay and shake validation error) or press `Ctrl+V` to paste a screenshot directly.
 - **Light, Dark & System theme switcher**: header sun/moon/monitor toggle persisted in `localStorage` with a flash-free inline `<head>` script and dynamic `<meta name="theme-color">`.
 - **Subtle CSS motion**: thumbnail fly-in, OCR scan line, weaving sutra thread while thinking, checkmark draw-in on completed steps, skeleton shimmer, quiz option slide-in/glow/shake, and `prefers-reduced-motion` fallbacks.

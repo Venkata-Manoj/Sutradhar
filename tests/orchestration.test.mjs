@@ -494,7 +494,18 @@ import {
   upsertTrailEntry,
 } from "../lib/reading-trail.ts";
 import {
+  buildChapterCombinedText,
+  extractPageCitations,
+  jumpToPageMarkerLine,
+  MAX_CHAPTER_CHARS,
+  MAX_CHAPTER_PAGES,
+  shouldUseOcrForPage,
+  validateChapterSelection,
+} from "../lib/pdf-chapter.ts";
+import { computeRmsLevel, transitionTalkState } from "../lib/talk-mode.ts";
+import {
   appendConversationTurns,
+  getGlobalOcrCacheKey,
   getInteractionPair,
   getOrCreateSession,
   loadGlobalOcrCacheAsync,
@@ -939,5 +950,73 @@ test("H7: streamed output sanitizer strips all untrusted_ XML scaffolding tags",
   const clean = stripLeakedMetaHeader(stripUntrustedTags(leaked));
   assert.equal(clean.includes("untrusted_"), false);
   assert.match(clean, /Meera arrived early/);
+});
+
+// ---------------------------------------------------------------------------
+// 6. Phase J0, J (Talk Mode), and K (PDF Chapters) Tests
+// ---------------------------------------------------------------------------
+
+test("J0: global OCR cache key ignores language/contentType and recovers with no session", async () => {
+  const hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  assert.equal(getGlobalOcrCacheKey(hash.toUpperCase()), `omni:ocr:${hash}`);
+
+  const ctx = structureVisionOutput({
+    imageHash: hash,
+    fileName: "stepwell.png",
+    sourceType: "image",
+    rawOcrText: "Baoli carved sandstone galleries collect seasonal monsoon water.",
+    language: "en-IN",
+    latencyMs: 500,
+  });
+  await saveGlobalOcrCacheAsync(ctx);
+
+  const recovered = await loadGlobalOcrCacheAsync(hash);
+  assert.ok(recovered);
+  assert.equal(Boolean(recovered.ocrText.trim()), true);
+});
+
+test("J: Talk mode state machine handles full flow, barge-in, and cancel at every step", () => {
+  assert.equal(transitionTalkState("idle", "START"), "listening");
+  assert.equal(transitionTalkState("listening", "SILENCE"), "transcribing");
+  assert.equal(transitionTalkState("transcribing", "TRANSCRIPT_OK"), "thinking");
+  assert.equal(transitionTalkState("thinking", "SPEAK_START"), "speaking");
+  assert.equal(transitionTalkState("speaking", "DONE"), "idle");
+  // Barge-in
+  assert.equal(transitionTalkState("speaking", "BARGE_IN"), "listening");
+  // Cancel from every active stage
+  for (const st of ["listening", "transcribing", "thinking", "speaking", "error"]) {
+    assert.equal(transitionTalkState(st, "CANCEL"), "idle");
+  }
+  assert.equal(computeRmsLevel([0, 0, 0, 0]), 0);
+  assert.ok(computeRmsLevel([0.5, -0.5, 0.5, -0.5]) > 0.49);
+});
+
+test("K: PDF chapter routes text-layer vs scanned OCR, enforces 10-page & 40k limits, cites pages", () => {
+  // Real text layer -> skip OCR
+  assert.equal(
+    shouldUseOcrForPage("Chapter 4 discusses how monsoon winds shape coastal trade across Kerala ports."),
+    false
+  );
+  // Scanned/empty page -> send to Document AI OCR
+  assert.equal(shouldUseOcrForPage("   12  "), true);
+
+  // 10-page limit
+  assert.equal(validateChapterSelection([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), null);
+  assert.match(validateChapterSelection([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) || "", /10 pages/);
+
+  // Combined text + page citations + jump-to-page marker
+  const built = buildChapterCombinedText([
+    { pageNumber: 12, text: "Meera left the station before dawn." },
+    { pageNumber: 13, text: "Raghav waited near the banyan gate." },
+  ]);
+  assert.equal(built.pageRange, "pp.12-13");
+  assert.equal(built.overLimit, false);
+  assert.match(built.combined, /\[p\.12\]/);
+  assert.deepEqual(extractPageCitations("She departed early (p.12) and met him at the gate (p.13)."), [12, 13]);
+  assert.equal(jumpToPageMarkerLine(built.combined, 13), 3);
+
+  // Over 40k character cap detection
+  const huge = buildChapterCombinedText([{ pageNumber: 1, text: "a".repeat(MAX_CHAPTER_CHARS + 5) }]);
+  assert.equal(huge.overLimit, true);
 });
 
