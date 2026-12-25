@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AudioWaveform } from "./AudioWaveform";
 import {
   ArrowRightIcon,
+  CameraIcon,
   CloseIcon,
   FileDocIcon,
   GlobeIcon,
@@ -140,6 +141,7 @@ async function computeFileHash(file: File): Promise<string> {
 
 export function OmniComposer() {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioControllerRef = useRef<AudioPlaybackController | null>(null);
@@ -1591,15 +1593,16 @@ export function OmniComposer() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <label className="sr-only" htmlFor="ocr-language">
                 OCR language
               </label>
               <select
                 id="ocr-language"
+                aria-label="Document OCR language"
                 value={ocrLanguage}
                 onChange={(e) => setOcrLanguage(e.target.value)}
-                className="cursor-pointer rounded-full border border-[var(--border-strong)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)]"
+                className="min-h-[40px] cursor-pointer rounded-full border border-[var(--border-strong)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] sm:min-h-[34px]"
               >
                 {OUTPUT_LANGUAGES.filter((l) => l.id !== "hinglish").map((l) => (
                   <option key={l.id} value={l.ttsLanguageCode}>
@@ -1611,14 +1614,34 @@ export function OmniComposer() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".png,.jpg,.jpeg,.webp,.pdf"
+                accept="image/*,application/pdf"
                 className="hidden"
+                aria-label="Upload image or PDF file"
+                onChange={(e) => void handleFileSelected(e.target.files?.[0] ?? null)}
+              />
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                aria-label="Capture photo using camera"
                 onChange={(e) => void handleFileSelected(e.target.files?.[0] ?? null)}
               />
               <button
                 type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                aria-label="Use camera to scan plaque or page"
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white px-3.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] sm:min-h-[34px]"
+              >
+                <CameraIcon className="h-3.5 w-3.5" />
+                <span>Use camera</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="cursor-pointer rounded-full border border-[var(--border-strong)] bg-white px-3.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+                aria-label={selectedFile ? "Replace uploaded file" : "Choose image or PDF file"}
+                className="min-h-[40px] cursor-pointer rounded-full border border-[var(--border-strong)] bg-white px-3.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] sm:min-h-[34px]"
               >
                 {selectedFile ? "Replace" : "Choose file"}
               </button>
@@ -2017,6 +2040,71 @@ export function OmniComposer() {
         translateLatencyMs={translateLatencyMs}
         evaluation={lastEval}
       />
+
+      {/* Sticky mini audio player on mobile while audio is active */}
+      {(ttsStatus === "synthesizing" || ttsStatus === "playing" || ttsStatus === "paused") && (
+        <div
+          role="region"
+          aria-label="Audio playback controls"
+          className="fixed inset-x-3 bottom-3 z-40 flex items-center justify-between gap-3 rounded-full border bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur-sm md:hidden"
+          style={{
+            borderColor: activeTheme.accentBorder,
+            paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))",
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <AudioWaveform
+              active={ttsStatus === "playing"}
+              synthesizing={ttsStatus === "synthesizing"}
+              color={activeTheme.accentColor}
+            />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-[var(--ink-primary)]">
+                {activePersonaMeta.displayName}
+              </p>
+              <p className="truncate text-[10px] text-[var(--ink-muted)]">
+                {ttsStatus === "synthesizing"
+                  ? `Preparing ${ttsProgress.current}/${ttsProgress.total}...`
+                  : ttsStatus === "paused"
+                    ? "Paused"
+                    : `${activePersonaMeta.voiceDisplayName} · ${ttsProgress.current}/${ttsProgress.total}`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {ttsStatus === "playing" && (
+              <button
+                type="button"
+                aria-label="Pause audio playback"
+                onClick={() => audioControllerRef.current?.pause()}
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-white text-[var(--ink-primary)]"
+              >
+                <PauseIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {ttsStatus === "paused" && (
+              <button
+                type="button"
+                aria-label="Resume audio playback"
+                onClick={() => void audioControllerRef.current?.resume()}
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-white"
+                style={{ backgroundColor: activeTheme.accentColor }}
+              >
+                <PlayIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Stop audio playback"
+              onClick={() => audioControllerRef.current?.cancel("cancelled")}
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-white text-[var(--ink-primary)]"
+            >
+              <StopIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

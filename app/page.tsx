@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowDownIcon, ArrowRightIcon, GatewayMark } from "@/components/Icons";
+import { FaqAccordion } from "@/components/FaqAccordion";
 import { HeroDemo } from "@/components/HeroDemo";
 import { HowItsBuiltAccordion } from "@/components/HowItsBuiltAccordion";
 import { OmniComposer } from "@/components/OmniComposer";
@@ -36,6 +37,9 @@ export default function HomePage() {
             </a>
             <a href="#how-its-built" className="transition-colors hover:text-[var(--ink-primary)]">
               How it&apos;s built
+            </a>
+            <a href="#faq" className="transition-colors hover:text-[var(--ink-primary)]">
+              FAQ
             </a>
           </nav>
 
@@ -111,6 +115,9 @@ export default function HomePage() {
 
         {/* Single collapsed "How it's built" accordion */}
         <HowItsBuiltAccordion />
+
+        {/* Frequently Asked Questions */}
+        <FaqAccordion />
       </main>
 
       <footer className="mt-10 border-t border-[var(--border-hairline)] bg-white">
