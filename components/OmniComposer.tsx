@@ -1428,7 +1428,7 @@ export function OmniComposer() {
       {needsUnlock && (
         <form
           onSubmit={handleUnlockSubmit}
-          className="flex flex-wrap items-end gap-3 rounded-[14px] border border-[var(--border-strong)] bg-white p-4"
+          className="flex flex-wrap items-end gap-3 rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-4"
         >
           <div className="min-w-[200px] flex-1">
             <label
@@ -1446,103 +1446,74 @@ export function OmniComposer() {
               className="mt-1.5 w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-base text-[var(--ink-primary)] sm:text-sm"
             />
             {unlockError && (
-              <p className="mt-1 text-xs text-rose-800">{unlockError}</p>
+              <p className="mt-1 text-xs text-[var(--kumkum-text)]">{unlockError}</p>
             )}
           </div>
           <button
             type="submit"
-            className="min-h-[42px] cursor-pointer rounded-full bg-[var(--ink-primary)] px-5 py-2 text-xs font-medium text-white hover:opacity-90"
+            className="btn-sutra-primary min-h-[42px] cursor-pointer rounded-full px-5 py-2 text-xs font-medium"
           >
             Unlock
           </button>
         </form>
       )}
 
-      {/* Greeting chip that adapts to the selected language in its own script */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span
-          className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink-primary)]"
-          aria-live="polite"
-        >
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 rounded-full bg-[var(--turmeric)]"
-          />
-          <span lang={selectedLangOption.id === "hinglish" ? "hi" : selectedLangOption.id}>
-            {selectedLangOption.greeting}
-          </span>
-          <span className="text-[var(--ink-muted)]">
-            · Ready in {selectedLangOption.label}
-          </span>
-        </span>
-      </div>
-
-      {/* Main Studio Card: soft paper surface, persona changes allowlisted tokens only */}
+      {/* Unified Sarvam Studio Split-Pane Workspace */}
       <form
         onSubmit={handleFormSubmit}
-        className="paper-card overflow-hidden rounded-[16px] border transition-colors duration-200"
-        style={{ borderColor: activeTheme.accentBorder }}
+        className="overflow-hidden rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]"
       >
-        <div
-          className="h-[3px] transition-colors duration-300"
-          style={{ backgroundColor: activeTheme.accentColor }}
-        />
-
-        {/* Mode switch: Plaque / Sign vs Book Page */}
-        <div
-          role="tablist"
-          aria-label="Guide mode"
-          className="flex flex-wrap items-center gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-panel)] px-4 py-2.5 sm:px-6"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={guideMode === "plaque"}
-            onClick={() => setGuideMode("plaque")}
-            className={`min-h-[38px] cursor-pointer rounded-full border px-4 py-1 text-xs font-medium transition-colors sm:min-h-[32px] ${
-              guideMode === "plaque"
-                ? "border-[#2B3A8C] bg-[#2B3A8C] text-[#FBF7EE]"
-                : "border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]"
-            }`}
-          >
-            Plaque / Sign
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={guideMode === "book"}
-            onClick={() => setGuideMode("book")}
-            className={`min-h-[38px] cursor-pointer rounded-full border px-4 py-1 text-xs font-medium transition-colors sm:min-h-[32px] ${
-              guideMode === "book"
-                ? "border-[#2B3A8C] bg-[#2B3A8C] text-[#FBF7EE]"
-                : "border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]"
-            }`}
-          >
-            Book Page
-          </button>
-          {guideMode === "book" && (
-            <span className="text-xs text-[var(--ink-muted)]">
-              Adds recall quiz and saves your reading trail in this browser.
-            </span>
-          )}
-        </div>
-
-        {/* Sample presets + New Session */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)]/55 px-4 py-2.5 sm:px-6">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-medium text-[var(--ink-secondary)]">
-              Samples:
-            </span>
-            {SAMPLE_INPUTS.map((s) => (
+        {/* Studio Top Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)] px-4 py-2.5 sm:px-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              role="tablist"
+              aria-label="Guide mode"
+              className="sarvam-segment-track inline-flex items-center rounded-full p-1"
+            >
               <button
-                key={s.id}
                 type="button"
-                onClick={() => applySample(s)}
-                className="min-h-[38px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3.5 py-1 text-xs font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--sarvam-blue)] active:scale-[0.98] sm:min-h-[32px]"
+                role="tab"
+                aria-selected={guideMode === "plaque"}
+                onClick={() => setGuideMode("plaque")}
+                className={`min-h-[34px] cursor-pointer rounded-full px-3.5 text-xs font-medium transition-all duration-150 sm:min-h-[30px] ${
+                  guideMode === "plaque"
+                    ? "sarvam-segment-active font-semibold"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
               >
-                {s.title}
+                Plaque / Sign
               </button>
-            ))}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={guideMode === "book"}
+                onClick={() => setGuideMode("book")}
+                className={`min-h-[34px] cursor-pointer rounded-full px-3.5 text-xs font-medium transition-all duration-150 sm:min-h-[30px] ${
+                  guideMode === "book"
+                    ? "sarvam-segment-active font-semibold"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                Book Page
+              </button>
+            </div>
+
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--ink-primary)]"
+              aria-live="polite"
+            >
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-[var(--turmeric)]"
+              />
+              <span lang={selectedLangOption.id === "hinglish" ? "hi" : selectedLangOption.id}>
+                {selectedLangOption.greeting}
+              </span>
+              <span className="hidden text-[var(--ink-muted)] sm:inline">
+                · {selectedLangOption.label}
+              </span>
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -1555,9 +1526,10 @@ export function OmniComposer() {
                   audioControllerRef.current?.cancel("fallback");
                 }
               }}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              aria-pressed={voiceEnabled}
+              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-[32px] ${
                 voiceEnabled
-                  ? "border-[#2B3A8C] bg-[#2B3A8C] text-[#FBF7EE]"
+                  ? "btn-sutra-primary border-transparent"
                   : "border-[var(--border-strong)] bg-[var(--surface-panel)] text-[var(--ink-secondary)]"
               }`}
             >
@@ -1573,7 +1545,7 @@ export function OmniComposer() {
               <button
                 type="button"
                 onClick={resetConversation}
-                className="cursor-pointer rounded-full border border-[var(--border-hairline)] bg-white px-3 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                className="min-h-[36px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] sm:min-h-[32px]"
               >
                 New session
               </button>
@@ -1581,95 +1553,329 @@ export function OmniComposer() {
           </div>
         </div>
 
-        <div className="space-y-5 p-5 sm:p-6">
-          {/* Active Persona Indicator + Routing Mode */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span
-                data-persona={activePersonaMeta.id}
-                className="persona-bubble persona-text inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-colors duration-300"
+        {/* 2-Pane Sarvam Playground Split */}
+        <div className="grid lg:grid-cols-12">
+          {/* LEFT RAIL: Source, Voice Selector, Language & Controls */}
+          <aside className="space-y-5 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)]/55 p-4 sm:p-5 lg:col-span-4 lg:border-b-0 lg:border-r">
+            {/* 1. Source Upload & Preview */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--ink-primary)]">Source</span>
+                <label className="sr-only" htmlFor="ocr-language">
+                  OCR language
+                </label>
+                <select
+                  id="ocr-language"
+                  aria-label="Document OCR language"
+                  value={ocrLanguage}
+                  onChange={(e) => setOcrLanguage(e.target.value)}
+                  className="min-h-[30px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)]"
+                >
+                  {OUTPUT_LANGUAGES.filter((l) => l.id !== "hinglish").map((l) => (
+                    <option key={l.id} value={l.ttsLanguageCode}>
+                      OCR: {l.ttsLanguageCode}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragActive(false);
+                  void handleFileSelected(e.dataTransfer.files?.[0] ?? null);
+                }}
+                className={`space-y-3 rounded-[12px] border border-dashed p-3.5 transition-colors ${
+                  dragActive
+                    ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)]"
+                    : "border-[var(--border-strong)] bg-[var(--surface-panel)]"
+                }`}
               >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: activeTheme.accentColor }}
+                <div className="flex items-center gap-3">
+                  {filePreviewUrl ? (
+                    <img
+                      src={filePreviewUrl}
+                      alt={selectedFile?.name || "Uploaded exhibit preview"}
+                      width={52}
+                      height={52}
+                      className="h-13 w-13 shrink-0 rounded-[8px] border border-[var(--border-hairline)] object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+                      {selectedFile ? (
+                        <FileDocIcon className="h-4 w-4 text-[var(--sarvam-blue)]" />
+                      ) : (
+                        <UploadIcon className="h-4 w-4" />
+                      )}
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1 text-xs">
+                    {selectedFile ? (
+                      <>
+                        <p className="truncate font-medium text-[var(--ink-primary)]">
+                          {selectedFile.name}
+                        </p>
+                        <p className="text-[11px] text-[var(--ink-muted)]">
+                          {(selectedFile.size / 1024).toFixed(0)} KB ·{" "}
+                          {fileHash && fileHash === lastProcessedFileHashRef.current
+                            ? "OCR cached"
+                            : "Ready"}
+                        </p>
+                      </>
+                    ) : visualContext ? (
+                      <>
+                        <p className="truncate font-medium text-[var(--ink-primary)]">
+                          {visualContext.fileName || "Active context"}
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--ink-muted)]">
+                          {visualContext.sceneSummary}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-medium text-[var(--ink-primary)]">
+                          Drop plaque, sign or PDF
+                        </p>
+                        <p className="text-[11px] text-[var(--ink-muted)]">
+                          PNG, JPG, WebP, PDF · max 10 MB
+                        </p>
+                      </>
+                    )}
+                  </div>
+
+                  {selectedFile && (
+                    <button
+                      type="button"
+                      aria-label="Remove uploaded file"
+                      onClick={clearFile}
+                      className="cursor-pointer rounded-full p-1 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]"
+                    >
+                      <CloseIcon className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,application/pdf"
+                  className="hidden"
+                  aria-label="Upload image or PDF file"
+                  onChange={(e) => void handleFileSelected(e.target.files?.[0] ?? null)}
                 />
-                <span>{activePersonaMeta.displayName}</span>
-                {activePersonaMeta.nativeName && (
-                  <span lang="hi" className="text-[11px] font-medium opacity-80">
-                    {activePersonaMeta.nativeName}
-                  </span>
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  aria-label="Capture photo using camera"
+                  onChange={(e) => void handleFileSelected(e.target.files?.[0] ?? null)}
+                />
+
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    aria-label="Use camera to scan plaque or page"
+                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] sm:min-h-[34px]"
+                  >
+                    <CameraIcon className="h-3.5 w-3.5" />
+                    <span>Use camera</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    aria-label={selectedFile ? "Replace uploaded file" : "Choose image or PDF file"}
+                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] sm:min-h-[34px]"
+                  >
+                    {selectedFile ? "Replace" : "Choose file"}
+                  </button>
+                </div>
+
+                {visualContext && !selectedFile && (
+                  <button
+                    type="button"
+                    onClick={() => void clearContextOnly()}
+                    className="w-full cursor-pointer rounded-full border border-[var(--border-hairline)] py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                  >
+                    Clear active context
+                  </button>
                 )}
-                <span className="font-mono-data text-[10px] opacity-75">
-                  v{activePersonaMeta.version}
-                </span>
-              </span>
-              <span className="text-xs text-[var(--ink-secondary)]">
-                {lastRouting
-                  ? `${lastRouting.source.replace(/_/g, " ")} · ${lastRouting.reason}`
-                  : "Upload an exhibit image or pick a demo fixture to begin."}
-              </span>
+              </div>
+
+              {/* Zero-API Cached Sample Starters */}
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {SAMPLE_INPUTS.map((s) => {
+                  const isSampleActive = activeSampleId === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => applySample(s)}
+                      className={`min-h-[34px] cursor-pointer rounded-full border px-2.5 text-[11px] font-medium transition-colors sm:min-h-[28px] ${
+                        isSampleActive
+                          ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)]"
+                          : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                      }`}
+                    >
+                      {s.title}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <details className="w-full sm:w-auto">
-              <summary className="cursor-pointer list-none rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]">
-                Advanced
+            {/* 2. Voice Picker (Sarvam Bulbul-style selectable rows) */}
+            <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
+              <span className="block text-xs font-semibold text-[var(--ink-primary)]">
+                Narrator voice
+              </span>
+              <div className="grid gap-1.5" role="group" aria-label="Select narrator voice">
+                {PERSONA_LIST.map((p) => {
+                  const active = selectedPersona === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleSelectPersona(p.id)}
+                      data-persona={active ? p.id : undefined}
+                      className={`flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] border px-3 py-2 text-left transition-colors duration-150 ${
+                        active
+                          ? "persona-bubble persona-text"
+                          : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: p.theme.accentColor }}
+                        />
+                        <span className="min-w-0 leading-tight">
+                          <span className="flex items-baseline gap-1.5 text-xs font-semibold">
+                            <span>{p.displayName}</span>
+                            {p.nativeName && (
+                              <span lang="hi" className="text-[10px] font-normal opacity-75">
+                                {p.nativeName}
+                              </span>
+                            )}
+                          </span>
+                          <span className="block truncate text-[11px] font-normal text-[var(--ink-muted)]">
+                            {p.subtitle}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[10px] text-[var(--ink-muted)]">
+                        {p.voiceDisplayName}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. Language Selector */}
+            <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+                <GlobeIcon className="h-3.5 w-3.5 text-[var(--sarvam-blue)]" />
+                Language
+              </span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Output language">
+                {OUTPUT_LANGUAGES.map((lang) => {
+                  const active = outputLanguageId === lang.id;
+                  return (
+                    <button
+                      key={lang.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setOutputLanguageId(lang.id);
+                        audioControllerRef.current?.cancel("cancelled");
+                      }}
+                      className={`min-h-[34px] cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors duration-150 sm:min-h-[30px] ${
+                        active
+                          ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)] font-semibold"
+                          : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+                      }`}
+                    >
+                      {lang.label}
+                      {lang.id !== "en-IN" ? (
+                        <span className="ml-1 opacity-75">{lang.nativeLabel}</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 4. Advanced Routing Controls */}
+            <details className="border-t border-[var(--border-hairline)] pt-3">
+              <summary className="cursor-pointer list-none text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                Advanced routing controls
               </summary>
-              <div className="mt-2 flex flex-wrap gap-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-3">
-                <div className="space-y-1">
+              <div className="mt-3 flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setPersonaLocked((v) => !v)}
                     aria-pressed={personaLocked}
                     title="Keep the selected style even if you ask for a different one."
-                    className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors ${
                       personaLocked
-                        ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
-                        : "border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]"
+                        ? "border-[#4250d5] bg-[#4250d5] text-[#ffffff]"
+                        : "border-[var(--border-strong)] bg-[var(--surface-panel)] text-[var(--ink-secondary)]"
                     }`}
                   >
                     {personaLocked ? (
-                      <LockIcon className="h-3.5 w-3.5" />
+                      <LockIcon className="h-3 w-3" />
                     ) : (
-                      <UnlockIcon className="h-3.5 w-3.5" />
+                      <UnlockIcon className="h-3 w-3" />
                     )}
-                    <span>{personaLocked ? "Persona locked" : "Lock persona"}</span>
+                    <span>{personaLocked ? "Voice locked" : "Lock voice"}</span>
                   </button>
-                  <p className="max-w-[20ch] text-[10px] text-[var(--ink-muted)]">
-                    Keeps your chosen style fixed on every reply.
-                  </p>
+                  <span className="text-right text-[10px] text-[var(--ink-muted)]">
+                    Fix narrator style
+                  </span>
                 </div>
 
-                <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setLanguageLocked((v) => !v)}
                     aria-pressed={languageLocked}
                     title="Stop the reply language from changing when you mention another language."
-                    className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors ${
                       languageLocked
-                        ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
-                        : "border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]"
+                        ? "border-[#4250d5] bg-[#4250d5] text-[#ffffff]"
+                        : "border-[var(--border-strong)] bg-[var(--surface-panel)] text-[var(--ink-secondary)]"
                     }`}
                   >
                     {languageLocked ? (
-                      <LockIcon className="h-3.5 w-3.5" />
+                      <LockIcon className="h-3 w-3" />
                     ) : (
-                      <UnlockIcon className="h-3.5 w-3.5" />
+                      <UnlockIcon className="h-3 w-3" />
                     )}
                     <span>{languageLocked ? "Lang locked" : "Lock lang"}</span>
                   </button>
-                  <p className="max-w-[20ch] text-[10px] text-[var(--ink-muted)]">
-                    Stops the output language from switching automatically.
-                  </p>
+                  <span className="text-right text-[10px] text-[var(--ink-muted)]">
+                    Fix reply script
+                  </span>
                 </div>
 
-                <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setAutoRoutingEnabled((v) => !v)}
                     aria-pressed={autoRoutingEnabled}
                     title="Let Prism suggest a better style when your question fits one."
-                    className={`min-h-[36px] cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    className={`min-h-[34px] cursor-pointer rounded-full border px-3 text-[11px] font-medium transition-colors ${
                       autoRoutingEnabled
                         ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)]"
                         : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-muted)]"
@@ -1677,430 +1883,306 @@ export function OmniComposer() {
                   >
                     Auto-route: {autoRoutingEnabled ? "On" : "Off"}
                   </button>
-                  <p className="max-w-[22ch] text-[10px] text-[var(--ink-muted)]">
-                    Lets Prism pick a style when your intent changes.
-                  </p>
+                  <span className="text-right text-[10px] text-[var(--ink-muted)]">
+                    Prism intent routing
+                  </span>
                 </div>
               </div>
             </details>
-          </div>
+          </aside>
 
-          {/* Image Upload & Preview Zone */}
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragActive(true);
-            }}
-            onDragLeave={() => setDragActive(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragActive(false);
-              void handleFileSelected(e.dataTransfer.files?.[0] ?? null);
-            }}
-            className={`flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-dashed px-4 py-3.5 transition-colors ${
-              dragActive
-                ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)]"
-                : "border-[var(--border-strong)] bg-[var(--surface-subtle)]/60"
-            }`}
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              {filePreviewUrl ? (
-                <img
-                  src={filePreviewUrl}
-                  alt={selectedFile?.name || "Uploaded exhibit preview"}
-                  width={56}
-                  height={56}
-                  className="h-14 w-14 shrink-0 rounded-[8px] border border-[var(--border-hairline)] object-cover"
-                />
-              ) : (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[var(--ink-primary)] shadow-[0_1px_2px_rgba(20,20,19,0.08)]">
-                  {selectedFile ? (
-                    <FileDocIcon className="h-4 w-4 text-[var(--sarvam-blue)]" />
-                  ) : (
-                    <UploadIcon className="h-4 w-4" />
+          {/* RIGHT CANVAS: Active Stage, Output Thread, Composer & Audio Dock */}
+          <div className="flex min-h-[520px] flex-col lg:col-span-8">
+            {/* Active Voice Status Header */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-6">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span
+                  data-persona={activePersonaMeta.id}
+                  className="persona-bubble persona-text inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: activeTheme.accentColor }}
+                  />
+                  <span>{activePersonaMeta.displayName}</span>
+                  {activePersonaMeta.nativeName && (
+                    <span lang="hi" className="text-[10px] font-normal opacity-80">
+                      {activePersonaMeta.nativeName}
+                    </span>
                   )}
+                </span>
+                <span className="truncate text-xs text-[var(--ink-muted)]">
+                  {lastRouting
+                    ? lastRouting.reason
+                    : guideMode === "book"
+                      ? "Book Page mode adds a 3-question recall quiz and reading trail."
+                      : "Same thread and visual context stay preserved when you switch voices."}
+                </span>
+              </div>
+            </div>
+
+            {/* Output Thread / Empty State Stage */}
+            <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+              {messages.length === 0 && !streamingText && !isBusy ? (
+                <div className="flex h-full min-h-[240px] flex-col items-start justify-center space-y-4 rounded-[12px] border border-dashed border-[var(--border-hairline)] bg-[var(--surface-canvas)]/55 p-6">
+                  <div className="max-w-[46ch] space-y-1.5">
+                    <h3 className="font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--ink-primary)]">
+                      {visualContext
+                        ? `${visualContext.fileName || "Source"} is loaded.`
+                        : "Start with a plaque, sign or sample"}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                      {visualContext
+                        ? "Ask anything below or click Ask Sutradhar. Switch between Acharya, Mitra and Kathakaar without losing context."
+                        : "Upload a photo or pick one of the pre-cached heritage samples below. Default sample questions load instantly with zero API calls."}
+                    </p>
+                  </div>
+                  {!visualContext && (
+                    <div className="flex flex-wrap gap-2">
+                      {SAMPLE_INPUTS.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => applySample(s)}
+                          className="min-h-[38px] cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] hover:text-[var(--sarvam-blue)]"
+                        >
+                          Try {s.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <MessageList
+                  messages={messages}
+                  streamingText={streamingText}
+                  isGenerating={stage === "generating"}
+                  isIngesting={stage === "ingesting"}
+                  activeTheme={activeTheme}
+                  activeLabel={activeMeta?.label || activePersonaMeta.displayName}
+                  copiedId={copiedId}
+                  isBusy={isBusy}
+                  canHighlightSource={Boolean(visualContext?.ocrText?.trim())}
+                  onCopy={(id, text) => void handleCopy(id, text)}
+                  onSpeak={handleSpeakMessage}
+                  onQuickSwitch={(prompt) => void submitTurn(prompt, false, { forceAutoRoute: true })}
+                  onHighlightSentence={handleHighlightSentence}
+                  endRef={messagesEndRef}
+                />
+              )}
+
+              {guideMode === "book" &&
+                messages.some((m) => m.role === "assistant") &&
+                visualContext?.ocrText?.trim() &&
+                !isBusy && (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleStartQuiz()}
+                      disabled={quizLoading}
+                      className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
+                    >
+                      {quizLoading ? "Building 3 questions..." : "Quiz me on this page"}
+                    </button>
+                  </div>
+                )}
+
+              {warning && (
+                <div className="rounded-[10px] border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-4 py-2.5 text-xs text-[var(--turmeric-deep)]">
+                  {warning}
                 </div>
               )}
 
-              <div className="min-w-0 text-sm">
-                {selectedFile ? (
-                  <>
-                    <p className="truncate font-medium text-[var(--ink-primary)]">
-                      {selectedFile.name}{" "}
-                      <span className="font-mono-data text-xs font-normal text-[var(--ink-muted)]">
-                        ({(selectedFile.size / 1024).toFixed(0)} KB)
-                      </span>
-                    </p>
-                    <p className="text-xs text-[var(--ink-muted)]">
-                      {fileHash && fileHash === lastProcessedFileHashRef.current
-                        ? "Cached. Follow-ups reuse this context without re-calling Vision."
-                        : "Ready for on-demand Sarvam Vision reading."}
-                    </p>
-                  </>
-                ) : visualContext ? (
-                  <>
-                    <p className="truncate font-medium text-[var(--ink-primary)]">
-                      {visualContext.fileName || "Active context"}
-                    </p>
-                    <p className="truncate text-xs text-[var(--ink-muted)]">
-                      {visualContext.sceneSummary}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-medium text-[var(--ink-primary)]">
-                      Upload an exhibit photo, plaque, or document
-                    </p>
-                    <p className="text-xs text-[var(--ink-muted)]">
-                      PNG, JPG, WebP, or PDF · max 10 MB · processed once per unique file
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="sr-only" htmlFor="ocr-language">
-                OCR language
-              </label>
-              <select
-                id="ocr-language"
-                aria-label="Document OCR language"
-                value={ocrLanguage}
-                onChange={(e) => setOcrLanguage(e.target.value)}
-                className="min-h-[40px] cursor-pointer rounded-full border border-[var(--border-strong)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] sm:min-h-[34px]"
-              >
-                {OUTPUT_LANGUAGES.filter((l) => l.id !== "hinglish").map((l) => (
-                  <option key={l.id} value={l.ttsLanguageCode}>
-                    OCR: {l.ttsLanguageCode}
-                  </option>
-                ))}
-              </select>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,application/pdf"
-                className="hidden"
-                aria-label="Upload image or PDF file"
-                onChange={(e) => void handleFileSelected(e.target.files?.[0] ?? null)}
-              />
-              <input
-                ref={cameraInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                aria-label="Capture photo using camera"
-                onChange={(e) => void handleFileSelected(e.target.files?.[0] ?? null)}
-              />
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                aria-label="Use camera to scan plaque or page"
-                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white px-3.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] sm:min-h-[34px]"
-              >
-                <CameraIcon className="h-3.5 w-3.5" />
-                <span>Use camera</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                aria-label={selectedFile ? "Replace uploaded file" : "Choose image or PDF file"}
-                className="min-h-[40px] cursor-pointer rounded-full border border-[var(--border-strong)] bg-white px-3.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] sm:min-h-[34px]"
-              >
-                {selectedFile ? "Replace" : "Choose file"}
-              </button>
-              {visualContext && !selectedFile && (
-                <button
-                  type="button"
-                  onClick={() => void clearContextOnly()}
-                  className="min-h-[38px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-white px-3 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] sm:min-h-[32px]"
-                >
-                  Clear context
-                </button>
+              {ttsError && (
+                <div className="rounded-[10px] border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-4 py-2.5 text-xs text-[var(--turmeric-deep)]">
+                  {ttsError}
+                </div>
               )}
-              {selectedFile && (
-                <button
-                  type="button"
-                  aria-label="Remove uploaded file"
-                  onClick={clearFile}
-                  className="cursor-pointer rounded-full p-1.5 text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink-primary)]"
+
+              {error && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--error-border)] bg-[var(--error-soft)] px-4 py-2.5 text-xs text-[var(--error-text)] sm:text-sm"
                 >
-                  <CloseIcon className="h-4 w-4" />
-                </button>
+                  <span>{error}</span>
+                  {canRetry && (
+                    <button
+                      type="button"
+                      onClick={() => void submitTurn(lastSubmitText || question, true)}
+                      className="cursor-pointer rounded-full border border-[var(--error-accent)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--error-text)]"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
               )}
             </div>
-          </div>
 
-          {/* Persona Selector (3 versioned Sutradhar voices) */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-xs font-medium text-[var(--ink-secondary)]">
-              Voice:
-            </span>
-            {PERSONA_LIST.map((p) => {
-              const active = selectedPersona === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => handleSelectPersona(p.id)}
-                  data-persona={active ? p.id : undefined}
-                  className={`inline-flex min-h-[46px] cursor-pointer items-center gap-2 rounded-[14px] border px-3.5 py-1.5 text-left text-xs transition-colors duration-150 active:scale-[0.98] ${
-                    active
-                      ? "persona-bubble persona-text font-semibold"
-                      : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
-                  }`}
+            {/* Composer & Action Bar */}
+            <div className="space-y-3 border-t border-[var(--border-hairline)] bg-[var(--surface-canvas)]/60 p-4 sm:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="guide-question"
+                  className="text-xs font-medium text-[var(--ink-secondary)]"
                 >
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: p.theme.accentColor }}
-                  />
-                  <span className="flex flex-col leading-tight">
-                    <span className="flex items-baseline gap-1.5">
-                      <span className="font-semibold">{p.displayName}</span>
-                      <span className="text-[10px] font-normal opacity-80">
-                        · {p.subtitle}
-                      </span>
+                  Ask a question or switch style mid-conversation
+                </label>
+                <div className="flex items-center gap-1.5">
+                  {sttStatus === "recording" && (
+                    <button
+                      type="button"
+                      onClick={cancelRecording}
+                      className="min-h-[32px] cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void toggleMicRecording()}
+                    disabled={sttStatus === "transcribing" || isBusy}
+                    aria-label={
+                      sttStatus === "recording"
+                        ? "Stop recording question"
+                        : "Record question with Saaras voice input"
+                    }
+                    className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors disabled:opacity-55 ${
+                      sttStatus === "recording"
+                        ? "border-[#b81514] bg-[#b81514] text-[#ffffff]"
+                        : "border-[var(--border-strong)] bg-[var(--surface-panel)] text-[var(--ink-primary)] hover:border-[var(--sarvam-blue)]"
+                    }`}
+                  >
+                    <MicIcon className="h-3.5 w-3.5" />
+                    <span>
+                      {sttStatus === "recording"
+                        ? "Recording… Stop"
+                        : sttStatus === "transcribing"
+                          ? "Transcribing…"
+                          : "Voice input"}
                     </span>
-                    {p.nativeName && (
-                      <span lang="hi" className="text-[10px] font-normal opacity-75">
-                        {p.nativeName}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  </button>
+                </div>
+              </div>
 
-          {/* Language Selector (only configured & live-verified languages) */}
-          <div className="flex flex-wrap items-center gap-1.5 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3.5 py-2.5">
-            <span className="mr-1.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)]">
-              <GlobeIcon className="h-3.5 w-3.5 text-[var(--sarvam-blue)]" />
-              Language:
-            </span>
-            {OUTPUT_LANGUAGES.map((lang) => {
-              const active = outputLanguageId === lang.id;
-              return (
-                <button
-                  key={lang.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    setOutputLanguageId(lang.id);
-                    audioControllerRef.current?.cancel("cancelled");
-                  }}
-                  className={`min-h-[38px] cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150 active:scale-[0.98] sm:min-h-[32px] ${
-                    active
-                      ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)]"
-                      : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
-                  }`}
-                >
-                  {lang.label}
-                  {lang.id !== "en-IN" ? (
-                    <span className="ml-1 opacity-75">{lang.nativeLabel}</span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
+              <textarea
+                ref={textareaRef}
+                id="guide-question"
+                rows={2}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !isBusy) {
+                    e.preventDefault();
+                    void submitTurn(question);
+                  }
+                }}
+                placeholder='Ask about this exhibit, or say "Explain more simply in Telugu."'
+                className="w-full resize-y rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3.5 py-2.5 text-base leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--sarvam-blue)] focus:outline-none sm:text-[14px]"
+              />
 
-          {/* Conversation Prompt Input + Saaras Voice Input */}
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="guide-question" className="block text-sm font-medium text-[var(--ink-primary)]">
-                Ask a question or switch style mid-conversation
-              </label>
-              <div className="flex items-center gap-1.5">
-                {sttStatus === "recording" && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[11px] text-[var(--ink-muted)]">
+                  {stage === "ingesting" && "Reading the inscription…"}
+                  {stage === "generating" && "Gathering the threads…"}
+                  {stage === "idle" && "Enter to send · Shift+Enter for new line"}
+                </p>
+
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                   <button
                     type="button"
-                    onClick={cancelRecording}
-                    className="min-h-[36px] cursor-pointer rounded-full border border-[var(--border-strong)] bg-white px-3 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                    disabled={isBusy || comparing}
+                    onClick={() => void handleCompareAll3()}
+                    className="btn-sutra-secondary inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center rounded-full px-4 text-xs font-medium transition-colors disabled:opacity-55 sm:flex-initial"
                   >
-                    Cancel
+                    {comparing ? "Comparing…" : "Compare all 3"}
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void toggleMicRecording()}
-                  disabled={sttStatus === "transcribing" || isBusy}
-                  aria-label={
-                    sttStatus === "recording"
-                      ? "Stop recording question"
-                      : "Record question with Saaras voice input"
-                  }
-                  className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-55 ${
-                    sttStatus === "recording"
-                      ? "border-rose-600 bg-rose-600 text-white"
-                      : "border-[var(--border-strong)] bg-white text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
-                  }`}
-                >
-                  <MicIcon className="h-3.5 w-3.5" />
-                  <span>
-                    {sttStatus === "recording"
-                      ? "Recording... Stop"
-                      : sttStatus === "transcribing"
-                        ? "Transcribing..."
-                        : "Voice input"}
-                  </span>
-                </button>
+                  <button
+                    type="submit"
+                    disabled={isBusy || comparing}
+                    className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-medium text-[#fcfcfc] transition-opacity duration-150 hover:opacity-92 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:flex-initial"
+                    style={{ backgroundColor: activeTheme.accentColor }}
+                  >
+                    <span>
+                      {isBusy ? "Working…" : messages.length > 0 ? "Send follow-up" : "Ask Sutradhar"}
+                    </span>
+                    {!isBusy && <ArrowRightIcon className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
             </div>
-            <textarea
-              ref={textareaRef}
-              id="guide-question"
-              rows={3}
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !isBusy) {
-                  e.preventDefault();
-                  void submitTurn(question);
-                }
-              }}
-              placeholder='Ask about this exhibit, or say "Explain more simply in Telugu."'
-              className="mt-2 w-full resize-y rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-4 py-3 text-base leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--sarvam-blue)] focus:bg-white focus:outline-none sm:text-[15px]"
-            />
-            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-              Press Enter to send, Shift+Enter for a new line.
-            </p>
-          </div>
 
-          {/* Audio Status & Controls Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-[var(--surface-subtle)] px-4 py-2.5 text-xs">
-            <div className="flex flex-wrap items-center gap-3">
-              <AudioWaveform
-                active={ttsStatus === "playing"}
-                synthesizing={ttsStatus === "synthesizing"}
-                color={activeTheme.accentColor}
-              />
-              <span className="font-medium text-[var(--ink-primary)]">
-                {ttsStatus === "idle" && "Audio ready (switches only between responses)"}
-                {ttsStatus === "synthesizing" &&
-                  `Synthesizing chunk ${ttsProgress.current}/${ttsProgress.total}…`}
-                {ttsStatus === "playing" &&
-                  `Playing ${ttsProgress.current}/${ttsProgress.total}${activeSpeaker ? ` · ${activeSpeaker}` : ""}`}
-                {ttsStatus === "paused" && "Playback paused"}
-                {ttsStatus === "done" && "Playback complete"}
-                {ttsStatus === "cancelled" && "Playback stopped"}
-                {ttsStatus === "fallback" && "Text-only fallback active"}
-              </span>
-              {ttsFirstAudioMs !== null && (
-                <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
-                  first audio {ttsFirstAudioMs}ms
+            {/* Slim Ghungroo Audio Dock */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-rail)]/75 px-4 py-2.5 text-xs sm:px-6">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <AudioWaveform
+                  active={ttsStatus === "playing"}
+                  synthesizing={ttsStatus === "synthesizing"}
+                  color={activeTheme.accentColor}
+                />
+                <span className="font-medium text-[var(--ink-primary)]">
+                  {ttsStatus === "idle" && "Audio ready · switches between replies"}
+                  {ttsStatus === "synthesizing" &&
+                    `Preparing chunk ${ttsProgress.current}/${ttsProgress.total}…`}
+                  {ttsStatus === "playing" &&
+                    `Playing ${ttsProgress.current}/${ttsProgress.total}${activeSpeaker ? ` · ${activeSpeaker}` : ""}`}
+                  {ttsStatus === "paused" && "Playback paused"}
+                  {ttsStatus === "done" && "Playback complete"}
+                  {ttsStatus === "cancelled" && "Playback stopped"}
+                  {ttsStatus === "fallback" && "Text-only fallback active"}
                 </span>
-              )}
-            </div>
+                {ttsFirstAudioMs !== null && (
+                  <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
+                    {ttsFirstAudioMs}ms first audio
+                  </span>
+                )}
+              </div>
 
-            <div className="flex items-center gap-1.5">
-              {ttsStatus === "playing" && (
-                <button
-                  type="button"
-                  onClick={() => audioControllerRef.current?.pause()}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-white px-3 py-1 font-medium text-[var(--ink-primary)]"
-                >
-                  <PauseIcon className="h-3 w-3" />
-                  <span>Pause</span>
-                </button>
-              )}
-              {ttsStatus === "paused" && (
-                <button
-                  type="button"
-                  onClick={() => void audioControllerRef.current?.resume()}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-white px-3 py-1 font-medium text-[var(--ink-primary)]"
-                >
-                  <PlayIcon className="h-3 w-3" />
-                  <span>Resume</span>
-                </button>
-              )}
-              {(ttsStatus === "playing" ||
-                ttsStatus === "synthesizing" ||
-                ttsStatus === "paused") && (
-                <button
-                  type="button"
-                  onClick={() => audioControllerRef.current?.cancel("cancelled")}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-white px-3 py-1 font-medium text-[var(--ink-primary)]"
-                >
-                  <StopIcon className="h-3 w-3" />
-                  <span>Stop</span>
-                </button>
-              )}
-              {canReplay &&
-                ttsStatus !== "playing" &&
-                ttsStatus !== "synthesizing" && (
+              <div className="flex items-center gap-1.5">
+                {ttsStatus === "playing" && (
                   <button
                     type="button"
-                    onClick={() => void audioControllerRef.current?.replay()}
-                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-white px-3 py-1 font-medium text-[var(--ink-primary)] active:scale-[0.98] sm:min-h-[32px]"
+                    onClick={() => audioControllerRef.current?.pause()}
+                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
                   >
-                    <ReplayIcon className="h-3 w-3" />
-                    <span>Replay</span>
+                    <PauseIcon className="h-3 w-3" />
+                    <span>Pause</span>
                   </button>
                 )}
-            </div>
-          </div>
-
-          {warning && (
-            <div className="rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
-              {warning}
-            </div>
-          )}
-
-          {ttsError && (
-            <div className="rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
-              {ttsError}
-            </div>
-          )}
-
-          {error && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-900"
-            >
-              <span>{error}</span>
-              {canRetry && (
-                <button
-                  type="button"
-                  onClick={() => void submitTurn(lastSubmitText || question, true)}
-                  className="cursor-pointer rounded-full border border-rose-300 bg-white px-3 py-1 text-xs font-medium text-rose-900 hover:bg-rose-100"
-                >
-                  Retry
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Submit Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
-            <p className="text-xs text-[var(--ink-secondary)]">
-              {stage === "ingesting" && "Reading the inscription…"}
-              {stage === "generating" && "Gathering the threads…"}
-              {stage === "idle" && (
-                <span>{activePersonaMeta.voiceDisplayName} · {selectedLangOption.label}</span>
-              )}
-            </p>
-
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <button
-                type="button"
-                disabled={isBusy || comparing}
-                onClick={() => void handleCompareAll3()}
-                className="btn-sutra-secondary inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full px-4 py-2 text-xs font-medium transition-colors disabled:opacity-55 sm:flex-initial"
-              >
-                {comparing ? "Comparing…" : "Compare all 3"}
-              </button>
-              <button
-                type="submit"
-                disabled={isBusy || comparing}
-                className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-medium text-[#FBF7EE] transition-all duration-150 hover:opacity-92 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:flex-initial"
-                style={{ backgroundColor: activeTheme.accentColor }}
-              >
-                <span>{isBusy ? "Working…" : messages.length > 0 ? "Send follow-up" : "Ask Sutradhar"}</span>
-                {!isBusy && <ArrowRightIcon className="h-4 w-4" />}
-              </button>
+                {ttsStatus === "paused" && (
+                  <button
+                    type="button"
+                    onClick={() => void audioControllerRef.current?.resume()}
+                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
+                  >
+                    <PlayIcon className="h-3 w-3" />
+                    <span>Resume</span>
+                  </button>
+                )}
+                {(ttsStatus === "playing" ||
+                  ttsStatus === "synthesizing" ||
+                  ttsStatus === "paused") && (
+                  <button
+                    type="button"
+                    onClick={() => audioControllerRef.current?.cancel("cancelled")}
+                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
+                  >
+                    <StopIcon className="h-3 w-3" />
+                    <span>Stop</span>
+                  </button>
+                )}
+                {canReplay &&
+                  ttsStatus !== "playing" &&
+                  ttsStatus !== "synthesizing" && (
+                    <button
+                      type="button"
+                      onClick={() => void audioControllerRef.current?.replay()}
+                      className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
+                    >
+                      <ReplayIcon className="h-3 w-3" />
+                      <span>Replay</span>
+                    </button>
+                  )}
+              </div>
             </div>
           </div>
         </div>
@@ -2128,7 +2210,7 @@ export function OmniComposer() {
                 <div
                   key={res.personaId}
                   data-persona={pMeta.id}
-                  className="persona-bubble rounded-[12px] border p-3.5"
+                  className="persona-bubble rounded-[12px] border p-4"
                 >
                   <div className="mb-2 flex items-start justify-between gap-2 text-xs">
                     <div className="flex flex-col leading-tight">
@@ -2149,14 +2231,14 @@ export function OmniComposer() {
                     </span>
                   </div>
                   {res.error ? (
-                    <p className="text-xs text-rose-800">{res.error}</p>
+                    <p className="text-xs text-[var(--kumkum-text)]">{res.error}</p>
                   ) : res.text ? (
                     <p className="text-sm leading-relaxed text-[var(--ink-primary)]">{res.text}</p>
                   ) : (
                     <div className="space-y-2 py-1" aria-label={`Loading ${pMeta.displayName}`}>
-                      <div className="h-3 w-11/12 animate-pulse rounded bg-white/80" />
-                      <div className="h-3 w-4/5 animate-pulse rounded bg-white/80" />
-                      <div className="h-3 w-3/5 animate-pulse rounded bg-white/80" />
+                      <div className="h-3 w-11/12 animate-pulse rounded bg-[var(--surface-panel)]/80" />
+                      <div className="h-3 w-4/5 animate-pulse rounded bg-[var(--surface-panel)]/80" />
+                      <div className="h-3 w-3/5 animate-pulse rounded bg-[var(--surface-panel)]/80" />
                     </div>
                   )}
                 </div>
@@ -2165,41 +2247,6 @@ export function OmniComposer() {
           </div>
         </section>
       )}
-
-      {/* Multi-turn Context-Preserving Thread */}
-      <MessageList
-        messages={messages}
-        streamingText={streamingText}
-        isGenerating={stage === "generating"}
-        isIngesting={stage === "ingesting"}
-        activeTheme={activeTheme}
-        activeLabel={activeMeta?.label || activePersonaMeta.displayName}
-        copiedId={copiedId}
-        isBusy={isBusy}
-        canHighlightSource={Boolean(visualContext?.ocrText?.trim())}
-        onCopy={(id, text) => void handleCopy(id, text)}
-        onSpeak={handleSpeakMessage}
-        onQuickSwitch={(prompt) => void submitTurn(prompt, false, { forceAutoRoute: true })}
-        onHighlightSentence={handleHighlightSentence}
-        endRef={messagesEndRef}
-      />
-
-      {/* Book Page mode: Quiz me button + Recall Quiz card */}
-      {guideMode === "book" &&
-        messages.some((m) => m.role === "assistant") &&
-        visualContext?.ocrText?.trim() &&
-        !isBusy && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleStartQuiz()}
-              disabled={quizLoading}
-              className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
-            >
-              {quizLoading ? "Building 3 questions..." : "Quiz me on this page"}
-            </button>
-          </div>
-        )}
 
       <BookQuizCard
         questions={quizQuestions}
@@ -2296,7 +2343,7 @@ export function OmniComposer() {
                 type="button"
                 aria-label="Pause audio playback"
                 onClick={() => audioControllerRef.current?.pause()}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-white text-[var(--ink-primary)]"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
               >
                 <PauseIcon className="h-3.5 w-3.5" />
               </button>
@@ -2306,7 +2353,7 @@ export function OmniComposer() {
                 type="button"
                 aria-label="Resume audio playback"
                 onClick={() => void audioControllerRef.current?.resume()}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-white"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[#fcfcfc]"
                 style={{ backgroundColor: activeTheme.accentColor }}
               >
                 <PlayIcon className="h-3.5 w-3.5" />
@@ -2316,7 +2363,7 @@ export function OmniComposer() {
               type="button"
               aria-label="Stop audio playback"
               onClick={() => audioControllerRef.current?.cancel("cancelled")}
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-white text-[var(--ink-primary)]"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)]"
             >
               <StopIcon className="h-3.5 w-3.5" />
             </button>

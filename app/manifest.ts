@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Every plaque has a story. Hear it your way through Acharya, Mitra and Kathakaar in 7 Indian languages.",
     start_url: "/",
     display: "standalone",
-    background_color: "#FBF7EE",
-    theme_color: "#2B3A8C",
+    background_color: "#fcfcfc",
+    theme_color: "#141414",
     icons: [
       {
         src: "/icons/192",

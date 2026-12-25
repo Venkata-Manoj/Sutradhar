@@ -4,7 +4,8 @@ export const PERSONA_CONFIG_VERSION = "1.0.0";
 
 /**
  * Internal persona IDs remain unchanged so /public/cache, routing, and
- * existing sessions continue to work seamlessly. Display names use Sutradhar roles.
+ * existing sessions continue to work seamlessly. Colors use exact tokens from
+ * https://www.sarvam.ai/ (--color-sr-indigo, --color-sr-green, --color-sr-orange).
  */
 export const PERSONA_LIST: PersonaMeta[] = [
   {
@@ -16,17 +17,17 @@ export const PERSONA_LIST: PersonaMeta[] = [
     summary: "Precise, informative, structured context grounded strictly in visible evidence.",
     version: PERSONA_CONFIG_VERSION,
     theme: {
-      accentColor: "#2B3A8C",
-      accentBg: "#EEF0FA",
-      accentBorder: "#C5CCE8",
-      accentText: "#222E70",
+      accentColor: "#4250d5",
+      accentBg: "#e8effc",
+      accentBorder: "#d2dff9",
+      accentText: "#212191",
       fontScale: "normal",
       spacingDensity: "tight",
       contrastMode: "high",
     },
-    accentColor: "#2B3A8C",
-    accentBg: "#EEF0FA",
-    accentBorder: "#C5CCE8",
+    accentColor: "#4250d5",
+    accentBg: "#e8effc",
+    accentBorder: "#d2dff9",
     routingCriteria:
       "Requests for technical, historical, architectural, analytical, or detailed factual explanation of an exhibit, inscription, document, bill, or page.",
     defaultLanguage: "en-IN",
@@ -41,17 +42,17 @@ export const PERSONA_LIST: PersonaMeta[] = [
     summary: "Accessible, concise, jargon-free explanation anyone can grasp quickly.",
     version: PERSONA_CONFIG_VERSION,
     theme: {
-      accentColor: "#2F6B4F",
-      accentBg: "#EDF5F0",
-      accentBorder: "#B7D5C5",
-      accentText: "#22503A",
+      accentColor: "#496d21",
+      accentBg: "#f2f8eb",
+      accentBorder: "#c8e4b0",
+      accentText: "#263d0e",
       fontScale: "comfortable",
       spacingDensity: "relaxed",
       contrastMode: "high",
     },
-    accentColor: "#2F6B4F",
-    accentBg: "#EDF5F0",
-    accentBorder: "#B7D5C5",
+    accentColor: "#496d21",
+    accentBg: "#f2f8eb",
+    accentBorder: "#c8e4b0",
     routingCriteria:
       "Requests to simplify, summarize briefly, explain like a beginner or child, remove jargon, or give quick plain-language takeaways.",
     defaultLanguage: "en-IN",
@@ -66,17 +67,17 @@ export const PERSONA_LIST: PersonaMeta[] = [
     summary: "Engaging narrative voice that brings details to life without inventing facts.",
     version: PERSONA_CONFIG_VERSION,
     theme: {
-      accentColor: "#B23A2E",
-      accentBg: "#FBF1EB",
-      accentBorder: "#E5C69E",
-      accentText: "#8B321F",
+      accentColor: "#a5460f",
+      accentBg: "#feede6",
+      accentBorder: "#f9bb9e",
+      accentText: "#682906",
       fontScale: "comfortable",
       spacingDensity: "normal",
       contrastMode: "standard",
     },
-    accentColor: "#B23A2E",
-    accentBg: "#FBF1EB",
-    accentBorder: "#E5C69E",
+    accentColor: "#a5460f",
+    accentBg: "#feede6",
+    accentBorder: "#f9bb9e",
     routingCriteria:
       "Requests for a story, narrative walkthrough, vivid scene-setting, evocative cultural context, or engaging tour-guide style.",
     defaultLanguage: "en-IN",

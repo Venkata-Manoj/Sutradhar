@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  ChevronDownIcon,
   EyeScanIcon,
   RouteIcon,
   ShieldCheckIcon,
@@ -106,11 +105,9 @@ export function HowItsBuiltAccordion() {
               Routing rules, three versioned personas, safety guardrails, and architecture
             </p>
           </div>
-          <ChevronDownIcon
-            className={`h-5 w-5 shrink-0 text-[var(--ink-muted)] transition-transform duration-200 ${
-              open ? "rotate-180" : ""
-            }`}
-          />
+          <span className="rounded-full bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)]">
+            {open ? "Hide details" : "Inspect"}
+          </span>
         </button>
 
         {open && (
@@ -206,15 +203,15 @@ export function HowItsBuiltAccordion() {
                 </p>
                 <div className="mt-4 space-y-2 text-xs text-[var(--ink-secondary)]">
                   <div className="flex items-start gap-2">
-                    <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--leaf-text)]" />
                     <span>Server-only SARVAM_API_KEY and 10 MB upload cap</span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--leaf-text)]" />
                     <span>Untrusted OCR fenced against prompt injection</span>
                   </div>
                   <div className="flex items-start gap-2">
-                    <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--leaf-text)]" />
                     <span>Text fallback on TTS errors and Vision timeouts</span>
                   </div>
                 </div>

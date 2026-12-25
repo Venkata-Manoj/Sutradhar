@@ -12,26 +12,33 @@ const base = {
 };
 
 /**
- * Minimal sutra thread-loop mark in indigo with a small turmeric knot dot.
- * Keeps export name GatewayMark for compatibility across pages.
+ * Minimal sutra thread-loop mark using Sarvam's exact black frame and
+ * blue-to-orange spectrum gradient (#4250d5 -> #6a88e2 -> #e96c2f).
  */
 export function GatewayMark({ className = "h-7 w-7" }: { className?: string }) {
   return (
     <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
-      <rect x="2" y="2" width="32" height="32" rx="9" fill="#2B3A8C" />
+      <defs>
+        <linearGradient id="sutra-sr-grad" x1="4" y1="30" x2="32" y2="6" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#4250d5" />
+          <stop offset="52%" stopColor="#6a88e2" />
+          <stop offset="100%" stopColor="#e96c2f" />
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="32" height="32" rx="9" fill="#141414" />
       <path
         d="M9 22.5C12.5 22.5 14 11 18 11C22 11 23.5 22.5 27 22.5"
-        stroke="#FBF7EE"
-        strokeWidth="2.2"
+        stroke="url(#sutra-sr-grad)"
+        strokeWidth="2.4"
         strokeLinecap="round"
       />
       <path
         d="M12.5 19.5C14.8 24 21.2 24 23.5 19.5"
-        stroke="#FBF7EE"
-        strokeWidth="1.9"
+        stroke="#fcfcfc"
+        strokeWidth="1.8"
         strokeLinecap="round"
       />
-      <circle cx="18" cy="11" r="2.2" fill="#D99A1E" />
+      <circle cx="18" cy="11" r="2.2" fill="#e96c2f" />
     </svg>
   );
 }

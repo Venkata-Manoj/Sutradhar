@@ -61,7 +61,7 @@ export function HeroDemo() {
           DEMO_FRAMES.map((f) => {
             const raw = entry.answers[`${f.personaId}:${f.languageId}`]?.replyText;
             if (!raw) return f.fallbackText;
-            return raw.length > 220 ? `${raw.slice(0, 217).trim()}...` : raw;
+            return raw.length > 215 ? `${raw.slice(0, 212).trim()}...` : raw;
           })
         );
       })
@@ -94,57 +94,57 @@ export function HeroDemo() {
 
   return (
     <div
-      className="paper-card w-full max-w-[420px] rounded-[16px] border border-[var(--border-strong)] p-4 transition-colors duration-200"
+      className="w-full max-w-[440px] overflow-hidden rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]"
       aria-label="Muted autoplaying sample demo cycling through Acharya, Mitra and Kathakaar"
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-          Temple Lamp · Plaque #GM-214
-        </span>
+      {/* Top chrome modeled on Sarvam Playground */}
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)] px-4 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: meta.theme.accentColor }}
+          />
+          <span className="truncate font-mono-data text-[11px] font-medium text-[var(--ink-secondary)]">
+            Temple Lamp · #GM-214
+          </span>
+        </div>
         <button
           type="button"
           onClick={() => setPaused((v) => !v)}
           aria-label={paused ? "Play preview demo" : "Pause preview demo"}
-          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
         >
           {paused ? <PlayIcon className="h-2.5 w-2.5" /> : <PauseIcon className="h-2.5 w-2.5" />}
           <span>{paused ? "Play" : "Pause"}</span>
         </button>
       </div>
 
-      <div className="rounded-[10px] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
+      {/* Extracted plaque line */}
+      <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-canvas)]/60 px-4 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
         Bronze Lamp (Deepa), acquired 1968. Foundry and casting date unconfirmed.
       </div>
 
-      <div
-        data-persona={meta.id}
-        className="persona-bubble mt-3 min-h-[132px] rounded-[12px] border p-3.5 transition-colors duration-200"
-      >
-        <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-baseline gap-1.5">
-            <span
-              data-persona={meta.id}
-              className="persona-text font-semibold"
-            >
+      {/* Live voice output preview */}
+      <div className="p-4">
+        <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-baseline gap-1.5">
+            <span data-persona={meta.id} className="persona-text font-semibold">
               {meta.displayName}
             </span>
             {meta.nativeName && (
-              <span lang="hi" className="text-[10px] text-[var(--ink-muted)]">
+              <span lang="hi" className="text-[11px] text-[var(--ink-muted)]">
                 {meta.nativeName}
               </span>
             )}
-            <span className="text-[10px] text-[var(--ink-muted)]">
-              · {meta.subtitle}
-            </span>
+            <span className="text-[11px] text-[var(--ink-muted)]">· {meta.subtitle}</span>
           </div>
-          <span
-            data-persona={meta.id}
-            className="persona-text shrink-0 rounded-full bg-[var(--surface-panel)]/90 px-2 py-0.5 text-[10px] font-medium"
-          >
+          <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)]">
             {frame.langBadge}
           </span>
         </div>
-        <p className="text-sm leading-relaxed text-[var(--ink-primary)]">
+
+        <p className="min-h-[104px] text-[14px] leading-[1.65] text-[var(--ink-primary)]">
           {fullText.slice(0, typedLen)}
           {!paused && typedLen < fullText.length && (
             <span
@@ -153,33 +153,46 @@ export function HeroDemo() {
             />
           )}
         </p>
-      </div>
 
-      <div className="mt-3 flex items-center gap-1.5" role="tablist" aria-label="Demo voice preview">
-        {DEMO_FRAMES.map((f, idx) => {
-          const m = PERSONAS_BY_ID[f.personaId];
-          const active = idx === frameIndex;
-          return (
-            <button
-              key={`${f.personaId}-${f.languageId}`}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => {
-                setFrameIndex(idx);
-                setTypedLen(0);
-              }}
-              className={`min-h-[34px] flex-1 cursor-pointer rounded-full border text-[11px] font-medium transition-colors ${
-                active
-                  ? "border-transparent text-[#FBF7EE]"
-                  : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
-              }`}
-              style={active ? { backgroundColor: m.theme.accentColor } : undefined}
-            >
-              {m.displayName}
-            </button>
-          );
-        })}
+        {/* Segmented voice switcher */}
+        <div
+          className="sarvam-segment-track mt-4 grid grid-cols-3 gap-1 rounded-full p-1"
+          role="tablist"
+          aria-label="Demo voice preview"
+        >
+          {DEMO_FRAMES.map((f, idx) => {
+            const m = PERSONAS_BY_ID[f.personaId];
+            const active = idx === frameIndex;
+            return (
+              <button
+                key={`${f.personaId}-${f.languageId}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setFrameIndex(idx);
+                  setTypedLen(0);
+                }}
+                className={`min-h-[32px] cursor-pointer rounded-full text-[11px] font-medium transition-all duration-150 ${
+                  active
+                    ? "sarvam-segment-active font-semibold"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{
+                      backgroundColor: m.theme.accentColor,
+                      opacity: active ? 1 : 0.45,
+                    }}
+                  />
+                  {m.displayName}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -143,7 +143,7 @@ export function MessageList({
                   className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
                 >
                   {copiedId === msg.id ? (
-                    <CheckIcon className="h-3 w-3 text-[#2F6B4F]" />
+                    <CheckIcon className="h-3 w-3 text-[var(--leaf-text)]" />
                   ) : (
                     <CopyIcon className="h-3 w-3" />
                   )}
@@ -153,7 +153,7 @@ export function MessageList({
                   type="button"
                   onClick={() => onSpeak(msg)}
                   aria-label={`Play answer in ${msg.personaLabel} voice`}
-                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[#FBF7EE] hover:opacity-90"
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[#fcfcfc] hover:opacity-90"
                   style={{ backgroundColor: msg.theme.accentColor }}
                 >
                   <PlayIcon className="h-2.5 w-2.5" />
@@ -192,7 +192,16 @@ export function MessageList({
           style={{ borderColor: activeTheme.accentBorder }}
           aria-label="Gathering the threads"
         >
-          <p className="mb-3 text-xs font-semibold" style={{ color: activeTheme.accentText }}>
+          <p
+            data-persona={
+              activeTheme.accentColor === "#496d21"
+                ? "simple_explainer"
+                : activeTheme.accentColor === "#a5460f"
+                  ? "storyteller"
+                  : "expert_guide"
+            }
+            className="persona-text mb-3 text-xs font-semibold"
+          >
             Gathering the threads…
           </p>
           <div className="space-y-2.5">
@@ -211,7 +220,16 @@ export function MessageList({
           data-contrast={activeTheme.contrastMode}
           style={{ borderColor: activeTheme.accentBorder }}
         >
-          <p className="mb-2 text-xs font-semibold" style={{ color: activeTheme.accentText }}>
+          <p
+            data-persona={
+              activeTheme.accentColor === "#496d21"
+                ? "simple_explainer"
+                : activeTheme.accentColor === "#a5460f"
+                  ? "storyteller"
+                  : "expert_guide"
+            }
+            className="persona-text mb-2 text-xs font-semibold"
+          >
             {activeLabel} (narrating…)
           </p>
           <p className="max-w-[70ch] whitespace-pre-wrap">

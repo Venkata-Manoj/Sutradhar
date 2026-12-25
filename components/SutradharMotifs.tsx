@@ -12,17 +12,14 @@ export function TempleDivider({ className = "" }: { className?: string }) {
 
 const STEPS = [
   {
-    num: "01",
     title: "Read",
     detail: "Upload a plaque, sign or book page. OCR runs once per unique file.",
   },
   {
-    num: "02",
     title: "Choose voice",
     detail: "Pick Acharya, Mitra or Kathakaar in any of 7 Indian languages.",
   },
   {
-    num: "03",
     title: "Listen",
     detail: "Hear ordered speech or read along with the same context intact.",
   },
@@ -52,9 +49,8 @@ export function SutraThreadSteps() {
     const update = () => {
       const rect = container.getBoundingClientRect();
       const vh = window.innerHeight || 800;
-      // Animate from 0 -> 1 as container enters lower 85% down to upper 35%
-      const raw = (vh * 0.88 - rect.top) / (vh * 0.55);
-      const progress = Math.min(Math.max(raw, 0.12), 1);
+      const raw = (vh * 0.9 - rect.top) / (vh * 0.52);
+      const progress = Math.min(Math.max(raw, 0.14), 1);
       line.style.strokeDashoffset = String(100 - progress * 100);
       rafId = 0;
     };
@@ -74,13 +70,12 @@ export function SutraThreadSteps() {
   }, []);
 
   return (
-    <div ref={sectionRef} className="relative pt-2" aria-label="How Sutradhar works">
-      {/* Desktop horizontal thread line connecting the 3 nodes */}
+    <div ref={sectionRef} className="relative pt-1" aria-label="How Sutradhar works">
       <svg
         aria-hidden="true"
         viewBox="0 0 100 4"
         preserveAspectRatio="none"
-        className="pointer-events-none absolute left-[8%] right-[8%] top-[21px] hidden h-1 w-[84%] sm:block"
+        className="pointer-events-none absolute left-[12%] right-[12%] top-[13px] hidden h-1 w-[76%] sm:block"
       >
         <line
           x1="0"
@@ -97,30 +92,45 @@ export function SutraThreadSteps() {
           y1="2"
           x2="100"
           y2="2"
-          stroke="var(--sarvam-blue)"
+          stroke="url(#sutra-thread-sr)"
           strokeWidth="1.8"
           pathLength={100}
           strokeDasharray="100"
-          strokeDashoffset="88"
+          strokeDashoffset="86"
         />
+        <defs>
+          <linearGradient id="sutra-thread-sr" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#4250d5" />
+            <stop offset="50%" stopColor="#6a88e2" />
+            <stop offset="100%" stopColor="#e96c2f" />
+          </linearGradient>
+        </defs>
       </svg>
 
       <ol className="relative grid gap-5 sm:grid-cols-3 sm:gap-8">
         {STEPS.map((step, idx) => (
-          <li key={step.num} className="flex items-start gap-3 sm:flex-col sm:items-center sm:text-center">
+          <li
+            key={step.title}
+            className="flex items-start gap-3 sm:flex-col sm:items-center sm:text-center"
+          >
             <span
-              className="relative z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--sarvam-blue)] bg-[var(--surface-panel)] font-mono-data text-[11px] font-semibold text-[var(--sarvam-blue)]"
+              aria-hidden="true"
+              className="relative z-10 mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--sarvam-blue)] bg-[var(--surface-canvas)] sm:mt-0"
             >
-              {step.num}
-              {idx === 1 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[var(--turmeric)]"
-                />
-              )}
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor:
+                    idx === 0
+                      ? "var(--neel)"
+                      : idx === 1
+                        ? "var(--turmeric)"
+                        : "var(--leaf)",
+                }}
+              />
             </span>
             <div className="min-w-0">
-              <p className="font-[family-name:var(--font-display)] text-sm font-semibold text-[var(--ink-primary)]">
+              <p className="text-sm font-semibold text-[var(--ink-primary)]">
                 {step.title}
               </p>
               <p className="mt-0.5 max-w-[30ch] text-xs leading-relaxed text-[var(--ink-secondary)]">

@@ -1,78 +1,96 @@
 @import "tailwindcss";
 
+/* Exact surface & brand tokens extracted from https://www.sarvam.ai/ */
 :root {
   color-scheme: light dark;
-  --surface-canvas: #fbf7ee;
-  --surface-panel: #fffdf8;
-  --surface-subtle: #f2ece0;
-  --ink-primary: #1f1a17;
-  --ink-secondary: #4e463f;
-  --ink-muted: #665d54;
-  --border-hairline: #e3dac8;
-  --border-strong: #c8bda6;
+  --surface-canvas: #fcfcfc;   /* --color-sf */
+  --surface-panel: #ffffff;    /* --color-sr-white */
+  --surface-subtle: #f0f0f0;   /* --color-sf-tertiary */
+  --surface-rail: #f5f5f5;     /* --color-sf-secondary */
+  --ink-primary: #141414;      /* --color-sr-black */
+  --ink-secondary: #3d3d3d;    /* --color-sr-grey-900 */
+  --ink-muted: #666666;        /* --color-sr-grey-700 */
+  --border-hairline: #e6e6e6;  /* --color-sf-quaternary / --color-sr-grey-300 */
+  --border-strong: #cccccc;    /* --color-sr-grey-400 */
 
-  /* Sutradhar palette */
-  --neel: #2b3a8c;
-  --neel-soft: #eef0fa;
-  --neel-border: #c5cce8;
-  --neel-text: #222e70;
-  --turmeric: #d99a1e;
-  --turmeric-text: #a86b00;
-  --turmeric-deep: #855200;
-  --kumkum: #b23a2e;
-  --kumkum-soft: #fbf1eb;
-  --kumkum-border: #e5c69e;
-  --kumkum-text: #8b321f;
-  --leaf: #2f6b4f;
-  --leaf-soft: #edf5f0;
-  --leaf-border: #b7d5c5;
-  --leaf-text: #22503a;
+  /* Sarvam official chromatic ramps */
+  --neel: #4250d5;             /* --color-sr-indigo-700 */
+  --neel-soft: #e8effc;        /* --color-sr-indigo-100 */
+  --neel-border: #d2dff9;      /* --color-sr-indigo-200 */
+  --neel-text: #212191;        /* --color-sr-indigo-900 */
 
-  /* Compatibility alias for existing components */
+  --turmeric: #e96c2f;         /* --color-sr-orange-700 (dot/graphic accent) */
+  --turmeric-text: #a5460f;    /* --color-sr-orange-900 (AA text on light) */
+  --turmeric-deep: #6b4c1c;    /* --color-sr-yellow-900 (AA warning text) */
+
+  --kumkum: #a5460f;           /* --color-sr-orange-900 (AA button fill) */
+  --kumkum-soft: #feede6;      /* --color-sr-orange-100 */
+  --kumkum-border: #f9bb9e;    /* --color-sr-orange-300 */
+  --kumkum-text: #682906;      /* --color-sr-orange-950 */
+
+  --error-accent: #b81514;     /* --color-sr-red-500 */
+  --error-soft: #fde7e2;       /* --color-sr-red-50 */
+  --error-border: #eba18f;     /* --color-sr-red-200 */
+  --error-text: #a21913;       /* --color-sr-red-600 */
+
+  --leaf: #496d21;             /* --color-sr-green-700 */
+  --leaf-soft: #f2f8eb;        /* --color-sr-green-50 */
+  --leaf-border: #c8e4b0;      /* --color-sr-green-200 */
+  --leaf-text: #263d0e;        /* --color-sr-green-900 */
+
+  /* Compatibility aliases */
   --sarvam-blue: var(--neel);
-  --sarvam-indigo: #3f4fa3;
-  --sarvam-saffron: var(--turmeric);
-  --sarvam-terracotta: var(--kumkum);
+  --sarvam-indigo: #6a88e2;    /* --color-sr-indigo-500 */
+  --sarvam-saffron: #f38858;   /* --color-sr-orange-500 */
+  --sarvam-terracotta: #e96c2f;/* --color-sr-orange-700 */
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --thread-gradient: linear-gradient(
     90deg,
-    #2b3a8c 0%,
-    #2f6b4f 50%,
-    #d99a1e 80%,
-    #b23a2e 100%
+    #4250d5 0%,
+    #6a88e2 38%,
+    #f38858 72%,
+    #e96c2f 100%
   );
-  --motif-color: #2b3a8c;
-  --kolam-opacity: 0.055;
+  --btn-primary-bg: #141414;
+  --btn-primary-bg-hover: #292929;
+  --btn-primary-text: #ffffff;
+  --kolam-dot: #d1d5db;
   --border-band-opacity: 0.14;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface-canvas: #12131f;
-    --surface-panel: #191b2c;
-    --surface-subtle: #22253a;
-    --ink-primary: #fbf7ee;
-    --ink-secondary: #d4cebf;
-    --ink-muted: #a9a294;
-    --border-hairline: #2c304a;
-    --border-strong: #414669;
+    --surface-canvas: #141414;   /* --color-sr-black */
+    --surface-panel: #1e2026;
+    --surface-subtle: #2a2c33;   /* --color-sr-slate */
+    --surface-rail: #191a1f;
+    --ink-primary: #fcfcfc;      /* --color-sf */
+    --ink-secondary: #d4d4d8;
+    --ink-muted: #a1a1aa;
+    --border-hairline: #2f333e;
+    --border-strong: #454a57;
 
-    --neel-soft: #1f2548;
-    --neel-border: #3d4887;
-    --neel-text: #c7d0f9;
-    --turmeric-text: #e6b44a;
-    --turmeric-deep: #ecc268;
-    --kumkum-soft: #311d1c;
-    --kumkum-border: #6e352e;
-    --kumkum-text: #f3b5ac;
-    --leaf-soft: #162a23;
-    --leaf-border: #2e5d48;
-    --leaf-text: #a5dcc0;
+    --neel-soft: #1d2248;
+    --neel-border: #3a4691;
+    --neel-text: #d2dff9;
+    --turmeric-text: #f9bb9e;
+    --turmeric-deep: #ffcb79;
+    --kumkum-soft: #331c10;
+    --kumkum-border: #783a19;
+    --kumkum-text: #fddcce;
+    --error-soft: #381614;
+    --error-border: #781a11;
+    --error-text: #f8d1c6;
+    --leaf-soft: #1b2810;
+    --leaf-border: #385418;
+    --leaf-text: #c8e4b0;
 
-    --sarvam-blue: #96a8ff;
-    --motif-color: #a9b5f2;
-    --kolam-opacity: 0.06;
+    --sarvam-blue: #81a0e9;      /* --color-sr-indigo-400 */
+    --btn-primary-bg: #fcfcfc;
+    --btn-primary-bg-hover: #e6e6e6;
+    --btn-primary-text: #141414;
+    --kolam-dot: #333845;
     --border-band-opacity: 0.18;
   }
 }
@@ -134,8 +152,8 @@ pre,
 }
 
 ::selection {
-  background-color: rgba(43, 58, 140, 0.18);
-  color: var(--ink-primary);
+  background-color: #d2dff9;
+  color: #141414;
 }
 
 :focus-visible {
@@ -147,40 +165,53 @@ a {
   text-underline-offset: 4px;
 }
 
-/* Primary & secondary button utilities (WCAG AA on ivory/indigo) */
+/* Sarvam primary & secondary button pills (WCAG AA in light and dark) */
 .btn-sutra-primary {
-  background-color: #2b3a8c;
-  color: #fbf7ee;
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .btn-sutra-primary:hover {
-  background-color: #222e70;
+  background-color: var(--btn-primary-bg-hover);
 }
 
 .btn-sutra-secondary {
   background-color: var(--surface-panel);
-  color: var(--sarvam-blue);
-  border: 1px solid var(--sarvam-blue);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-strong);
 }
 
 .btn-sutra-secondary:hover {
-  background-color: var(--neel-soft);
+  background-color: var(--surface-rail);
+  border-color: var(--ink-muted);
 }
 
-/* Soft paper card surface */
+/* Clean Sarvam card surface (border-only elevation) */
 .paper-card {
   background-color: var(--surface-panel);
-  background-image: radial-gradient(rgba(168, 107, 0, 0.028) 1px, transparent 0);
-  background-size: 18px 18px;
+}
+
+/* Segmented control track modeled on Sarvam Studio */
+.sarvam-segment-track {
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.sarvam-segment-active {
+  background-color: var(--surface-panel);
+  color: var(--ink-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 @media (prefers-color-scheme: dark) {
-  .paper-card {
-    background-image: none;
+  .sarvam-segment-active {
+    background-color: #363945;
+    color: #fcfcfc;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   }
 }
 
-/* Subtle kolam dot-grid background (hero & dividers only, ~5% opacity) */
+/* Sarvam dot-matrix hero background (exact radial-gradient motif from sarvam.ai) */
 .kolam-bg {
   position: relative;
 }
@@ -190,33 +221,32 @@ a {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  opacity: var(--kolam-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='1.3' fill='%232B3A8C'/%3E%3Ccircle cx='0' cy='0' r='1.1' fill='%232B3A8C'/%3E%3Ccircle cx='36' cy='0' r='1.1' fill='%232B3A8C'/%3E%3Ccircle cx='0' cy='36' r='1.1' fill='%232B3A8C'/%3E%3Ccircle cx='36' cy='36' r='1.1' fill='%232B3A8C'/%3E%3Ccircle cx='18' cy='0' r='0.9' fill='%23A86B00'/%3E%3Ccircle cx='0' cy='18' r='0.9' fill='%23A86B00'/%3E%3Ccircle cx='36' cy='18' r='0.9' fill='%23A86B00'/%3E%3Ccircle cx='18' cy='36' r='0.9' fill='%23A86B00'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  mask-image: radial-gradient(ellipse 85% 90% at 50% 45%, #000 45%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 85% 90% at 50% 45%, #000 45%, transparent 100%);
+  background-image: radial-gradient(circle, var(--kolam-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse 85% 90% at 50% 42%, #000 38%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 90% at 50% 42%, #000 38%, transparent 100%);
 }
 
-/* Thin repeating temple / saree border divider band */
+/* Thin geometric divider band in Sarvam indigo/orange */
 .temple-divider {
   width: 100%;
   height: 12px;
   opacity: var(--border-band-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='12' viewBox='0 0 32 12'%3E%3Cpath d='M0 10h32M0 2h32M8 6l4-3 4 3-4 3-4-3zm16 0l4-3 4 3-4 3-4-3zM0 6l4-3 4 3-4 3-4-3z' fill='none' stroke='%232B3A8C' stroke-width='0.9'/%3E%3Ccircle cx='16' cy='6' r='1' fill='%23D99A1E'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='12' viewBox='0 0 32 12'%3E%3Cpath d='M0 10h32M0 2h32M8 6l4-3 4 3-4 3-4-3zm16 0l4-3 4 3-4 3-4-3zM0 6l4-3 4 3-4 3-4-3z' fill='none' stroke='%234250d5' stroke-width='0.9'/%3E%3Ccircle cx='16' cy='6' r='1' fill='%23e96c2f'/%3E%3C/svg%3E");
   background-repeat: repeat-x;
   background-position: center;
 }
 
 @media (prefers-color-scheme: dark) {
   .temple-divider {
-    filter: invert(0.85) hue-rotate(15deg);
+    filter: brightness(1.4);
   }
 }
 
 .spectrum-rule {
   height: 2px;
   background: var(--thread-gradient);
-  opacity: 0.72;
+  opacity: 0.85;
 }
 
 /* Dark-mode safe persona surface overrides */

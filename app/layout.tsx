@@ -77,8 +77,8 @@ function resolveSiteUrl(): string {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#2B3A8C" },
-    { media: "(prefers-color-scheme: dark)", color: "#12131F" },
+    { media: "(prefers-color-scheme: light)", color: "#141414" },
+    { media: "(prefers-color-scheme: dark)", color: "#141414" },
   ],
 };
 

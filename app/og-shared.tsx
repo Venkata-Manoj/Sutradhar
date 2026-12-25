@@ -88,12 +88,12 @@ export async function renderOgImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: "#FBF7EE",
+          backgroundColor: "#fcfcfc",
           backgroundImage:
-            "radial-gradient(rgba(43, 58, 140, 0.08) 1.5px, transparent 1.5px), radial-gradient(circle at 86% 14%, rgba(217, 154, 30, 0.14) 0%, rgba(43, 58, 140, 0.06) 34%, rgba(251, 247, 238, 0) 68%)",
-          backgroundSize: "34px 34px, 100% 100%",
+            "radial-gradient(circle, #d1d5db 1px, transparent 1px), radial-gradient(circle at 86% 12%, rgba(66, 80, 213, 0.14) 0%, rgba(233, 108, 47, 0.08) 34%, rgba(252, 252, 252, 0) 68%)",
+          backgroundSize: "24px 24px, 100% 100%",
           padding: "56px 64px 44px 64px",
-          color: "#1F1A17",
+          color: "#141414",
           fontFamily: bodyFont,
         }}
       >
@@ -125,26 +125,26 @@ export async function renderOgImage() {
               }}
             >
               <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
-                <rect x="0" y="0" width="36" height="36" rx="10" fill="#2B3A8C" />
+                <rect x="0" y="0" width="36" height="36" rx="10" fill="#141414" />
                 <path
                   d="M9 22.5C12.5 22.5 14 11 18 11C22 11 23.5 22.5 27 22.5"
-                  stroke="#FBF7EE"
+                  stroke="#6a88e2"
                   strokeWidth="2.4"
                   strokeLinecap="round"
                 />
                 <path
                   d="M12.5 19.5C14.8 24 21.2 24 23.5 19.5"
-                  stroke="#FBF7EE"
+                  stroke="#fcfcfc"
                   strokeWidth="2"
                   strokeLinecap="round"
                 />
-                <circle cx="18" cy="11" r="2.3" fill="#D99A1E" />
+                <circle cx="18" cy="11" r="2.3" fill="#e96c2f" />
               </svg>
               <span
                 style={{
                   fontSize: "24px",
                   fontWeight: 700,
-                  color: "#2B3A8C",
+                  color: "#141414",
                   letterSpacing: "-0.01em",
                   fontFamily: headingFont,
                 }}
@@ -155,7 +155,7 @@ export async function renderOgImage() {
                 style={{
                   fontSize: "19px",
                   fontWeight: 500,
-                  color: "#A86B00",
+                  color: "#a5460f",
                 }}
               >
                 सूत्रधार
@@ -168,7 +168,7 @@ export async function renderOgImage() {
                 fontWeight: 700,
                 lineHeight: 1.08,
                 letterSpacing: "-0.025em",
-                color: "#1F1A17",
+                color: "#141414",
                 fontFamily: headingFont,
                 display: "flex",
                 flexDirection: "column",
@@ -183,7 +183,7 @@ export async function renderOgImage() {
                 marginTop: "22px",
                 fontSize: "23px",
                 lineHeight: 1.45,
-                color: "#4E463F",
+                color: "#3d3d3d",
                 display: "flex",
               }}
             >
@@ -191,94 +191,94 @@ export async function renderOgImage() {
             </div>
           </div>
 
-          {/* Right column: mock plaque card + 3 bubbles */}
+          {/* Right column: Sarvam-style mock output card + 3 bubbles */}
           <div
             style={{
               display: "flex",
               flexDirection: "column",
               width: "450px",
-              backgroundColor: "#FFFDF8",
+              backgroundColor: "#ffffff",
               borderRadius: "20px",
-              border: "1px solid #C8BDA6",
+              border: "1px solid #e6e6e6",
               padding: "22px",
               gap: "12px",
-              boxShadow: "0 20px 50px -24px rgba(31, 26, 23, 0.16)",
+              boxShadow: "0px 0px 40px 0px rgba(0, 0, 0, 0.06)",
             }}
           >
             <div
               style={{
                 display: "flex",
                 flexDirection: "column",
-                backgroundColor: "#F2ECE0",
+                backgroundColor: "#f5f5f5",
                 borderRadius: "12px",
                 padding: "12px 14px",
                 gap: "4px",
               }}
             >
-              <span style={{ fontSize: "12px", fontWeight: 700, color: "#665D54" }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "#666666" }}>
                 TEMPLE LAMP · PLAQUE #GM-214
               </span>
-              <span style={{ fontSize: "15px", color: "#1F1A17" }}>
+              <span style={{ fontSize: "15px", color: "#141414" }}>
                 Standing bronze oil lamp (Deepa), acquired 1968.
               </span>
             </div>
 
-            {/* Acharya bubble */}
+            {/* Acharya bubble (Sarvam Indigo) */}
             <div
               style={{
                 display: "flex",
                 flexDirection: "column",
-                backgroundColor: "#EEF0FA",
-                border: "1px solid #C5CCE8",
+                backgroundColor: "#e8effc",
+                border: "1px solid #d2dff9",
                 borderRadius: "12px",
                 padding: "12px 14px",
                 gap: "4px",
               }}
             >
-              <span style={{ fontSize: "13px", fontWeight: 700, color: "#2B3A8C" }}>
+              <span style={{ fontSize: "13px", fontWeight: 700, color: "#4250d5" }}>
                 Acharya आचार्य · English
               </span>
-              <span style={{ fontSize: "15px", color: "#222E70" }}>
+              <span style={{ fontSize: "15px", color: "#212191" }}>
                 Multi-tiered wick trays; foundry date unconfirmed.
               </span>
             </div>
 
-            {/* Mitra bubble (Telugu) */}
+            {/* Mitra bubble (Sarvam Green, Telugu) */}
             <div
               style={{
                 display: "flex",
                 flexDirection: "column",
-                backgroundColor: "#EDF5F0",
-                border: "1px solid #B7D5C5",
+                backgroundColor: "#f2f8eb",
+                border: "1px solid #c8e4b0",
                 borderRadius: "12px",
                 padding: "12px 14px",
                 gap: "4px",
               }}
             >
-              <span style={{ fontSize: "13px", fontWeight: 700, color: "#2F6B4F" }}>
+              <span style={{ fontSize: "13px", fontWeight: 700, color: "#496d21" }}>
                 Mitra मित्र · తెలుగు
               </span>
-              <span style={{ fontSize: "16px", color: "#22503A" }}>
+              <span style={{ fontSize: "16px", color: "#263d0e" }}>
                 ఇది పాత ఇత్తడి దీపం, 1968లో సేకరించారు.
               </span>
             </div>
 
-            {/* Kathakaar bubble (Hindi) */}
+            {/* Kathakaar bubble (Sarvam Orange, Hindi) */}
             <div
               style={{
                 display: "flex",
                 flexDirection: "column",
-                backgroundColor: "#FBF1EB",
-                border: "1px solid #E5C69E",
+                backgroundColor: "#feede6",
+                border: "1px solid #f9bb9e",
                 borderRadius: "12px",
                 padding: "12px 14px",
                 gap: "4px",
               }}
             >
-              <span style={{ fontSize: "13px", fontWeight: 700, color: "#B23A2E" }}>
+              <span style={{ fontSize: "13px", fontWeight: 700, color: "#a5460f" }}>
                 Kathakaar कथाकार · हिन्दी
               </span>
-              <span style={{ fontSize: "16px", color: "#8B321F" }}>
+              <span style={{ fontSize: "16px", color: "#682906" }}>
                 कल्पना कीजिए, शाम के समय यह दीप जलता था।
               </span>
             </div>
@@ -302,9 +302,9 @@ export async function renderOgImage() {
                 style={{
                   fontSize: "14px",
                   fontWeight: isTag ? 700 : 500,
-                  color: isTag ? "#2B3A8C" : "#4E463F",
-                  backgroundColor: isTag ? "#EEF0FA" : "#FFFDF8",
-                  border: isTag ? "1px solid #C5CCE8" : "1px solid #E3DAC8",
+                  color: isTag ? "#212191" : "#3d3d3d",
+                  backgroundColor: isTag ? "#e8effc" : "#ffffff",
+                  border: isTag ? "1px solid #d2dff9" : "1px solid #e6e6e6",
                   borderRadius: "999px",
                   padding: "6px 14px",
                   display: "flex",

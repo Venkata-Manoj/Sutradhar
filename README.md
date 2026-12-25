@@ -22,9 +22,9 @@ Internal persona IDs remain unchanged so cached sample bundles, routing rules, a
 
 | Display Name | Devanagari | Subtitle | Internal ID | Color |
 | --- | --- | --- | --- | --- |
-| **Acharya** | आचार्य | The scholar | `expert_guide` | Indigo (`#2B3A8C`) |
-| **Mitra** | मित्र | The friend | `simple_explainer` | Leaf green (`#2F6B4F`) |
-| **Kathakaar** | कथाकार | The storyteller | `storyteller` | Kumkum / turmeric (`#B23A2E` / `#D99A1E`) |
+| **Acharya** | आचार्य | The scholar | `expert_guide` | Sarvam Indigo (`#4250d5`) |
+| **Mitra** | मित्र | The friend | `simple_explainer` | Sarvam Green (`#496d21`) |
+| **Kathakaar** | कथाकार | The storyteller | `storyteller` | Sarvam Orange (`#a5460f` / `#e96c2f`) |
 
 ---
 

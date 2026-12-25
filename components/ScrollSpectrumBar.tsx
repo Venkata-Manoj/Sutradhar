@@ -49,7 +49,7 @@ export function ScrollSpectrumBar() {
         style={{
           transform: "scaleX(0)",
           background:
-            "linear-gradient(90deg, #2b3a8c 0%, #2f6b4f 50%, #d99a1e 80%, #b23a2e 100%)",
+            "linear-gradient(90deg, #4250d5 0%, #6a88e2 38%, #f38858 72%, #e96c2f 100%)",
         }}
       />
     </div>

@@ -12,7 +12,7 @@ export default function HomePage() {
     <div className="min-h-dvh bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
       <a
         href="#studio"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#2B3A8C] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[#FBF7EE]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#141414] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[#fcfcfc]"
       >
         Skip to guide
       </a>
@@ -65,25 +65,25 @@ export default function HomePage() {
 
       <main id="top">
         {/* Hero with subtle kolam dot-grid */}
-        <section className="kolam-bg mx-auto max-w-6xl px-4 pb-10 pt-8 sm:px-8 sm:pb-12 sm:pt-14">
-          <div className="relative z-10 grid items-center gap-10 lg:grid-cols-12">
+        <section className="kolam-bg mx-auto max-w-6xl px-4 pb-10 pt-10 sm:px-8 sm:pb-14 sm:pt-16">
+          <div className="relative z-10 grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-7">
-              <h1 className="max-w-[16ch] text-[2.2rem] font-semibold leading-[1.1] tracking-[-0.02em] text-[var(--ink-primary)] sm:text-5xl lg:text-[3.3rem]">
+              <h1 className="max-w-[16ch] text-[2.25rem] font-semibold leading-[1.08] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[3.1rem] lg:text-[3.45rem]">
                 Every plaque has a story. Hear it your way.
               </h1>
-              <p className="mt-4 max-w-[54ch] text-base leading-[1.65] text-[var(--ink-secondary)] sm:text-lg">
+              <p className="mt-4 max-w-[52ch] text-base leading-[1.65] text-[var(--ink-secondary)] sm:text-[1.0625rem]">
                 Point at any plaque, sign or book page. Sutradhar explains it like a scholar, a
                 friend or a storyteller, in your language.
               </p>
 
-              <p className="mt-5 text-sm font-semibold text-[var(--sarvam-blue)]">
+              <p className="mt-5 text-sm font-medium text-[var(--sarvam-blue)]">
                 Reads it once. Explains it 21 ways.{" "}
                 <span className="font-normal text-[var(--ink-muted)]">
-                  (3 voices x 7 languages)
+                  3 voices across 7 Indian languages.
                 </span>
               </p>
 
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 <a
                   href="#studio"
                   className="btn-sutra-primary inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors duration-150 active:scale-[0.98]"
@@ -105,7 +105,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="relative z-10 mt-10">
+          <div className="relative z-10 mt-12">
             <SutraThreadSteps />
           </div>
         </section>
