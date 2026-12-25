@@ -236,9 +236,9 @@ export function WhatIReadPanel({
                 </p>
                 {loading ? (
                   <div className="space-y-2 py-1" aria-label="Translating text">
-                    <div className="h-3 w-5/6 animate-pulse rounded bg-[var(--border-hairline)]" />
-                    <div className="h-3 w-4/6 animate-pulse rounded bg-[var(--border-hairline)]" />
-                    <div className="h-3 w-3/6 animate-pulse rounded bg-[var(--border-hairline)]" />
+                    <div className="skeleton-shimmer h-3 w-5/6 rounded" />
+                    <div className="skeleton-shimmer h-3 w-4/6 rounded" />
+                    <div className="skeleton-shimmer h-3 w-3/6 rounded" />
                   </div>
                 ) : (
                   <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--ink-primary)]">
