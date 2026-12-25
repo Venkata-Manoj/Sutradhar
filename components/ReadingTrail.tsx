@@ -60,7 +60,8 @@ export function ReadingTrail({
                   {entry.titleGuess}
                 </p>
                 <p className="text-[11px] text-[var(--ink-muted)]">
-                  {dateLabel} · {langLabel}
+                  {dateLabel}
+                  {entry.pageRange ? ` · ${entry.pageRange}` : ""} · {langLabel}
                   {entry.quizScore
                     ? ` · Quiz ${entry.quizScore.score}/${entry.quizScore.total}`
                     : " · Not quizzed yet"}

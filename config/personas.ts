@@ -218,7 +218,7 @@ export function buildPersonaSystemPrompt(
     : persona.systemInstructions;
 
   const modeRule = isBook
-    ? "\nBOOK PAGE GROUNDING:\nUse names, characters, and events from the page text only. Do not use museum, plaque, or exhibit terminology. Do not invent plot details, documents, or props that are not present in the page text."
+    ? "\nBOOK PAGE GROUNDING:\nUse names, characters, and events from the page text only. Do not use museum, plaque, or exhibit terminology. Do not invent plot details, documents, or props that are not present in the page text. If the text includes page markers like [p.12], cite relevant page numbers inline like (p.12)."
     : "";
 
   return [

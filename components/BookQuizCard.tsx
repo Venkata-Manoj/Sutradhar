@@ -7,6 +7,7 @@ export interface QuizQuestionItem {
   options: string[];
   correctIndex: number;
   sourceLine: string;
+  pageNumber?: number;
 }
 
 export function BookQuizCard({
@@ -202,7 +203,7 @@ export function BookQuizCard({
                       title="Highlight this line in What I read"
                       className="block w-full cursor-pointer rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-left text-[11px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--sarvam-blue)] hover:text-[var(--ink-primary)]"
                     >
-                      Source line: &ldquo;{q.sourceLine}&rdquo;
+                      {q.pageNumber ? `[p.${q.pageNumber}] ` : ""}Source line: &ldquo;{q.sourceLine}&rdquo;
                     </button>
                   )}
                 </div>

@@ -4,6 +4,7 @@ export interface ReadingTrailEntry {
   titleGuess: string;
   ocrText: string;
   languageId: string;
+  pageRange?: string;
   createdAt: string;
   lastReviewedAt?: string;
   quizScore?: {
