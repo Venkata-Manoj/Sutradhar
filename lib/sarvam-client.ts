@@ -1,4 +1,5 @@
 import "server-only";
+import { consumeDailySarvamCap } from "@/lib/security";
 
 const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
 
@@ -21,6 +22,7 @@ export async function sarvamFetch(
   options: { retries?: number; timeoutMs?: number; signal?: AbortSignal } = {}
 ): Promise<Response> {
   const { apiKey, baseUrl } = getSarvamConfig();
+  await consumeDailySarvamCap();
   const retries = options.retries ?? 2;
   const timeoutMs = options.timeoutMs ?? 60_000;
   const url = path.startsWith("http") ? path : `${baseUrl}${path}`;

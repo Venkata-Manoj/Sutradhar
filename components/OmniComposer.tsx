@@ -20,6 +20,8 @@ import {
   VolumeOffIcon,
 } from "./Icons";
 import { BookQuizCard, type QuizQuestionItem } from "./BookQuizCard";
+import { CameraCaptureModal } from "./CameraCaptureModal";
+import { ExhibitQrModal } from "./ExhibitQrModal";
 import { MessageList, type MessageItem } from "./MessageList";
 import { ReadingTrail } from "./ReadingTrail";
 import { TracePanel } from "./TracePanel";
@@ -34,8 +36,8 @@ import {
   AudioPlaybackController,
   type AudioPlaybackStatus,
 } from "@/lib/audio-queue";
-import { getOutputLanguage, OUTPUT_LANGUAGES } from "@/lib/languages";
-import { PERSONA_LIST, PERSONAS_BY_ID } from "@/lib/personas-meta";
+import { getOutputLanguage, isAllowedLanguageId, OUTPUT_LANGUAGES } from "@/lib/languages";
+import { isValidPersonaId, PERSONA_LIST, PERSONAS_BY_ID } from "@/lib/personas-meta";
 import {
   lookupCachedSampleAnswer,
   type SampleCacheBundle,
@@ -222,6 +224,13 @@ export function OmniComposer() {
   const [quizError, setQuizError] = useState<string | null>(null);
   const [activeQuizHash, setActiveQuizHash] = useState<string | null>(null);
   const [readingTrail, setReadingTrail] = useState<ReadingTrailEntry[]>([]);
+  const [cameraModalOpen, setCameraModalOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [sourceResetKey, setSourceResetKey] = useState("init");
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const progressStartRef = useRef<number | null>(null);
+  const userInteractedRef = useRef(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const sttCancelledRef = useRef(false);
@@ -247,13 +256,42 @@ export function OmniComposer() {
       // Ignore storage restrictions
     }
 
+    // Track first user interaction to satisfy browser autoplay rules
+    const markInteracted = () => {
+      userInteractedRef.current = true;
+    };
+    window.addEventListener("pointerdown", markInteracted, { once: true, passive: true });
+    window.addEventListener("keydown", markInteracted, { once: true, passive: true });
+
     // Load static sample cache once (zero API calls for default sample demos)
     fetch("/cache/samples.json")
       .then((r) => (r.ok ? r.json() : null))
       .then((bundle: SampleCacheBundle | null) => {
         if (bundle && bundle.samples) sampleCacheRef.current = bundle;
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        // Support exhibit deep links: /?sample=<id>&persona=<id>&lang=<code>
+        const params = new URLSearchParams(window.location.search);
+        const sId = params.get("sample")?.trim();
+        const pId = params.get("persona")?.trim();
+        const lId = params.get("lang")?.trim();
+        if (lId && isAllowedLanguageId(lId)) setOutputLanguageId(lId);
+        if (pId && isValidPersonaId(pId)) setSelectedPersona(pId);
+        if (sId) {
+          const match = SAMPLE_INPUTS.find((s) => s.id === sId);
+          if (match) {
+            const chosenPersona = pId && isValidPersonaId(pId) ? pId : match.personaId;
+            const chosenLang = lId && isAllowedLanguageId(lId) ? lId : "en-IN";
+            applySample(match, {
+              autoAsk: true,
+              overridePersona: chosenPersona,
+              overrideLang: chosenLang,
+              fromDeepLink: true,
+            });
+          }
+        }
+      });
 
     // Check optional demo passcode status & hydrate saved server session on reload
     void (async () => {
@@ -535,6 +573,12 @@ export function OmniComposer() {
     setSelectedFile(processed);
     setFileHash(hash);
     setActiveSampleId(null);
+    setSourceResetKey(`file_${hash}_${Date.now()}`);
+    setHighlightedLineIndex(null);
+    setCompareResults([]);
+    setQuizQuestions([]);
+    setQuizError(null);
+    setCanRetry(false);
 
     if (processed.type.startsWith("image/")) {
       const url = URL.createObjectURL(processed);
@@ -544,6 +588,29 @@ export function OmniComposer() {
       setFilePreviewUrl(null);
     }
 
+    if (messages.length > 0) {
+      const pMeta = PERSONAS_BY_ID[selectedPersona];
+      const thumb = processed.type.startsWith("image/") ? lastPreviewUrlRef.current : null;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `div_${Date.now()}`,
+          interactionId: `div_${Date.now()}`,
+          role: "divider",
+          text: processed.name,
+          sourceTitle: processed.name,
+          sourceThumbUrl: thumb,
+          sourceId: hash,
+          personaId: pMeta.id,
+          personaLabel: pMeta.displayName,
+          personaVersion: pMeta.version,
+          languageId: outputLanguageId,
+          languageLabel: getOutputLanguage(outputLanguageId).label,
+          theme: pMeta.theme,
+        },
+      ]);
+    }
+
     if (processed.size < raw.size) {
       setWarning(
         `Optimized image from ${(raw.size / 1024).toFixed(0)} KB to ${(processed.size / 1024).toFixed(0)} KB before Vision upload.`
@@ -551,31 +618,51 @@ export function OmniComposer() {
     }
   }
 
-  function applySample(sample: SampleInput) {
+  function applySample(
+    sample: SampleInput,
+    opts?: {
+      autoAsk?: boolean;
+      overridePersona?: PersonaId;
+      overrideLang?: string;
+      fromDeepLink?: boolean;
+    }
+  ) {
+    if (!opts?.fromDeepLink) userInteractedRef.current = true;
+    const targetPersona = opts?.overridePersona ?? sample.personaId;
+    const targetLang = opts?.overrideLang ?? outputLanguageId;
+    const autoAsk = opts?.autoAsk ?? true;
+
     audioControllerRef.current?.cancel("cancelled");
     clearFile();
     setError(null);
     setWarning(null);
-    setMessages([]);
+    setCanRetry(false);
+    setCompareResults([]);
+    setQuizQuestions([]);
+    setQuizError(null);
+    setHighlightedLineIndex(null);
     setStreamingText("");
     setActiveMeta(null);
-    setLastRouting(null);
-    setLastStats(null);
     setLastEval(null);
+    setTtsFirstAudioMs(null);
     setActiveSampleId(sample.id);
+    setSourceResetKey(`sample_${sample.id}_${Date.now()}`);
     pendingSampleResetRef.current = true;
     setQuestion(sample.defaultQuery);
-    setManualOverridePending(sample.personaId);
-    setSelectedPersona(sample.personaId);
+    setManualOverridePending(targetPersona);
+    setSelectedPersona(targetPersona);
+    if (opts?.overrideLang) setOutputLanguageId(targetLang);
+
     const sampleCtx: VisualContext = {
       imageHash: `sample_${sample.id}`,
-      fileName: `${sample.title} (demo fixture)`,
+      fileName: sample.title,
       sourceType: "text",
       ocrText: sample.text,
-      sceneSummary: `Demo plaque/card fixture: ${sample.title}`,
-      visibleCues: ["Sample text fixture (not live camera/image OCR)"],
+      language: "en-IN",
+      sceneSummary: `Curated sample: ${sample.title}`,
+      visibleCues: ["Pre-cached sample"],
       uncertainty: [
-        "This is a curated text sample fixture for demo convenience; upload a real image/PDF to run Sarvam Vision.",
+        "This is a curated text sample fixture for instant demos; upload a real image/PDF to run Document AI.",
       ],
       untrustedWarning: false,
       untrustedPatterns: [],
@@ -585,6 +672,131 @@ export function OmniComposer() {
       cached: false,
     };
     setVisualContext(sampleCtx);
+
+    if (autoAsk) {
+      // Serve cached sample answer instantly (zero API calls)
+      const cachedAnswer = lookupCachedSampleAnswer(
+        sampleCacheRef.current,
+        sample.id,
+        targetPersona,
+        targetLang
+      );
+      if (cachedAnswer) {
+        const pMeta = PERSONAS_BY_ID[targetPersona];
+        const lOpt = getOutputLanguage(cachedAnswer.languageId);
+        const ixId = `cache_${crypto.randomUUID().slice(0, 8)}`;
+        const decision: RoutingDecision = {
+          personaId: pMeta.id,
+          label: pMeta.displayName,
+          subtitle: pMeta.subtitle,
+          version: pMeta.version,
+          theme: pMeta.theme,
+          source: "session_rule",
+          reason: "Instant answer served from pre-cached sample (0 API credits).",
+          locked: personaLocked,
+          switched: false,
+          flagged: false,
+          latencyMs: 0,
+        };
+        const userItem: MessageItem = {
+          id: `u_${ixId}`,
+          interactionId: ixId,
+          role: "user",
+          text: sample.defaultQuery,
+          personaId: pMeta.id,
+          personaLabel: pMeta.displayName,
+          personaVersion: pMeta.version,
+          languageId: lOpt.id,
+          languageLabel: lOpt.label,
+          theme: pMeta.theme,
+          visualContextUsed: true,
+          visionStatus: "text_only",
+          sourceId: sampleCtx.imageHash,
+          sourceTitle: sample.title,
+          sourceOcrText: sample.text,
+        };
+        const assistantItem: MessageItem = {
+          id: `a_${ixId}`,
+          interactionId: ixId,
+          role: "assistant",
+          text: cachedAnswer.replyText,
+          personaId: pMeta.id,
+          personaLabel: pMeta.displayName,
+          personaVersion: pMeta.version,
+          languageId: lOpt.id,
+          languageLabel: lOpt.label,
+          voicePreset: cachedAnswer.voicePreset,
+          theme: pMeta.theme,
+          routing: decision,
+          visualContextUsed: true,
+          visionStatus: "text_only",
+          sourceId: sampleCtx.imageHash,
+          sourceTitle: sample.title,
+          sourceOcrText: sample.text,
+          cachedAudioUrl: cachedAnswer.audioUrl,
+          stats: { ingestMs: 0, routeMs: 0, ttftMs: 0, totalMs: 0 },
+        };
+        setMessages((prev) => {
+          if (prev.length === 0) return [userItem, assistantItem];
+          const divider: MessageItem = {
+            id: `div_${ixId}`,
+            interactionId: ixId,
+            role: "divider",
+            text: sample.title,
+            sourceTitle: sample.title,
+            sourceId: sampleCtx.imageHash,
+            personaId: pMeta.id,
+            personaLabel: pMeta.displayName,
+            personaVersion: pMeta.version,
+            languageId: lOpt.id,
+            languageLabel: lOpt.label,
+            theme: pMeta.theme,
+          };
+          return [...prev, divider, userItem, assistantItem].slice(-28);
+        });
+        setLastRouting(decision);
+        setLastStats({ ingestMs: 0, routeMs: 0, ttftMs: 0, totalMs: 0 });
+        setActiveMeta({
+          sessionId: sessionId || "cached",
+          interactionId: ixId,
+          personaId: pMeta.id,
+          personaConfigVersion: pMeta.version,
+          label: pMeta.displayName,
+          subtitle: pMeta.subtitle,
+          languageId: lOpt.id,
+          languageLabel: lOpt.label,
+          ttsLanguageCode: cachedAnswer.ttsLanguageCode,
+          voicePreset: cachedAnswer.voicePreset,
+          theme: pMeta.theme,
+          routing: decision,
+          visualContextUsed: true,
+          visionStatus: "text_only",
+          visionCached: true,
+          untrustedWarning: false,
+          model: "static-cache",
+        });
+        setQuestion("");
+        setManualOverridePending(null);
+        setApiStatus("ok");
+        if (voiceEnabled && userInteractedRef.current && cachedAnswer.audioUrl) {
+          const audio = audioRef.current ?? new Audio();
+          audioRef.current = audio;
+          audio.src = cachedAnswer.audioUrl;
+          setTtsStatus("playing");
+          setTtsProgress({ current: 1, total: 1 });
+          audio.onended = () => setTtsStatus("done");
+          audio.onerror = () => setTtsStatus("fallback");
+          audio.play().catch(() => setTtsStatus("idle"));
+        }
+        return;
+      }
+      // If language has no static cache (e.g. Bengali/Marathi/Gujarati/Odia/Punjabi), run live
+      if (!opts?.fromDeepLink) {
+        void submitTurn(sample.defaultQuery, false, { overrideCtx: sampleCtx });
+      }
+      return;
+    }
+
     window.setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 100);
   }
 
@@ -672,8 +884,9 @@ export function OmniComposer() {
   async function submitTurn(
     rawQuery: string,
     isRetry = false,
-    options: { forceAutoRoute?: boolean } = {}
+    options: { forceAutoRoute?: boolean; overrideCtx?: VisualContext } = {}
   ) {
+    userInteractedRef.current = true;
     const trimmed = rawQuery.trim();
     if (!trimmed && !selectedFile && !visualContext) {
       setError("Upload an image/PDF, pick a sample, or ask a question first.");
@@ -694,7 +907,7 @@ export function OmniComposer() {
     setStreamingText("");
     setLastSubmitText(trimmed);
 
-    let activeCtx: VisualContext | null = visualContext;
+    let activeCtx: VisualContext | null = options.overrideCtx ?? visualContext;
     let ingestMs: number | undefined;
     let isFirstTurnWithImage = false;
     let turnHadFallback = false;
@@ -1003,6 +1216,9 @@ export function OmniComposer() {
         routing: donePayload.routing,
         visualContextUsed: donePayload.visualContextUsed,
         visionStatus: donePayload.visionStatus,
+        sourceId: activeCtx?.imageHash,
+        sourceTitle: activeCtx?.fileName,
+        sourceOcrText: activeCtx?.ocrText,
         stats,
       };
 
@@ -1212,11 +1428,115 @@ export function OmniComposer() {
     }
   }
 
+  useEffect(() => {
+    const busyNow = stage !== "idle" || ttsStatus === "synthesizing";
+    if (!busyNow) {
+      progressStartRef.current = null;
+      setElapsedSec(0);
+      return;
+    }
+    if (progressStartRef.current === null) {
+      progressStartRef.current = Date.now();
+    }
+    const tick = window.setInterval(() => {
+      if (progressStartRef.current !== null) {
+        setElapsedSec(Math.floor((Date.now() - progressStartRef.current) / 1000));
+      }
+    }, 500);
+    return () => window.clearInterval(tick);
+  }, [stage, ttsStatus]);
+
+  function handleCameraClick() {
+    userInteractedRef.current = true;
+    const isDesktop =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(pointer: fine)").matches &&
+      window.innerWidth >= 768;
+    if (isDesktop) {
+      setCameraModalOpen(true);
+    } else {
+      cameraInputRef.current?.click();
+    }
+  }
+
+  async function handleShareMessage(item: MessageItem) {
+    const snippet = `${item.personaLabel} (${item.languageLabel}): ${item.text.slice(0, 260)}${item.text.length > 260 ? "…" : ""}`;
+    const shareUrl = activeSampleId
+      ? `${window.location.origin}/?sample=${encodeURIComponent(activeSampleId)}&persona=${encodeURIComponent(item.personaId)}&lang=${encodeURIComponent(item.languageId)}`
+      : window.location.origin;
+
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "Sutradhar", text: snippet, url: shareUrl });
+        return;
+      } catch {
+        // User cancelled or share unsupported; fall back to copy
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(`${snippet}\n\n${shareUrl}`);
+      setWarning("Story link copied to clipboard.");
+    } catch {
+      setError("Could not copy share link in this browser.");
+    }
+  }
+
+  async function handleDownloadAudio(item: MessageItem) {
+    setError(null);
+    if (item.cachedAudioUrl) {
+      const a = document.createElement("a");
+      a.href = item.cachedAudioUrl;
+      a.download = `sutradhar-${item.personaId}-${item.languageId}.mp3`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    }
+    setDownloadingId(item.id);
+    try {
+      const lang = getOutputLanguage(item.languageId);
+      const chunks = chunkTextForTts(item.text);
+      const blobs: Blob[] = [];
+      for (let i = 0; i < chunks.length; i++) {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: chunks[i],
+            personaId: item.personaId,
+            languageCode: lang.ttsLanguageCode,
+            sequence: i,
+            codec: "mp3",
+          }),
+        });
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({ error: "Audio download failed." }));
+          throw new Error(errJson.error || "Audio download failed.");
+        }
+        blobs.push(await res.blob());
+      }
+      const combined = new Blob(blobs, { type: "audio/mpeg" });
+      const url = URL.createObjectURL(combined);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `sutradhar-${item.personaId}-${item.languageId}.mp3`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not download audio.");
+    } finally {
+      setDownloadingId(null);
+    }
+  }
+
   function saveToTrail(entry: ReadingTrailEntry) {
     setReadingTrail((prev) => {
       const next = upsertTrailEntry(prev, entry);
       try {
         window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+        window.dispatchEvent(new CustomEvent("sutradhar:trail-updated"));
       } catch {
         // Ignore quota errors
       }
@@ -1247,6 +1567,8 @@ export function OmniComposer() {
         body: JSON.stringify({
           sessionId: sessionId || undefined,
           languageId: targetLang,
+          activeSourceHash: targetHash ?? undefined,
+          sampleId: options?.savedPageText ? undefined : (activeSampleId ?? undefined),
           savedPageText: options?.savedPageText,
         }),
       });
@@ -1265,15 +1587,33 @@ export function OmniComposer() {
   }
 
   function handleQuizComplete(score: number, total: number) {
-    if (!activeQuizHash) return;
+    const hash = activeQuizHash || visualContext?.imageHash;
+    if (!hash) return;
     setReadingTrail((prev) => {
-      const next = prev.map((e) =>
-        e.imageHash === activeQuizHash
-          ? { ...e, quizScore: { score, total }, lastReviewedAt: new Date().toISOString() }
-          : e
-      );
+      const exists = prev.some((e) => e.imageHash === hash);
+      const nowIso = new Date().toISOString();
+      const next = exists
+        ? prev.map((e) =>
+            e.imageHash === hash
+              ? { ...e, quizScore: { score, total }, lastReviewedAt: nowIso }
+              : e
+          )
+        : upsertTrailEntry(prev, {
+            id: `rt_${hash.slice(0, 12)}`,
+            imageHash: hash,
+            titleGuess: guessPageTitle(
+              visualContext?.ocrText || "",
+              visualContext?.fileName || "Book page"
+            ),
+            ocrText: (visualContext?.ocrText || "").slice(0, 4_000),
+            languageId: outputLanguageId,
+            createdAt: nowIso,
+            lastReviewedAt: nowIso,
+            quizScore: { score, total },
+          });
       try {
         window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+        window.dispatchEvent(new CustomEvent("sutradhar:trail-updated"));
       } catch {
         // Ignore quota errors
       }
@@ -1281,9 +1621,20 @@ export function OmniComposer() {
     });
   }
 
-  function handleHighlightSentence(sentence: string) {
-    if (!visualContext?.ocrText) return;
-    const idx = findBestMatchingLineIndex(visualContext.ocrText, sentence);
+  function handleHighlightSentence(sentence: string, item?: MessageItem) {
+    const sourceText = item?.sourceOcrText || visualContext?.ocrText;
+    if (!sourceText) return;
+    if (item?.sourceOcrText && item.sourceId && item.sourceId !== visualContext?.imageHash) {
+      // Keep old answers' sentence chips tappable against their own source
+      const match = findBestMatchingLineIndex(item.sourceOcrText, sentence);
+      const matchedLine =
+        match >= 0 ? item.sourceOcrText.split(/\r?\n/)[match]?.trim() : "";
+      if (matchedLine) {
+        setWarning(`Source line (${item.sourceTitle || "previous source"}): "${matchedLine}"`);
+      }
+      return;
+    }
+    const idx = findBestMatchingLineIndex(sourceText, sentence);
     setHighlightedLineIndex(idx);
     setWhatIReadOpenKey((k) => k + 1);
   }
@@ -1519,6 +1870,13 @@ export function OmniComposer() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setQrModalOpen(true)}
+              className="hidden min-h-[36px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] sm:inline-flex sm:min-h-[32px]"
+            >
+              QR code
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 const next = !voiceEnabled;
                 setVoiceEnabled(next);
@@ -1682,7 +2040,7 @@ export function OmniComposer() {
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    onClick={() => cameraInputRef.current?.click()}
+                    onClick={handleCameraClick}
                     aria-label="Use camera to scan plaque or page"
                     className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] sm:min-h-[34px]"
                   >
@@ -1762,9 +2120,12 @@ export function OmniComposer() {
                           <span className="flex items-baseline gap-1.5 text-xs font-semibold">
                             <span>{p.displayName}</span>
                             {p.nativeName && (
-                              <span lang="hi" className="text-[10px] font-normal opacity-75">
-                                {p.nativeName}
-                              </span>
+                              <>
+                                <span aria-hidden="true" className="opacity-55">·</span>
+                                <span lang="hi" className="text-[11px] font-normal opacity-80">
+                                  {p.nativeName}
+                                </span>
+                              </>
                             )}
                           </span>
                           <span className="block truncate text-[11px] font-normal text-[var(--ink-muted)]">
@@ -1906,20 +2267,61 @@ export function OmniComposer() {
                   />
                   <span>{activePersonaMeta.displayName}</span>
                   {activePersonaMeta.nativeName && (
-                    <span lang="hi" className="text-[10px] font-normal opacity-80">
-                      {activePersonaMeta.nativeName}
-                    </span>
+                    <>
+                      <span aria-hidden="true" className="opacity-60">·</span>
+                      <span lang="hi" className="text-[11px] font-normal opacity-85">
+                        {activePersonaMeta.nativeName}
+                      </span>
+                    </>
                   )}
                 </span>
                 <span className="truncate text-xs text-[var(--ink-muted)]">
                   {lastRouting
-                    ? lastRouting.reason
+                    ? lastRouting.reason.replace(/static-cache|session_rule|text_only/gi, "").trim()
                     : guideMode === "book"
                       ? "Book Page mode adds a 3-question recall quiz and reading trail."
                       : "Same thread and visual context stay preserved when you switch voices."}
                 </span>
               </div>
             </div>
+
+            {/* Staged progress indicator during upload / OCR / LLM / TTS */}
+            {(stage !== "idle" || ttsStatus === "synthesizing") && (
+              <div
+                aria-live="polite"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)]/45 px-4 py-2 text-[11px] sm:px-6"
+              >
+                {[
+                  { id: "upload", label: "Uploading", active: stage === "ingesting" && elapsedSec < 2 },
+                  { id: "ocr", label: "Reading text (Document AI)", active: stage === "ingesting" && elapsedSec >= 2 },
+                  { id: "think", label: "Thinking (Sarvam 105B)", active: stage === "generating" },
+                  { id: "voice", label: "Preparing voice (Bulbul)", active: stage === "idle" && ttsStatus === "synthesizing" },
+                ].map((step, i, arr) => (
+                  <span key={step.id} className="inline-flex items-center gap-1.5">
+                    <span
+                      className={
+                        step.active
+                          ? "font-semibold text-[var(--sarvam-blue)]"
+                          : "text-[var(--ink-muted)]"
+                      }
+                    >
+                      {step.label}
+                    </span>
+                    {i < arr.length - 1 && (
+                      <span aria-hidden="true" className="text-[var(--ink-muted)]">
+                        →
+                      </span>
+                    )}
+                  </span>
+                ))}
+                <span className="ml-auto font-mono-data text-[var(--ink-muted)]">
+                  {elapsedSec}s
+                  {stage === "ingesting" && elapsedSec >= 20
+                    ? " · Long documents take up to 45s"
+                    : ""}
+                </span>
+              </div>
+            )}
 
             {/* Output Thread / Empty State Stage */}
             <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
@@ -1965,6 +2367,9 @@ export function OmniComposer() {
                   canHighlightSource={Boolean(visualContext?.ocrText?.trim())}
                   onCopy={(id, text) => void handleCopy(id, text)}
                   onSpeak={handleSpeakMessage}
+                  onShare={(item) => void handleShareMessage(item)}
+                  onDownloadAudio={(item) => void handleDownloadAudio(item)}
+                  downloadingId={downloadingId}
                   onQuickSwitch={(prompt) => void submitTurn(prompt, false, { forceAutoRoute: true })}
                   onHighlightSentence={handleHighlightSentence}
                   endRef={messagesEndRef}
@@ -2121,10 +2526,9 @@ export function OmniComposer() {
                 />
                 <span className="font-medium text-[var(--ink-primary)]">
                   {ttsStatus === "idle" && "Audio ready · switches between replies"}
-                  {ttsStatus === "synthesizing" &&
-                    `Preparing chunk ${ttsProgress.current}/${ttsProgress.total}…`}
+                  {ttsStatus === "synthesizing" && "Preparing voice…"}
                   {ttsStatus === "playing" &&
-                    `Playing ${ttsProgress.current}/${ttsProgress.total}${activeSpeaker ? ` · ${activeSpeaker}` : ""}`}
+                    `Playing ${Math.max(1, ttsProgress.current)} of ${Math.max(1, ttsProgress.total)}`}
                   {ttsStatus === "paused" && "Playback paused"}
                   {ttsStatus === "done" && "Playback complete"}
                   {ttsStatus === "cancelled" && "Playback stopped"}
@@ -2138,6 +2542,16 @@ export function OmniComposer() {
               </div>
 
               <div className="flex items-center gap-1.5">
+                {ttsStatus === "synthesizing" && (
+                  <button
+                    type="button"
+                    onClick={() => audioControllerRef.current?.pause()}
+                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
+                  >
+                    <PauseIcon className="h-3 w-3" />
+                    <span>Pause</span>
+                  </button>
+                )}
                 {ttsStatus === "playing" && (
                   <button
                     type="button"
@@ -2221,7 +2635,7 @@ export function OmniComposer() {
                         </span>
                       </span>
                       {pMeta.nativeName && (
-                        <span lang="hi" className="text-[10px] text-[var(--ink-muted)]">
+                        <span lang="hi" className="text-[11px] text-[var(--ink-muted)]">
                           {pMeta.nativeName}
                         </span>
                       )}
@@ -2259,29 +2673,54 @@ export function OmniComposer() {
         onComplete={handleQuizComplete}
       />
 
-      {/* Reading Trail (localStorage only, no DB/login) */}
-      <ReadingTrail
-        entries={readingTrail}
-        onQuizAgain={(entry) => {
-          setGuideMode("book");
-          void handleStartQuiz({
-            savedPageText: entry.ocrText,
-            hash: entry.imageHash,
-            languageId: entry.languageId,
-          });
-        }}
-        onClearTrail={handleClearTrail}
-      />
+      {/* Reading Trail (Book Page mode, localStorage only, no DB/login) */}
+      {guideMode === "book" && (
+        <ReadingTrail
+          entries={readingTrail}
+          onQuizAgain={(entry) => {
+            setGuideMode("book");
+            void handleStartQuiz({
+              savedPageText: entry.ocrText,
+              hash: entry.imageHash,
+              languageId: entry.languageId,
+            });
+          }}
+          onClearTrail={handleClearTrail}
+        />
+      )}
 
       {/* Collapsible "What I read" Panel with Mayura Translation & Source Highlight */}
       <WhatIReadPanel
         visualContext={visualContext}
         outputLanguageId={outputLanguageId}
+        ocrLanguageCode={ocrLanguage}
+        resetKey={sourceResetKey}
         highlightedLineIndex={highlightedLineIndex}
         forceOpenKey={whatIReadOpenKey}
         onClearHighlight={() => setHighlightedLineIndex(null)}
         onTranslated={(ms) => setTranslateLatencyMs(ms)}
         onUnauthorized={() => setNeedsUnlock(true)}
+      />
+
+      <CameraCaptureModal
+        open={cameraModalOpen}
+        onClose={() => setCameraModalOpen(false)}
+        onCapture={(file) => void handleFileSelected(file)}
+      />
+
+      <ExhibitQrModal
+        open={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        title={
+          activeSampleId
+            ? SAMPLE_INPUTS.find((s) => s.id === activeSampleId)?.title || "Sutradhar exhibit"
+            : visualContext?.fileName || "Sutradhar"
+        }
+        url={
+          typeof window !== "undefined"
+            ? `${window.location.origin}/?sample=${encodeURIComponent(activeSampleId || SAMPLE_INPUTS[0].id)}&persona=${encodeURIComponent(selectedPersona)}&lang=${encodeURIComponent(outputLanguageId)}`
+            : "https://sutradhar-alpha.vercel.app"
+        }
       />
 
       {/* Collapsible Developer / Trace Panel */}
@@ -2329,10 +2768,10 @@ export function OmniComposer() {
               </p>
               <p className="truncate text-[10px] text-[var(--ink-muted)]">
                 {ttsStatus === "synthesizing"
-                  ? `Preparing ${ttsProgress.current}/${ttsProgress.total}...`
+                  ? "Preparing voice…"
                   : ttsStatus === "paused"
                     ? "Paused"
-                    : `${activePersonaMeta.voiceDisplayName} · ${ttsProgress.current}/${ttsProgress.total}`}
+                    : `Playing ${Math.max(1, ttsProgress.current)} of ${Math.max(1, ttsProgress.total)}`}
               </p>
             </div>
           </div>

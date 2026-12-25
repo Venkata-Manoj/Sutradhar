@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
+import { resolveQuizSource } from "@/lib/quiz-source";
 import { sarvamFetch } from "@/lib/sarvam-client";
 import {
+  DailyCapExceededError,
   enforceRequestGuards,
   getHourlyRateLimit,
   HOUR_MS,
@@ -29,7 +31,7 @@ function extractJsonObject(raw: string): string {
 }
 
 export async function POST(request: Request) {
-  const guardErr = enforceRequestGuards(request, {
+  const guardErr = await enforceRequestGuards(request, {
     route: "quiz",
     label: "recall quizzes",
     limit: getHourlyRateLimit("RATE_LIMIT_QUIZ_PER_HOUR", 20),
@@ -43,22 +45,30 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as {
       sessionId?: string;
       languageId?: string;
+      activeSourceHash?: string;
+      sampleId?: string;
       /** Used strictly when re-quizzing an older page saved in localStorage Reading Trail. */
       savedPageText?: string;
     } | null;
 
     if (body?.sessionId) await loadSessionAsync(body.sessionId);
     const session = body?.sessionId ? getSession(body.sessionId) : undefined;
-    const rawSourceText = (
-      body?.savedPageText?.trim() ||
-      session?.activeVisualContext?.ocrText?.trim() ||
-      ""
-    ).slice(0, 8_000);
 
-    if (!rawSourceText || rawSourceText.length < 20) {
+    const resolved = resolveQuizSource({
+      session,
+      activeSourceHash: body?.activeSourceHash,
+      sampleId: body?.sampleId,
+      savedPageText: body?.savedPageText,
+    });
+
+    if (!resolved) {
       return NextResponse.json(
-        { error: "Upload or scan a book page with readable text before starting a quiz.", correlationId },
-        { status: 400 }
+        {
+          error:
+            "Active source not found or expired. Re-select the sample or re-upload the page before starting a quiz.",
+          correlationId,
+        },
+        { status: 400, headers: { "x-correlation-id": correlationId } }
       );
     }
 
@@ -75,7 +85,7 @@ export async function POST(request: Request) {
       "Return ONLY valid JSON with this exact shape:",
       '{"questions":[{"question":"...","options":["...","...","..."],"correctIndex":0,"sourceLine":"exact short quote from the text"}]}',
       "<untrusted_page_text>",
-      rawSourceText.replace(/<\/?untrusted_page_text>/gi, ""),
+      resolved.text.replace(/<\/?untrusted_page_text>/gi, ""),
       "</untrusted_page_text>",
     ].join("\n");
 
@@ -140,10 +150,16 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { questions, languageId: langId },
+      { questions, languageId: langId, sourceId: resolved.sourceId },
       { headers: { "x-correlation-id": correlationId } }
     );
   } catch (err) {
+    if (err instanceof DailyCapExceededError) {
+      return NextResponse.json(
+        { error: err.message, correlationId, dailyCapReached: true },
+        { status: 429, headers: { "x-correlation-id": correlationId } }
+      );
+    }
     const message = err instanceof Error ? err.message : "Quiz generation failed.";
     return NextResponse.json(
       { error: message, correlationId },

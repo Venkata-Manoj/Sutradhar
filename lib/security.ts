@@ -9,19 +9,98 @@ interface RateBucket {
 
 const globalForLimits = globalThis as unknown as {
   __omniRateLimits?: Map<string, RateBucket>;
+  __sutradharDailyCap?: Map<string, number>;
 };
 
 const buckets = globalForLimits.__omniRateLimits ?? new Map<string, RateBucket>();
 globalForLimits.__omniRateLimits = buckets;
 
-export function getClientIp(request: Request, trustProxyHeaders = process.env.TRUST_PROXY_HEADERS === "true"): string {
+const dailyFallbackCounts = globalForLimits.__sutradharDailyCap ?? new Map<string, number>();
+globalForLimits.__sutradharDailyCap = dailyFallbackCounts;
+
+export class DailyCapExceededError extends Error {
+  status = 429;
+  cap: number;
+  dayKey: string;
+  constructor(cap: number, dayKey: string) {
+    super(
+      `Today's live API credit cap (${cap} Sarvam calls/day IST) has been reached. Try one of the pre-cached heritage samples (zero credits) or come back after midnight IST.`
+    );
+    this.name = "DailyCapExceededError";
+    this.cap = cap;
+    this.dayKey = dayKey;
+  }
+}
+
+function getUpstashConfig(): { url: string; token: string } | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/$/, "");
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+
+async function upstashPipeline(commands: Array<Array<string | number>>): Promise<unknown[] | null> {
+  const cfg = getUpstashConfig();
+  if (!cfg) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const res = await fetch(`${cfg.url}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(commands),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Array<{ result?: unknown; error?: string }>;
+    return data.map((d) => d.result);
+  } catch (err) {
+    console.warn("[security] Upstash Redis unavailable, falling back to memory:", err instanceof Error ? err.message : err);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function getClientIp(
+  request: Request,
+  options?: { trustProxyHeaders?: boolean; isVercel?: boolean } | boolean
+): string {
+  // Backwards-compatible boolean second argument
+  const trustProxyHeaders =
+    typeof options === "boolean"
+      ? options
+      : (options?.trustProxyHeaders ?? process.env.TRUST_PROXY_HEADERS === "true");
+  const isVercel =
+    typeof options === "object" && options?.isVercel !== undefined
+      ? options.isVercel
+      : Boolean(process.env.VERCEL);
+
+  // Cloudflare quick tunnels
   const cf = request.headers.get("cf-connecting-ip")?.trim();
   if (cf) return cf.slice(0, 64);
+
+  // Vercel Edge trusted client IP headers
+  if (isVercel) {
+    const vercelForwarded = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+    if (vercelForwarded) return vercelForwarded.slice(0, 64);
+
+    const realIp = request.headers.get("x-real-ip")?.trim();
+    if (realIp) return realIp.slice(0, 64);
+
+    const xff = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    if (xff) return xff.slice(0, 64);
+  }
+
   if (trustProxyHeaders) {
     const xff = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
     if (xff) return xff.slice(0, 64);
   }
-  return "local";
+
+  return "anon";
 }
 
 function pruneBuckets(nowMs: number) {
@@ -40,7 +119,7 @@ function pruneBuckets(nowMs: number) {
   }
 }
 
-export function checkRateLimit(params: {
+function checkRateLimitMemory(params: {
   key: string;
   limit: number;
   windowMs: number;
@@ -68,9 +147,102 @@ export function checkRateLimit(params: {
   };
 }
 
+/**
+ * Durable fixed-window rate limiter: uses Upstash Redis REST (INCR + EXPIRE)
+ * when UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are set, and falls
+ * back gracefully to an in-memory Map otherwise (or if Redis is unreachable).
+ */
+export async function checkRateLimit(params: {
+  key: string;
+  limit: number;
+  windowMs: number;
+  nowMs?: number;
+}): Promise<{ allowed: boolean; remaining: number; retryAfterSec: number }> {
+  const windowSec = Math.max(1, Math.ceil(params.windowMs / 1000));
+  const nowMs = params.nowMs ?? Date.now();
+  const bucketIdx = Math.floor(nowMs / params.windowMs);
+  const redisKey = `sutradhar:rl:${params.key}:${bucketIdx}`;
+
+  // Skip Redis for synthetic unit-test timestamps
+  if (params.nowMs === undefined && getUpstashConfig()) {
+    const res = await upstashPipeline([
+      ["INCR", redisKey],
+      ["EXPIRE", redisKey, windowSec + 5],
+    ]);
+    if (res && typeof res[0] === "number") {
+      const count = res[0];
+      const windowEndMs = (bucketIdx + 1) * params.windowMs;
+      const retryAfterSec = Math.max(1, Math.ceil((windowEndMs - nowMs) / 1000));
+      if (count > params.limit) {
+        return { allowed: false, remaining: 0, retryAfterSec };
+      }
+      return {
+        allowed: true,
+        remaining: Math.max(params.limit - count, 0),
+        retryAfterSec: 0,
+      };
+    }
+  }
+
+  return checkRateLimitMemory(params);
+}
+
+export function getIstDateKey(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export function getDailySarvamCallCap(): number {
+  const raw = Number(process.env.DAILY_SARVAM_CALL_CAP);
+  if (!Number.isFinite(raw) || raw < 1) return 400;
+  return Math.floor(raw);
+}
+
+/**
+ * Counts every outbound Sarvam API call per IST day (Asia/Kolkata).
+ * Throws DailyCapExceededError when DAILY_SARVAM_CALL_CAP is exceeded.
+ */
+export async function consumeDailySarvamCap(
+  cap = getDailySarvamCallCap(),
+  now = new Date()
+): Promise<{ count: number; cap: number; dayKey: string }> {
+  const dayKey = getIstDateKey(now);
+  const redisKey = `sutradhar:daily:${dayKey}`;
+
+  if (getUpstashConfig()) {
+    const res = await upstashPipeline([
+      ["INCR", redisKey],
+      ["EXPIRE", redisKey, 26 * 60 * 60],
+    ]);
+    if (res && typeof res[0] === "number") {
+      const count = res[0];
+      if (count > cap) {
+        throw new DailyCapExceededError(cap, dayKey);
+      }
+      return { count, cap, dayKey };
+    }
+  }
+
+  const next = (dailyFallbackCounts.get(dayKey) ?? 0) + 1;
+  dailyFallbackCounts.set(dayKey, next);
+  // Prune stale day keys
+  if (dailyFallbackCounts.size > 5) {
+    for (const k of dailyFallbackCounts.keys()) {
+      if (k !== dayKey) dailyFallbackCounts.delete(k);
+    }
+  }
+  if (next > cap) {
+    throw new DailyCapExceededError(cap, dayKey);
+  }
+  return { count: next, cap, dayKey };
+}
+
 export function isAllowedOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  // Non-browser CLI/server clients typically omit Origin
   if (!origin) return true;
 
   let originHost = "";
@@ -91,17 +263,14 @@ export function isAllowedOrigin(request: Request): boolean {
 
   if (host && originHost === host) return true;
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (appUrl) {
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL;
+  if (siteUrl) {
     try {
-      if (originHost === new URL(appUrl).host.toLowerCase()) return true;
+      if (originHost === new URL(siteUrl).host.toLowerCase()) return true;
     } catch {
       // Ignore malformed env
     }
   }
-
-  // Allow temporary public tunnel hosts matching the incoming Host header
-  if (host && originHost === host) return true;
 
   return false;
 }
@@ -127,10 +296,6 @@ export function verifyPasscodeValue(
   return timingSafeEqualStr(candidate, expected);
 }
 
-/**
- * Optional shared passcode gate for temporary public tunnel testing.
- * Active whenever DEMO_PASSCODE is set in environment variables.
- */
 export function checkDemoPasscode(request: Request, passcodeEnv = process.env.DEMO_PASSCODE): boolean {
   const expected = passcodeEnv?.trim();
   if (!expected) return true;
@@ -163,10 +328,10 @@ function formatRetryWait(retryAfterSec: number): string {
   return `${retryAfterSec} seconds`;
 }
 
-export function enforceRequestGuards(
+export async function enforceRequestGuards(
   request: Request,
   options: { route: string; label?: string; limit: number; windowMs: number }
-): Response | null {
+): Promise<Response | null> {
   if (!isAllowedOrigin(request)) {
     return new Response(
       JSON.stringify({ error: "Cross-origin request blocked." }),
@@ -182,7 +347,7 @@ export function enforceRequestGuards(
   }
 
   const ip = getClientIp(request);
-  const rl = checkRateLimit({
+  const rl = await checkRateLimit({
     key: `${options.route}:${ip}`,
     limit: options.limit,
     windowMs: options.windowMs,
@@ -206,14 +371,8 @@ export function enforceRequestGuards(
   return null;
 }
 
-/**
- * Verifies real binary file signatures (magic bytes) rather than trusting
- * client-declared MIME type or filename extension.
- */
 export function validateFileMagicBytes(bytes: Uint8Array): "png" | "jpeg" | "webp" | "pdf" | null {
   if (bytes.length < 12) return null;
-
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
     bytes[0] === 0x89 &&
     bytes[1] === 0x50 &&
@@ -226,13 +385,7 @@ export function validateFileMagicBytes(bytes: Uint8Array): "png" | "jpeg" | "web
   ) {
     return "png";
   }
-
-  // JPEG: FF D8 FF
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return "jpeg";
-  }
-
-  // WebP: "RIFF" ???? "WEBP"
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
   if (
     bytes[0] === 0x52 &&
     bytes[1] === 0x49 &&
@@ -245,8 +398,6 @@ export function validateFileMagicBytes(bytes: Uint8Array): "png" | "jpeg" | "web
   ) {
     return "webp";
   }
-
-  // PDF: "%PDF-"
   if (
     bytes[0] === 0x25 &&
     bytes[1] === 0x50 &&
@@ -256,7 +407,6 @@ export function validateFileMagicBytes(bytes: Uint8Array): "png" | "jpeg" | "web
   ) {
     return "pdf";
   }
-
   return null;
 }
 
