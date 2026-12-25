@@ -2,29 +2,38 @@
 
 *Sutradhar: the narrator in Sanskrit theatre who holds the threads of the story.*
 
-Every plaque has a story. Hear it your way. Point at any plaque, sign or book page and hear it explained by **Acharya** (आचार्य, the scholar), **Mitra** (मित्र, the friend) or **Kathakaar** (कथाकार, the storyteller) across 7 Indian languages without losing context.
+**Sarvam AI Year-End Hackathon · Track: Read More Books**
 
-Live demo: [https://sutradhar.vercel.app](https://sutradhar.vercel.app) *(placeholder until deployed)*
+Live demo: [https://sutradhar-alpha.vercel.app](https://sutradhar-alpha.vercel.app)
 
-## Screenshots & 60-Second Demo
+## Demo Video
 
 ![Sutradhar 60-second demo](./public/demo-placeholder.gif)
-*(Placeholder: replace with a 60-second GIF showing upload, Telugu/Hindi switch, Compare all 3, and Book Page quiz.)*
-
-- Desktop hero & live guide screenshot placeholder: `./public/screenshot-desktop.png`
-- Mobile mini audio player & Book Page quiz screenshot placeholder: `./public/screenshot-mobile.png`
+*(Placeholder: replace with a 60-second demo video/GIF showing upload, Book Page quiz, Reading Trail streak, language switching, Compare all 3, and exhibit QR sharing.)*
 
 ---
 
-## Three Voices
+## What It Does
 
-Internal persona IDs remain unchanged so cached sample bundles, routing rules, and existing sessions keep working.
+Point at any plaque, sign or book page and hear it explained by **Acharya · आचार्य** (the scholar), **Mitra · मित्र** (the friend) or **Kathakaar · कथाकार** (the storyteller) across **12 language modes** (`36` voice × language combinations) without losing context.
 
-| Display Name | Devanagari | Subtitle | Internal ID | Color |
+| Display Name | Devanagari | Subtitle | Internal ID | Sarvam Ramp |
 | --- | --- | --- | --- | --- |
-| **Acharya** | आचार्य | The scholar | `expert_guide` | Sarvam Indigo (`#4250d5`) |
-| **Mitra** | मित्र | The friend | `simple_explainer` | Sarvam Green (`#496d21`) |
-| **Kathakaar** | कथाकार | The storyteller | `storyteller` | Sarvam Orange (`#a5460f` / `#e96c2f`) |
+| **Acharya** | आचार्य | The scholar | `expert_guide` | Indigo (`#4250d5`) |
+| **Mitra** | मित्र | The friend | `simple_explainer` | Green (`#496d21`) |
+| **Kathakaar** | कथाकार | The storyteller | `storyteller` | Orange (`#a5460f` / `#e96c2f`) |
+
+---
+
+## New Features
+
+- **Share a story**: Web Share API (with clipboard fallback), direct WhatsApp share link, and one-click MP3 audio download per answer.
+- **Exhibit deep links + QR**: open `/?sample=<id>&persona=<id>&lang=<code>` preloaded, or print a QR code directly from the **QR code** modal. Pre-cached samples cost zero credits.
+- **12 languages**: English, Hinglish, Hindi, Bengali, Marathi, Gujarati, Punjabi, Odia, Tamil, Telugu, Kannada, and Malayalam (all backed by Sarvam 105B, Bulbul, Mayura, Saaras, and Document AI per `docs.sarvam.ai`).
+- **Desktop camera modal**: live `getUserMedia` capture on desktop; native `capture="environment"` camera picker on mobile.
+- **Staged progress**: `Uploading → Reading text (Document AI) → Thinking (Sarvam 105B) → Preparing voice (Bulbul)` with elapsed seconds and long-document notice after 20s.
+- **Source-strict recall quiz & Reading Trail**: quizzes validate strictly against the active source hash/sample ID (never leaking a previous upload), with `localStorage` day streak badge in the header.
+- **Durable Upstash rate limits & global daily cap**: Redis fixed-window limits across serverless instances plus `DAILY_SARVAM_CALL_CAP` per IST day (`Asia/Kolkata`).
 
 ---
 
@@ -41,29 +50,6 @@ Internal persona IDs remain unchanged so cached sample bundles, routing rules, a
 
 ---
 
-## Architecture
-
-```mermaid
-flowchart LR
-  U[Browser / Mobile PWA] -->|Image / PDF <4MB| I[/api/ingest/]
-  U -->|Mic Audio| S[/api/stt/]
-  U -->|Question| C[/api/chat/]
-  U -->|OCR Text Toggle| TR[/api/translate/]
-  U -->|Book Page Quiz| Q[/api/quiz/]
-
-  I --> DOC[Sarvam Document AI]
-  DOC --> VC[Untrusted OCR Fence + Cache]
-  S --> SA[Saaras saaras:v4]
-  TR --> MA[Mayura mayura:v1]
-  C --> RT[Priority Router + Optional Prism]
-  RT --> LLM[Sarvam 105B SSE]
-  Q --> LLM
-  LLM -->|Ordered Chunks| TTS[/api/tts -> Bulbul bulbul:v4-pro/]
-  LLM -.->|Async Non-Blocking| EV[/api/evaluate -> Prism/]
-```
-
----
-
 ## Local Setup
 
 ```bash
@@ -75,61 +61,13 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-### Environment Variables
+### Rate Limits & Global Daily Cap
 
-See [.env.example](.env.example):
+Per-IP hourly defaults (durable via Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set, in-memory fallback otherwise):
+- Chat: `15/hr` · TTS: `30/hr` · Uploads: `15/hr` · Voice input: `25/hr` · Translate: `25/hr` · Quiz: `20/hr` · Eval: `20/hr` · Route: `20/hr`
+- Global daily cap: `DAILY_SARVAM_CALL_CAP` (default `400` outbound Sarvam calls per IST day). Pre-cached samples continue working with `0` API calls when the cap is reached.
 
-- `SARVAM_API_KEY` (required, server-only)
-- `SARVAM_BASE_URL` (default `https://api.sarvam.ai`)
-- `NEXT_PUBLIC_SITE_URL` (canonical URL for metadata, OG images, and Origin checks)
-- `RATE_LIMIT_CHAT_PER_HOUR`, `RATE_LIMIT_TTS_PER_HOUR`, `RATE_LIMIT_INGEST_PER_HOUR`, `RATE_LIMIT_EVAL_PER_HOUR`, `RATE_LIMIT_ROUTE_PER_HOUR`, `RATE_LIMIT_STT_PER_HOUR`, `RATE_LIMIT_TRANSLATE_PER_HOUR`, `RATE_LIMIT_QUIZ_PER_HOUR`
-- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (optional; defaults to in-memory sessions)
-- `VISION_TIMEOUT_MS`, `PRISM_CONFIDENCE_THRESHOLD`, `PERSONA_SWITCH_COOLDOWN_TURNS`, `PRISM_EVAL_ENABLED`
-- `DEMO_PASSCODE` (optional passcode gate for public testing links)
-- `TRUST_PROXY_HEADERS` (set `true` only behind a trusted proxy setting `X-Forwarded-For`)
-
-### Pre-cache Sample Fixtures
-
-Generates 63 static answers (`3 samples x 3 voices x 7 languages`) and 21 MP3 files into `public/cache/`:
-
-```bash
-npm run precache
-```
-
----
-
-## Deploy (Vercel)
-
-1. Push the repository to GitHub and import it in Vercel.
-2. Add `SARVAM_API_KEY` and `NEXT_PUBLIC_SITE_URL=https://sutradhar.vercel.app` in Project Settings -> Environment Variables.
-3. Optionally add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` so sessions persist across serverless invocations.
-4. Deploy. All Sarvam API routes export `runtime = "nodejs"` and `maxDuration = 60`.
-
----
-
-## Rate Limits (Defaults per IP per Hour)
-
-- Chat (`/api/chat`): `15`
-- Voice synthesis (`/api/tts`): `30`
-- Document uploads (`/api/ingest`): `15`
-- Voice input (`/api/stt`): `25`
-- Translations (`/api/translate`): `25`
-- Recall quizzes (`/api/quiz`): `20`
-- Evaluations (`/api/evaluate`): `20`
-- Persona routing (`/api/route-persona`): `20`
-
-Pre-cached sample default questions (`Temple Lamp Plaque`, `Stepwell Sign`, `Malabar Trade Folio`) run with `0` API calls.
-
----
-
-## Known Limits
-
-- Document AI performs OCR/text parsing, not visual captioning of unlabeled sculptures or artwork.
-- Tamil, Telugu, Kannada, and Malayalam currently reuse Hindi/English speakers on Bulbul (`bulbul:v4-pro`); accent naturalness varies.
-- Without Upstash Redis env vars, sessions live in bounded server memory (`30 min` TTL) and reset on restart.
-- Reading Trail is stored in browser `localStorage` only (no login or database).
-- Prism evaluation checks persona consistency, tone, instruction adherence, and safety signals only; it does not prove factual accuracy.
-- `npm run lint` prompts interactively because ESLint is not pre-configured in this repo.
+Vercel client IP resolution reads `cf-connecting-ip`, then (when `VERCEL` is set) `x-vercel-forwarded-for`, `x-real-ip`, and the first `x-forwarded-for` address.
 
 ---
 
@@ -140,3 +78,7 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+## License
+
+[MIT](./LICENSE)
