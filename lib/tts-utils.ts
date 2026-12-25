@@ -140,8 +140,20 @@ export function chunkTextForTts(
 }
 
 /**
- * Strips any stray [[OMNI_META:{...}]] header if a model accidentally emits one.
+ * Strips any internal prompt scaffolding tag names (<untrusted_...>, </untrusted_...>)
+ * or stray [[OMNI_META:{...}]] header before sending tokens to users or TTS.
+ */
+export function stripUntrustedTags(raw: string): string {
+  return raw
+    .replace(/<\/?untrusted_[^>]*>/gi, "")
+    .replace(/untrusted_(?:image_data|page_text)/gi, "");
+}
+
+/**
+ * Strips any stray [[OMNI_META:{...}]] header and internal XML tags if a model emits one.
  */
 export function stripLeakedMetaHeader(raw: string): string {
-  return raw.replace(/^\s*\[\[OMNI_META:\{[\s\S]*?\}\]\]\s*/, "");
+  return stripUntrustedTags(
+    raw.replace(/^\s*\[\[OMNI_META:\{[\s\S]*?\}\]\]\s*/, "")
+  );
 }

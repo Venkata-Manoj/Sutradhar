@@ -15,6 +15,7 @@ import {
   getOrCreateSession,
   loadSessionAsync,
   persistSessionAsync,
+  saveGlobalOcrCacheAsync,
   setVisualContext,
 } from "@/lib/session-store";
 import type { IngestResponse } from "@/lib/types";
@@ -164,6 +165,7 @@ export async function POST(request: Request) {
             visionStatus: statusOverride,
           });
           setVisualContext(session.sessionId, visualContext);
+          await saveGlobalOcrCacheAsync(visualContext);
           await persistSessionAsync(session);
 
           const resHeaders: Record<string, string> = { "x-correlation-id": correlationId };

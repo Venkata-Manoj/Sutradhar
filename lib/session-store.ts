@@ -16,10 +16,15 @@ export const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 const globalForSessions = globalThis as unknown as {
   __omniSessionsV3?: Map<string, SessionRecord>;
+  __sutradharOcrCache?: Map<string, VisualContext>;
 };
 
 const sessions = globalForSessions.__omniSessionsV3 ?? new Map<string, SessionRecord>();
 globalForSessions.__omniSessionsV3 = sessions;
+
+const globalOcrCache = globalForSessions.__sutradharOcrCache ?? new Map<string, VisualContext>();
+globalForSessions.__sutradharOcrCache = globalOcrCache;
+const MAX_GLOBAL_OCR_CACHE = 100;
 
 export function createSessionId(): string {
   return `sess_${crypto.randomBytes(16).toString("hex")}`;
@@ -275,5 +280,74 @@ export async function persistSessionAsync(session: SessionRecord): Promise<void>
       "[session-store] Upstash Redis unreachable on write; keeping in-memory store.",
       err instanceof Error ? err.message : String(err)
     );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Global SHA-256 OCR cache (safety net when a session misses across instances)
+// ---------------------------------------------------------------------------
+
+function ocrCacheKey(imageHash: string): string {
+  return `omni:ocr:${imageHash}`;
+}
+
+export function isValidOcrHash(hash?: string | null): hash is string {
+  return typeof hash === "string" && /^[a-f0-9]{16,64}$/i.test(hash.trim());
+}
+
+export async function saveGlobalOcrCacheAsync(ctx: VisualContext): Promise<void> {
+  if (!isValidOcrHash(ctx.imageHash) || !ctx.ocrText.trim()) return;
+  if (globalOcrCache.size >= MAX_GLOBAL_OCR_CACHE) {
+    const firstKey = globalOcrCache.keys().next().value;
+    if (firstKey) globalOcrCache.delete(firstKey);
+  }
+  globalOcrCache.set(ctx.imageHash, ctx);
+
+  const cfg = getUpstashConfig();
+  if (!cfg) return;
+  try {
+    await fetch(`${cfg.url}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([
+        ["SET", ocrCacheKey(ctx.imageHash), JSON.stringify(ctx), "EX", REDIS_TTL_SEC],
+      ]),
+      cache: "no-store",
+    });
+  } catch (err) {
+    console.warn(
+      "[session-store] Upstash Redis unreachable on OCR cache write:",
+      err instanceof Error ? err.message : String(err)
+    );
+  }
+}
+
+export async function loadGlobalOcrCacheAsync(
+  imageHash?: string | null
+): Promise<VisualContext | undefined> {
+  if (!isValidOcrHash(imageHash)) return undefined;
+  const hash = imageHash.trim();
+  const local = globalOcrCache.get(hash);
+  if (local) return local;
+
+  const cfg = getUpstashConfig();
+  if (!cfg) return undefined;
+  try {
+    const res = await fetch(`${cfg.url}/get/${encodeURIComponent(ocrCacheKey(hash))}`, {
+      headers: { Authorization: `Bearer ${cfg.token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return undefined;
+    const body = (await res.json()) as { result?: string | null };
+    if (!body.result) return undefined;
+    const parsed = JSON.parse(body.result) as VisualContext;
+    if (parsed.imageHash !== hash) return undefined;
+    globalOcrCache.set(hash, parsed);
+    return parsed;
+  } catch {
+    return undefined;
   }
 }

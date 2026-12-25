@@ -62,9 +62,11 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const TARGET_UPLOAD_BYTES = 4 * 1024 * 1024; // stay safely under 4.5 MB host body limits
 const MAX_IMAGE_DIM = 2000;
 const SESSION_STORAGE_KEY = "omni_guide_session_id";
+const GUIDE_MODE_STORAGE_KEY = "sutradhar_guide_mode";
 
 interface StreamMetaPayload {
   sessionId: string;
+  sessionFound?: boolean;
   interactionId: string;
   personaId: PersonaId;
   personaConfigVersion: string;
@@ -163,6 +165,7 @@ export function OmniComposer() {
   const lastPreviewUrlRef = useRef<string | null>(null);
   const lastProcessedFileHashRef = useRef<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const sessionIdRef = useRef<string>("");
 
   const [sessionId, setSessionId] = useState("");
   const [question, setQuestion] = useState("");
@@ -244,7 +247,17 @@ export function OmniComposer() {
     let savedId = "";
     try {
       savedId = window.localStorage.getItem(SESSION_STORAGE_KEY) || "";
-      if (savedId) setSessionId(savedId);
+      if (savedId && /^sess_[a-f0-9]{32}$/.test(savedId)) {
+        sessionIdRef.current = savedId;
+        setSessionId(savedId);
+      } else {
+        savedId = "";
+        window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+      const savedMode = window.localStorage.getItem(GUIDE_MODE_STORAGE_KEY);
+      if (savedMode === "book" || savedMode === "plaque") {
+        setGuideMode(savedMode);
+      }
     } catch {
       // Ignore storage restrictions
     }
@@ -489,10 +502,30 @@ export function OmniComposer() {
     };
   }, []);
 
-  function persistSessionId(id: string) {
+  function persistSessionId(id: string | null) {
+    if (!id) {
+      sessionIdRef.current = "";
+      setSessionId("");
+      try {
+        window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      } catch {
+        // Ignore storage restrictions
+      }
+      return;
+    }
+    sessionIdRef.current = id;
     setSessionId(id);
     try {
       window.localStorage.setItem(SESSION_STORAGE_KEY, id);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  function selectGuideMode(next: "plaque" | "book") {
+    setGuideMode(next);
+    try {
+      window.localStorage.setItem(GUIDE_MODE_STORAGE_KEY, next);
     } catch {
       // Ignore storage restrictions
     }
@@ -515,11 +548,12 @@ export function OmniComposer() {
     clearFile();
     setVisualContext(null);
     pendingSampleResetRef.current = false;
-    if (sessionId) {
+    const sid = sessionIdRef.current;
+    if (sid) {
       await fetch("/api/ingest", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId }),
+        body: JSON.stringify({ sessionId: sid }),
       }).catch(() => {});
     }
   }
@@ -543,8 +577,8 @@ export function OmniComposer() {
     setTtsFirstAudioMs(null);
     setStage("idle");
     setApiStatus("idle");
-    const freshId = `sess_${crypto.randomUUID().slice(0, 8)}`;
-    persistSessionId(freshId);
+    // Let the server mint a valid 128-bit session ID on the next request
+    persistSessionId(null);
   }
 
   async function handleFileSelected(raw: File | null) {
@@ -636,10 +670,11 @@ export function OmniComposer() {
     const targetLang = opts?.overrideLang ?? outputLanguageId;
     const autoAsk = opts?.autoAsk ?? true;
 
+    const hadOpenQuiz = quizQuestions.length > 0 || quizLoading || Boolean(quizError);
     audioControllerRef.current?.cancel("cancelled");
     clearFile();
     setError(null);
-    setWarning(null);
+    setWarning(hadOpenQuiz ? "Quiz closed because you changed the source." : null);
     setCanRetry(false);
     setCompareResults([]);
     setQuizQuestions([]);
@@ -1038,6 +1073,9 @@ export function OmniComposer() {
     }
 
     try {
+      // Always track latest session ID synchronously via ref (never stale React state)
+      let currentSessionId = sessionIdRef.current;
+
       // Only call Vision when a NEW/CHANGED file is supplied (never re-process identical frames)
       if (selectedFile && (isRetry || fileHash !== lastProcessedFileHashRef.current)) {
         setStage("ingesting");
@@ -1045,7 +1083,7 @@ export function OmniComposer() {
         const form = new FormData();
         form.append("file", selectedFile);
         form.append("language", ocrLanguage);
-        if (sessionId) form.append("sessionId", sessionId);
+        if (currentSessionId) form.append("sessionId", currentSessionId);
 
         const ingestRes = await fetch("/api/ingest", {
           method: "POST",
@@ -1062,6 +1100,7 @@ export function OmniComposer() {
           throw new Error(ingestJson.error || "Image ingestion failed.");
         }
 
+        currentSessionId = ingestJson.sessionId;
         persistSessionId(ingestJson.sessionId);
         activeCtx = ingestJson.visualContext;
         ingestMs = ingestJson.latencyMs;
@@ -1103,7 +1142,8 @@ export function OmniComposer() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sessionId: sessionId || undefined,
+          sessionId: currentSessionId || undefined,
+          activeSourceHash: activeCtx?.imageHash || undefined,
           userMessage: displayQuery,
           sampleId: activeSampleId ?? undefined,
           resetHistory: shouldResetServerHistory,
@@ -1160,7 +1200,10 @@ export function OmniComposer() {
           }
           if (eventName === "meta") {
             metaPayload = parsed as unknown as StreamMetaPayload;
-            persistSessionId(metaPayload.sessionId);
+            // Never replace a session holding an active source with a newly minted empty session
+            if (metaPayload.sessionFound || !sessionIdRef.current || !activeCtx) {
+              persistSessionId(metaPayload.sessionId);
+            }
             setActiveMeta(metaPayload);
             setLastRouting(metaPayload.routing);
             setSelectedPersona(metaPayload.personaId);
@@ -1571,7 +1614,7 @@ export function OmniComposer() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sessionId: sessionId || undefined,
+          sessionId: sessionIdRef.current || undefined,
           languageId: targetLang,
           activeSourceHash: targetHash ?? undefined,
           sampleId: options?.savedPageText ? undefined : (activeSampleId ?? undefined),
@@ -1690,13 +1733,15 @@ export function OmniComposer() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              sessionId: sessionId || undefined,
+              sessionId: sessionIdRef.current || undefined,
+              activeSourceHash: visualContext?.imageHash || undefined,
               userMessage: effectiveQuery,
               sampleId: activeSampleId ?? undefined,
               overridePersonaId: p.id,
               personaLocked: true,
               languageLocked: true,
               outputLanguageId,
+              guideMode,
             }),
           });
           if (res.status === 401) {
@@ -1823,7 +1868,7 @@ export function OmniComposer() {
                 type="button"
                 role="tab"
                 aria-selected={guideMode === "plaque"}
-                onClick={() => setGuideMode("plaque")}
+                onClick={() => selectGuideMode("plaque")}
                 className={`min-h-[34px] cursor-pointer rounded-full px-3.5 text-xs font-medium transition-all duration-150 sm:min-h-[30px] ${
                   guideMode === "plaque"
                     ? "sarvam-segment-active font-semibold"
@@ -1836,7 +1881,7 @@ export function OmniComposer() {
                 type="button"
                 role="tab"
                 aria-selected={guideMode === "book"}
-                onClick={() => setGuideMode("book")}
+                onClick={() => selectGuideMode("book")}
                 className={`min-h-[34px] cursor-pointer rounded-full px-3.5 text-xs font-medium transition-all duration-150 sm:min-h-[30px] ${
                   guideMode === "book"
                     ? "sarvam-segment-active font-semibold"
@@ -2706,21 +2751,19 @@ export function OmniComposer() {
         </section>
       )}
 
-      {/* Reading Trail (Book Page mode, localStorage only, no DB/login) */}
-      {guideMode === "book" && (
-        <ReadingTrail
-          entries={readingTrail}
-          onQuizAgain={(entry) => {
-            setGuideMode("book");
-            void handleStartQuiz({
-              savedPageText: entry.ocrText,
-              hash: entry.imageHash,
-              languageId: entry.languageId,
-            });
-          }}
-          onClearTrail={handleClearTrail}
-        />
-      )}
+      {/* Reading Trail (always visible when entries exist, localStorage only) */}
+      <ReadingTrail
+        entries={readingTrail}
+        onQuizAgain={(entry) => {
+          selectGuideMode("book");
+          void handleStartQuiz({
+            savedPageText: entry.ocrText,
+            hash: entry.imageHash,
+            languageId: entry.languageId,
+          });
+        }}
+        onClearTrail={handleClearTrail}
+      />
 
       {/* Collapsible "What I read" Panel with Mayura Translation & Source Highlight */}
       <WhatIReadPanel

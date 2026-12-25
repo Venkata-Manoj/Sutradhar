@@ -99,8 +99,8 @@ export function TracePanel({
             <span
               className={`font-mono-data rounded-full px-2 py-0.5 text-[11px] ${
                 evaluation.flagged
-                  ? "bg-amber-50 text-amber-900"
-                  : "bg-emerald-50 text-emerald-900"
+                  ? "border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] text-[var(--kumkum-text)]"
+                  : "border border-[var(--leaf-border)] bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
               }`}
             >
               Prism eval: {evaluation.flagged ? `${evaluation.flags.length} flag` : "clear"}

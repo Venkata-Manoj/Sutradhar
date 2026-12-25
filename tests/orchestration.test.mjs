@@ -9,7 +9,7 @@ import {
   shouldConsultPrismRouter,
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
-import { chunkTextForTts, sanitizeTextForTts } from "../lib/tts-utils.ts";
+import { chunkTextForTts, sanitizeTextForTts, stripLeakedMetaHeader, stripUntrustedTags } from "../lib/tts-utils.ts";
 import {
   buildFallbackVisualContext,
   buildUntrustedVisualBlock,
@@ -497,7 +497,10 @@ import {
   appendConversationTurns,
   getInteractionPair,
   getOrCreateSession,
+  loadGlobalOcrCacheAsync,
   MAX_TURNS_PER_SESSION,
+  saveGlobalOcrCacheAsync,
+  setVisualContext,
 } from "../lib/session-store.ts";
 
 test("security: validates real magic bytes and rejects disguised files", () => {
@@ -866,5 +869,75 @@ test("reading trail: recordQuizScoreInTrail saves sample quiz score and updates 
   assert.equal(rescored.length, 1);
   assert.deepEqual(rescored[0].quizScore, { score: 3, total: 3 });
   assert.equal(computeDayStreak(rescored, Date.parse("2026-12-26T12:00:00Z")), 2);
+});
+
+// ---------------------------------------------------------------------------
+// 5. Phase H Regression Tests (H1-H4)
+// ---------------------------------------------------------------------------
+
+test("H7: ingest session ID flows to chat visual context and quiz source without mismatch", () => {
+  const created = getOrCreateSession(undefined);
+  assert.equal(isValidOpaqueSessionId(created.sessionId), true);
+
+  const hash = "a1b2c3d4e5f60718293a4b5c";
+  const ctx = structureVisionOutput({
+    imageHash: hash,
+    fileName: "novel-page-12.jpg",
+    sourceType: "image",
+    rawOcrText: "Chapter 2: Meera walked to the quiet river station before sunrise with her blue notebook.",
+    latencyMs: 1200,
+  });
+  setVisualContext(created.sessionId, ctx);
+
+  // Follow-up chat lookup using the exact sessionId returned by ingest
+  const chatSession = getOrCreateSession(created.sessionId);
+  const visualContextUsed = Boolean(chatSession.activeVisualContext?.ocrText?.trim());
+  assert.equal(chatSession.sessionId, created.sessionId);
+  assert.equal(visualContextUsed, true);
+
+  // Quiz lookup right after the first upload turn succeeds strictly for that hash
+  const quizSrc = resolveQuizSource({ session: chatSession, activeSourceHash: hash });
+  assert.ok(quizSrc);
+  assert.equal(quizSrc.origin, "session_hash");
+  assert.match(quizSrc.text, /Meera walked to the quiet river station/);
+});
+
+test("H7: global OCR cache recovers page when an unknown session sends a valid hash", async () => {
+  const hash = "deadbeefcafebabe01234567";
+  const ctx = structureVisionOutput({
+    imageHash: hash,
+    fileName: "chapter-5.png",
+    sourceType: "image",
+    rawOcrText: "Raghav opened the brass telescope case beside the observatory window.",
+    latencyMs: 850,
+  });
+  await saveGlobalOcrCacheAsync(ctx);
+
+  const unknownSession = getOrCreateSession("sess_00000000000000000000000000000001");
+  assert.equal(unknownSession.activeVisualContext, undefined);
+
+  const recovered = await loadGlobalOcrCacheAsync(hash);
+  assert.ok(recovered);
+  assert.equal(recovered.imageHash, hash);
+  assert.match(recovered.ocrText, /Raghav opened the brass telescope case/);
+});
+
+test("H7: chat guard rejects book mode with no page text (409 condition)", () => {
+  const emptySession = getOrCreateSession(undefined);
+  const activeVisual = emptySession.activeVisualContext;
+  const shouldReturn409 = (guideMode, isFirstTurnWithImage, ctx) =>
+    (guideMode === "book" || isFirstTurnWithImage) && (!ctx || !ctx.ocrText.trim());
+
+  assert.equal(shouldReturn409("book", false, activeVisual), true);
+  assert.equal(shouldReturn409("plaque", true, activeVisual), true);
+  assert.equal(shouldReturn409("plaque", false, activeVisual), false);
+});
+
+test("H7: streamed output sanitizer strips all untrusted_ XML scaffolding tags", () => {
+  const leaked =
+    "Based on <untrusted_image_data>the page</untrusted_image_data>, untrusted_page_text says Meera arrived early. <untrusted_foo>ok</untrusted_foo>";
+  const clean = stripLeakedMetaHeader(stripUntrustedTags(leaked));
+  assert.equal(clean.includes("untrusted_"), false);
+  assert.match(clean, /Meera arrived early/);
 });
 

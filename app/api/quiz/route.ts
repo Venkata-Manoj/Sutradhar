@@ -9,7 +9,7 @@ import {
   getHourlyRateLimit,
   HOUR_MS,
 } from "@/lib/security";
-import { loadSessionAsync, getSession } from "@/lib/session-store";
+import { loadGlobalOcrCacheAsync, loadSessionAsync, getSession } from "@/lib/session-store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -54,12 +54,24 @@ export async function POST(request: Request) {
     if (body?.sessionId) await loadSessionAsync(body.sessionId);
     const session = body?.sessionId ? getSession(body.sessionId) : undefined;
 
-    const resolved = resolveQuizSource({
+    let resolved = resolveQuizSource({
       session,
       activeSourceHash: body?.activeSourceHash,
       sampleId: body?.sampleId,
       savedPageText: body?.savedPageText,
     });
+
+    // Safety net: recover OCR text from global SHA-256 cache if session missed across instances
+    if (!resolved && body?.activeSourceHash) {
+      const cachedCtx = await loadGlobalOcrCacheAsync(body.activeSourceHash);
+      if (cachedCtx && cachedCtx.ocrText.trim().length >= 20) {
+        resolved = {
+          sourceId: cachedCtx.imageHash,
+          text: cachedCtx.ocrText.trim().slice(0, 8_000),
+          origin: "session_hash",
+        };
+      }
+    }
 
     if (!resolved) {
       return NextResponse.json(

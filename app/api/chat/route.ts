@@ -13,13 +13,15 @@ import { resolveServerRoutingDecision } from "@/lib/server-router";
 import {
   appendConversationTurns,
   getOrCreateSession,
+  getSession,
+  loadGlobalOcrCacheAsync,
   loadSessionAsync,
   persistSessionAsync,
   resetSessionHistory,
   setVisualContext,
   updateSessionPreferences,
 } from "@/lib/session-store";
-import { stripLeakedMetaHeader } from "@/lib/tts-utils";
+import { stripLeakedMetaHeader, stripUntrustedTags } from "@/lib/tts-utils";
 import type { ConversationTurn } from "@/lib/types";
 import { buildUntrustedVisualBlock, structureVisionOutput } from "@/lib/visual-context";
 
@@ -47,6 +49,7 @@ export async function POST(request: Request) {
     sessionId?: string;
     userMessage?: string;
     sampleId?: string;
+    activeSourceHash?: string;
     resetHistory?: boolean;
     overridePersonaId?: string | null;
     personaLocked?: boolean;
@@ -57,8 +60,9 @@ export async function POST(request: Request) {
     isFirstTurnWithImage?: boolean;
   } | null;
 
-  if (body?.sessionId) await loadSessionAsync(body.sessionId);
-  const session = getOrCreateSession(body?.sessionId);
+  const existingSession = body?.sessionId ? await loadSessionAsync(body.sessionId) : undefined;
+  const sessionFound = Boolean(existingSession || (body?.sessionId && getSession(body.sessionId)));
+  const session = existingSession ?? getOrCreateSession(body?.sessionId);
 
   if (body?.resetHistory) {
     resetSessionHistory(session.sessionId);
@@ -79,9 +83,29 @@ export async function POST(request: Request) {
       });
       setVisualContext(session.sessionId, sampleCtx);
     }
+  } else if (!session.activeVisualContext && body?.activeSourceHash) {
+    // Safety net: recover OCR from global SHA-256 cache if session missed across instances
+    const recovered = await loadGlobalOcrCacheAsync(body.activeSourceHash);
+    if (recovered) {
+      setVisualContext(session.sessionId, recovered);
+    }
   }
 
   const activeVisual = session.activeVisualContext;
+
+  // Guard: never call Sarvam 105B with no page text in Book Page mode or after an upload turn
+  if (
+    (body?.guideMode === "book" || body?.isFirstTurnWithImage) &&
+    (!activeVisual || !activeVisual.ocrText.trim())
+  ) {
+    return new Response(
+      JSON.stringify({
+        error: "I lost the page. Please re-upload it.",
+        correlationId,
+      }),
+      { status: 409, headers: { "Content-Type": "application/json", "x-correlation-id": correlationId } }
+    );
+  }
 
   const userMessage = (
     body?.userMessage?.trim() ||
@@ -141,15 +165,12 @@ export async function POST(request: Request) {
   });
 
   // 2. Context-preserving prompt across persona switches
-  const baseSystemPrompt = buildPersonaSystemPrompt(
+  const systemPrompt = buildPersonaSystemPrompt(
     config,
     langOption.promptInstruction,
-    `${langOption.label} (${langOption.nativeLabel})`
+    `${langOption.label} (${langOption.nativeLabel})`,
+    body?.guideMode === "book" ? "book" : "plaque"
   );
-  const systemPrompt =
-    body?.guideMode === "book"
-      ? `${baseSystemPrompt}\n\nBOOK PAGE MODE:\nExplain this book or textbook page clearly: highlight the core idea or argument, define unfamiliar terms briefly, and stay strictly grounded in the extracted page text.`
-      : baseSystemPrompt;
 
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];
   const visualContextUsed = Boolean(
@@ -234,6 +255,7 @@ export async function POST(request: Request) {
 
       send("meta", {
         sessionId: session.sessionId,
+        sessionFound,
         interactionId,
         personaId: config.id,
         personaConfigVersion: config.version,
@@ -256,14 +278,31 @@ export async function POST(request: Request) {
       let sseBuffer = "";
       let prefixBuffer = "";
       let prefixResolved = false;
+      let tagTailBuffer = "";
       let fullReply = "";
       let ttftMs = 0;
 
+      const emitCleanText = (rawChunk: string) => {
+        const cleaned = stripUntrustedTags(rawChunk);
+        if (!cleaned) return;
+        if (!ttftMs) ttftMs = Date.now() - start;
+        fullReply += cleaned;
+        send("token", { text: cleaned });
+      };
+
       const emitToken = (chunk: string) => {
         if (!chunk) return;
-        if (!ttftMs) ttftMs = Date.now() - start;
-        fullReply += chunk;
-        send("token", { text: chunk });
+        const combined = tagTailBuffer + chunk;
+        tagTailBuffer = "";
+
+        // Hold back incomplete `<untrusted...` tag prefixes split across SSE frames
+        const lastLt = combined.lastIndexOf("<");
+        if (lastLt >= 0 && !combined.slice(lastLt).includes(">") && combined.length - lastLt < 32) {
+          emitCleanText(combined.slice(0, lastLt));
+          tagTailBuffer = combined.slice(lastLt);
+          return;
+        }
+        emitCleanText(combined);
       };
 
       const processDelta = (delta: string) => {
@@ -327,6 +366,10 @@ export async function POST(request: Request) {
         if (!prefixResolved && prefixBuffer) {
           emitToken(stripLeakedMetaHeader(prefixBuffer));
         }
+        if (tagTailBuffer) {
+          emitCleanText(tagTailBuffer);
+          tagTailBuffer = "";
+        }
 
         if (request.signal.aborted) return;
 
@@ -376,6 +419,7 @@ export async function POST(request: Request) {
 
         send("done", {
           sessionId: session.sessionId,
+          sessionFound,
           interactionId,
           personaId: config.id,
           personaConfigVersion: config.version,

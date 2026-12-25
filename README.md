@@ -8,11 +8,7 @@ Live demo: [https://sutradhar-alpha.vercel.app](https://sutradhar-alpha.vercel.a
 
 ## Screenshots & Demo Video
 
-![Sutradhar 60-second demo](./public/demo-placeholder.gif)
-*(Placeholder: replace with a 60-second demo video/GIF showing upload, drag-and-drop/paste, Book Page quiz, Reading Trail streak, language switching, Compare all 3, and exhibit QR sharing.)*
-
-- Light theme screenshot placeholder: `./public/screenshot-light.png`
-- Dark theme screenshot placeholder: `./public/screenshot-dark.png`
+![Dark theme](public\dark.png)
 
 ---
 
@@ -70,6 +66,7 @@ Open `http://localhost:3000`.
 ### Rate Limits & Global Daily Cap
 
 Per-IP hourly defaults (durable via Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set, in-memory fallback otherwise):
+
 - Chat: `15/hr` · TTS: `30/hr` · Uploads: `15/hr` · Voice input: `25/hr` · Translate: `25/hr` · Quiz: `20/hr` · Eval: `20/hr` · Route: `20/hr`
 - Global daily cap: `DAILY_SARVAM_CALL_CAP` (default `400` outbound Sarvam calls per IST day). Pre-cached samples continue working with `0` API calls when the cap is reached.
 
