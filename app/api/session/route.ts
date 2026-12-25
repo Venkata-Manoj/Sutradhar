@@ -5,7 +5,7 @@ import { loadSessionAsync } from "@/lib/session-store";
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const guardErr = enforceRequestGuards(request, {
+  const guardErr = await enforceRequestGuards(request, {
     route: "session_read",
     limit: 30,
     windowMs: 60_000,

@@ -474,13 +474,17 @@ test("evaluateTurnWithPrism never fabricates scores when disabled or failing", a
 import {
   checkDemoPasscode,
   checkRateLimit,
+  consumeDailySarvamCap,
+  DailyCapExceededError,
   getClientIp,
   getHourlyRateLimit,
+  getIstDateKey,
   isPasscodeRequired,
   isValidOpaqueSessionId,
   validateFileMagicBytes,
   verifyPasscodeValue,
 } from "../lib/security.ts";
+import { resolveQuizSource } from "../lib/quiz-source.ts";
 import { cacheAnswerKey, lookupCachedSampleAnswer } from "../lib/sample-cache.ts";
 import {
   computeDayStreak,
@@ -509,12 +513,12 @@ test("security: validates real magic bytes and rejects disguised files", () => {
   assert.equal(validateFileMagicBytes(fakeHtml), null);
 });
 
-test("security: rate limiter blocks after limit and resets after window", () => {
+test("security: rate limiter blocks after limit and resets after window", async () => {
   const now = 1_000_000;
-  const r1 = checkRateLimit({ key: "test_rl:1", limit: 2, windowMs: 1000, nowMs: now });
-  const r2 = checkRateLimit({ key: "test_rl:1", limit: 2, windowMs: 1000, nowMs: now + 10 });
-  const r3 = checkRateLimit({ key: "test_rl:1", limit: 2, windowMs: 1000, nowMs: now + 20 });
-  const r4 = checkRateLimit({ key: "test_rl:1", limit: 2, windowMs: 1000, nowMs: now + 1100 });
+  const r1 = await checkRateLimit({ key: "test_rl:1", limit: 2, windowMs: 1000, nowMs: now });
+  const r2 = await checkRateLimit({ key: "test_rl:1", limit: 2, windowMs: 1000, nowMs: now + 10 });
+  const r3 = await checkRateLimit({ key: "test_rl:1", limit: 2, windowMs: 1000, nowMs: now + 20 });
+  const r4 = await checkRateLimit({ key: "test_rl:1", limit: 2, windowMs: 1000, nowMs: now + 1100 });
 
   assert.equal(r1.allowed, true);
   assert.equal(r2.allowed, true);
@@ -661,16 +665,79 @@ test("AudioPlaybackController.resume handles browser NotAllowedError cleanly", a
   assert.match(lastPaused?.error || "", /Could not resume audio/);
 });
 
-test("security: getClientIp ignores spoofed x-forwarded-for unless proxy trust enabled", () => {
+test("security: getClientIp ignores spoofed x-forwarded-for unless Vercel or proxy trust enabled", () => {
   const req = new Request("http://localhost/api/chat", {
     headers: { "x-forwarded-for": "1.2.3.4" },
   });
-  assert.equal(getClientIp(req, false), "local");
-  assert.equal(getClientIp(req, true), "1.2.3.4");
+  assert.equal(getClientIp(req, { trustProxyHeaders: false, isVercel: false }), "anon");
+  assert.equal(getClientIp(req, { trustProxyHeaders: true, isVercel: false }), "1.2.3.4");
+  assert.equal(getClientIp(req, { trustProxyHeaders: false, isVercel: true }), "1.2.3.4");
+
+  const reqVercel = new Request("http://localhost/api/chat", {
+    headers: {
+      "x-vercel-forwarded-for": "203.0.113.10, 10.0.0.1",
+      "x-real-ip": "198.51.100.5",
+      "x-forwarded-for": "1.2.3.4",
+    },
+  });
+  assert.equal(getClientIp(reqVercel, { isVercel: true }), "203.0.113.10");
+
+  const reqReal = new Request("http://localhost/api/chat", {
+    headers: { "x-real-ip": "198.51.100.5", "x-forwarded-for": "1.2.3.4" },
+  });
+  assert.equal(getClientIp(reqReal, { isVercel: true }), "198.51.100.5");
+
   const reqCf = new Request("http://localhost/api/chat", {
     headers: { "cf-connecting-ip": "9.9.9.9", "x-forwarded-for": "1.2.3.4" },
   });
   assert.equal(getClientIp(reqCf, false), "9.9.9.9");
+});
+
+test("security: daily Sarvam call cap uses IST day key and rejects above cap", async () => {
+  // 2026-12-25T20:00:00Z = 2026-12-26 01:30 IST
+  const lateUtc = new Date("2026-12-25T20:00:00Z");
+  assert.equal(getIstDateKey(lateUtc), "2026-12-26");
+
+  const first = await consumeDailySarvamCap(2, new Date("2030-01-01T10:00:00Z"));
+  const second = await consumeDailySarvamCap(2, new Date("2030-01-01T10:01:00Z"));
+  assert.equal(first.count, 1);
+  assert.equal(second.count, 2);
+  await assert.rejects(
+    () => consumeDailySarvamCap(2, new Date("2030-01-01T10:02:00Z")),
+    (err) => err instanceof DailyCapExceededError
+  );
+});
+
+test("quiz source isolation: sample A loaded after upload B uses only A's text", () => {
+  const session = getOrCreateSession();
+  session.activeVisualContext = structureVisionOutput({
+    imageHash: "hash_upload_B",
+    fileName: "upload_B.png",
+    sourceType: "image",
+    rawOcrText: "SECRET_UPLOAD_B_TEXT about an ancient coin found in gallery 9.",
+    latencyMs: 100,
+  });
+  session.visualCache["hash_upload_B"] = session.activeVisualContext;
+
+  // Loading sample A explicitly MUST resolve sample A only, never upload B
+  const resolvedA = resolveQuizSource({
+    session,
+    sampleId: "sample-exhibit",
+    activeSourceHash: "sample_sample-exhibit",
+  });
+  assert.ok(resolvedA);
+  assert.equal(resolvedA.origin, "sample");
+  assert.match(resolvedA.text, /Bronze Lamp \(Deepa\)/);
+  assert.ok(!resolvedA.text.includes("SECRET_UPLOAD_B_TEXT"));
+
+  // Missing explicit source id MUST NOT silently fall back to upload B
+  assert.equal(resolveQuizSource({ session }), null);
+
+  // Mismatched hash MUST NOT fall back to upload B
+  assert.equal(
+    resolveQuizSource({ session, activeSourceHash: "hash_nonexistent" }),
+    null
+  );
 });
 
 test("security: isPasscodeRequired and verifyPasscodeValue", () => {

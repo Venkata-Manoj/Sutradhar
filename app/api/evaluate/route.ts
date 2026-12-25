@@ -19,7 +19,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  const guardErr = enforceRequestGuards(request, {
+  const guardErr = await enforceRequestGuards(request, {
     route: "evaluate",
     label: "quality checks",
     limit: getHourlyRateLimit("RATE_LIMIT_EVAL_PER_HOUR", 20),

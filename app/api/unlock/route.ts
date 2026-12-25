@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   if (!isAllowedOrigin(request)) {
     return NextResponse.json({ error: "Cross-origin request blocked." }, { status: 403 });
   }
-  const rl = checkRateLimit({
+  const rl = await checkRateLimit({
     key: `unlock:${getClientIp(request)}`,
     limit: 10,
     windowMs: 60_000,

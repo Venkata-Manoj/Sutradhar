@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { ArrowDownIcon, ArrowRightIcon, GatewayMark } from "@/components/Icons";
 import { FaqAccordion } from "@/components/FaqAccordion";
+import { HeaderStreakBadge } from "@/components/HeaderStreakBadge";
 import { HeroDemo } from "@/components/HeroDemo";
 import { HowItsBuiltAccordion } from "@/components/HowItsBuiltAccordion";
+import { NavHowItsBuiltLink } from "@/components/NavHowItsBuiltLink";
 import { OmniComposer } from "@/components/OmniComposer";
 import { ScrollSpectrumBar } from "@/components/ScrollSpectrumBar";
 import { SutraThreadSteps, TempleDivider } from "@/components/SutradharMotifs";
+import { OUTPUT_LANGUAGE_COUNT } from "@/lib/languages";
+import { PERSONA_LIST } from "@/lib/personas-meta";
+
+const TOTAL_WAYS = PERSONA_LIST.length * OUTPUT_LANGUAGE_COUNT;
 
 export default function HomePage() {
   return (
@@ -44,21 +50,24 @@ export default function HomePage() {
             <a href="#studio" className="transition-colors hover:text-[var(--sarvam-blue)]">
               Guide
             </a>
-            <a href="#how-its-built" className="transition-colors hover:text-[var(--sarvam-blue)]">
+            <NavHowItsBuiltLink className="transition-colors hover:text-[var(--sarvam-blue)]">
               How it&apos;s built
-            </a>
+            </NavHowItsBuiltLink>
             <a href="#faq" className="transition-colors hover:text-[var(--sarvam-blue)]">
               FAQ
             </a>
           </nav>
 
-          <a
-            href="#studio"
-            className="btn-sutra-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-colors duration-150 active:scale-[0.98]"
-          >
-            <span>Try live guide</span>
-            <ArrowRightIcon className="h-3.5 w-3.5" />
-          </a>
+          <div className="flex items-center gap-2">
+            <HeaderStreakBadge />
+            <a
+              href="#studio"
+              className="btn-sutra-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-colors duration-150 active:scale-[0.98]"
+            >
+              <span>Try live guide</span>
+              <ArrowRightIcon className="h-3.5 w-3.5" />
+            </a>
+          </div>
         </div>
         <ScrollSpectrumBar />
       </header>
@@ -77,9 +86,9 @@ export default function HomePage() {
               </p>
 
               <p className="mt-5 text-sm font-medium text-[var(--sarvam-blue)]">
-                Reads it once. Explains it 21 ways.{" "}
-                <span className="font-normal text-[var(--ink-muted)]">
-                  3 voices across 7 Indian languages.
+                <span>Reads it once. Explains it {TOTAL_WAYS} ways.</span>
+                <span className="ml-2 font-normal text-[var(--ink-muted)]">
+                  · {PERSONA_LIST.length} voices × {OUTPUT_LANGUAGE_COUNT} languages
                 </span>
               </p>
 
@@ -91,12 +100,9 @@ export default function HomePage() {
                   <span>Try live guide</span>
                   <ArrowDownIcon className="h-4 w-4" />
                 </a>
-                <a
-                  href="#how-its-built"
-                  className="btn-sutra-secondary inline-flex min-h-[44px] items-center rounded-full px-5 py-2.5 text-sm font-medium transition-colors duration-150 active:scale-[0.98]"
-                >
+                <NavHowItsBuiltLink className="btn-sutra-secondary inline-flex min-h-[44px] items-center rounded-full px-5 py-2.5 text-sm font-medium transition-colors duration-150 active:scale-[0.98]">
                   <span>How it&apos;s built</span>
-                </a>
+                </NavHowItsBuiltLink>
               </div>
             </div>
 

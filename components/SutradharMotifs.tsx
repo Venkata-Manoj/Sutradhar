@@ -10,6 +10,8 @@ export function TempleDivider({ className = "" }: { className?: string }) {
   return <div aria-hidden="true" className={`temple-divider ${className}`} />;
 }
 
+import { OUTPUT_LANGUAGE_COUNT } from "@/lib/languages";
+
 const STEPS = [
   {
     title: "Read",
@@ -17,7 +19,7 @@ const STEPS = [
   },
   {
     title: "Choose voice",
-    detail: "Pick Acharya, Mitra or Kathakaar in any of 7 Indian languages.",
+    detail: `Pick Acharya, Mitra or Kathakaar in any of ${OUTPUT_LANGUAGE_COUNT} language modes.`,
   },
   {
     title: "Listen",

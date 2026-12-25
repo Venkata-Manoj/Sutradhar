@@ -4,19 +4,22 @@ export interface OutputLanguageOption {
   nativeLabel: string;
   /** Cultural greeting shown above the guide in the language's own script. */
   greeting: string;
-  /** BCP-47 code sent to Bulbul (bulbul:v4-pro). */
+  /** BCP-47 code sent to Bulbul (bulbul:v4-pro), Saaras, Mayura, and Document AI. */
   ttsLanguageCode: string;
   /** Strong instruction appended to the system prompt when explicitly selected. */
   promptInstruction: string;
-  /** Verified live with Bulbul (bulbul:v4-pro) during this upgrade. */
+  /** Verified supported per docs.sarvam.ai across Bulbul, Mayura, and Saaras. */
   verified: boolean;
+  /** Whether pre-cached sample answers exist in public/cache/samples.json. */
+  hasSampleCache?: boolean;
   /** Keywords to detect explicit user language requests in text. */
   requestAliases: string[];
 }
 
 /**
- * Only configured and live-verified languages are exposed in the UI selector.
- * Verified via POST /text-to-speech/stream (bulbul:v4-pro, warn=none).
+ * Supported languages across Sarvam 105B, Bulbul, Mayura, Saaras, and Document AI.
+ * Original 7 are live-verified in public/cache; Bengali, Marathi, Gujarati, Odia,
+ * and Punjabi added per docs.sarvam.ai language support tables.
  */
 export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
   {
@@ -28,6 +31,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     promptInstruction:
       "Respond strictly in clear, natural Indian English (Latin script only).",
     verified: true,
+    hasSampleCache: true,
     requestAliases: ["english", "inglish", "angrezi", "अंग्रेज़ी", "इंग्लिश"],
   },
   {
@@ -39,6 +43,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     promptInstruction:
       "Respond in natural, respectful Hinglish: conversational Hindi mixed with everyday English nouns. Write Hindi words in Devanagari script and keep English terms in Latin script so speech synthesis sounds natural.",
     verified: true,
+    hasSampleCache: true,
     requestAliases: ["hinglish", "हिंग्लिश"],
   },
   {
@@ -50,7 +55,63 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     promptInstruction:
       "Respond fully in natural, everyday Hindi written in Devanagari script (हिन्दी). Keep only unavoidable proper nouns simple.",
     verified: true,
+    hasSampleCache: true,
     requestAliases: ["hindi", "हिन्दी", "हिंदी"],
+  },
+  {
+    id: "bn-IN",
+    label: "Bengali",
+    nativeLabel: "বাংলা",
+    greeting: "নমস্কার",
+    ttsLanguageCode: "bn-IN",
+    promptInstruction:
+      "Respond in natural, conversational Bengali written in Bengali script (বাংলা).",
+    verified: true,
+    requestAliases: ["bengali", "bangla", "বাংলা"],
+  },
+  {
+    id: "mr-IN",
+    label: "Marathi",
+    nativeLabel: "मराठी",
+    greeting: "नमस्कार",
+    ttsLanguageCode: "mr-IN",
+    promptInstruction:
+      "Respond in natural, conversational Marathi written in Devanagari script (मराठी).",
+    verified: true,
+    requestAliases: ["marathi", "मराठी"],
+  },
+  {
+    id: "gu-IN",
+    label: "Gujarati",
+    nativeLabel: "ગુજરાતી",
+    greeting: "નમસ્તે",
+    ttsLanguageCode: "gu-IN",
+    promptInstruction:
+      "Respond in natural, conversational Gujarati written in Gujarati script (ગુજરાતી).",
+    verified: true,
+    requestAliases: ["gujarati", "ગુજરાતી"],
+  },
+  {
+    id: "pa-IN",
+    label: "Punjabi",
+    nativeLabel: "ਪੰਜਾਬੀ",
+    greeting: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ",
+    ttsLanguageCode: "pa-IN",
+    promptInstruction:
+      "Respond in natural, conversational Punjabi written in Gurmukhi script (ਪੰਜਾਬੀ).",
+    verified: true,
+    requestAliases: ["punjabi", "panjabi", "ਪੰਜਾਬੀ"],
+  },
+  {
+    id: "od-IN",
+    label: "Odia",
+    nativeLabel: "ଓଡ଼ିଆ",
+    greeting: "ନମସ୍କାର",
+    ttsLanguageCode: "od-IN",
+    promptInstruction:
+      "Respond in natural, conversational Odia written in Odia script (ଓଡ଼ିଆ).",
+    verified: true,
+    requestAliases: ["odia", "oriya", "ଓଡ଼ିଆ"],
   },
   {
     id: "ta-IN",
@@ -61,6 +122,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     promptInstruction:
       "Respond in natural, conversational Tamil written in Tamil script (தமிழ்).",
     verified: true,
+    hasSampleCache: true,
     requestAliases: ["tamil", "தமிழ்", "tamizh"],
   },
   {
@@ -72,6 +134,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     promptInstruction:
       "Respond in natural, conversational Telugu written in Telugu script (తెలుగు).",
     verified: true,
+    hasSampleCache: true,
     requestAliases: ["telugu", "తెలుగు"],
   },
   {
@@ -83,6 +146,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     promptInstruction:
       "Respond in natural, conversational Kannada written in Kannada script (ಕನ್ನಡ).",
     verified: true,
+    hasSampleCache: true,
     requestAliases: ["kannada", "ಕನ್ನಡ"],
   },
   {
@@ -94,9 +158,12 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     promptInstruction:
       "Respond in natural, conversational Malayalam written in Malayalam script (മലയാളം).",
     verified: true,
+    hasSampleCache: true,
     requestAliases: ["malayalam", "മലയാളം"],
   },
 ];
+
+export const OUTPUT_LANGUAGE_COUNT = OUTPUT_LANGUAGES.length;
 
 export const OUTPUT_LANGUAGES_BY_ID: Record<string, OutputLanguageOption> =
   OUTPUT_LANGUAGES.reduce(

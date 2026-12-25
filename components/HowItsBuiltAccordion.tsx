@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   EyeScanIcon,
   RouteIcon,
@@ -87,6 +87,25 @@ const ARCHITECTURE_LAYERS = [
 
 export function HowItsBuiltAccordion() {
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const openAndScroll = () => {
+      setOpen(true);
+      window.setTimeout(() => {
+        document.getElementById("how-its-built")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    };
+    const onHash = () => {
+      if (window.location.hash === "#how-its-built") openAndScroll();
+    };
+    onHash();
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener("sutradhar:open-how-its-built", openAndScroll);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("sutradhar:open-how-its-built", openAndScroll);
+    };
+  }, []);
 
   return (
     <section id="how-its-built" className="below-fold mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">

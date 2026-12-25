@@ -3,6 +3,7 @@ import { isAllowedTtsLanguageCode } from "@/lib/languages";
 import { isValidPersonaId } from "@/lib/personas-meta";
 import { callLatestTtsStream } from "@/lib/sarvam-client";
 import {
+  DailyCapExceededError,
   enforceRequestGuards,
   getHourlyRateLimit,
   HOUR_MS,
@@ -68,7 +69,7 @@ async function withBoundedTtsLock<T>(signal: AbortSignal, fn: () => Promise<T>):
 }
 
 export async function POST(request: Request) {
-  const guardErr = enforceRequestGuards(request, {
+  const guardErr = await enforceRequestGuards(request, {
     route: "tts",
     label: "voice synthesis",
     limit: getHourlyRateLimit("RATE_LIMIT_TTS_PER_HOUR", 30),
@@ -169,6 +170,12 @@ export async function POST(request: Request) {
 
     return new Response(result.bytes, { status: 200, headers });
   } catch (err) {
+    if (err instanceof DailyCapExceededError) {
+      return new Response(
+        JSON.stringify({ error: err.message, correlationId, dailyCapReached: true }),
+        { status: 429, headers: { "Content-Type": "application/json", "x-correlation-id": correlationId } }
+      );
+    }
     if (err instanceof Error && err.message === "TTS_QUEUE_FULL") {
       return new Response(
         JSON.stringify({

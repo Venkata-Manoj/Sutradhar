@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
 import { callMayuraTranslate } from "@/lib/sarvam-client";
 import {
+  DailyCapExceededError,
   enforceRequestGuards,
   getHourlyRateLimit,
   HOUR_MS,
@@ -12,7 +13,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  const guardErr = enforceRequestGuards(request, {
+  const guardErr = await enforceRequestGuards(request, {
     route: "translate",
     label: "translations",
     limit: getHourlyRateLimit("RATE_LIMIT_TRANSLATE_PER_HOUR", 25),
@@ -66,6 +67,12 @@ export async function POST(request: Request) {
       { headers: { "x-correlation-id": correlationId } }
     );
   } catch (err) {
+    if (err instanceof DailyCapExceededError) {
+      return NextResponse.json(
+        { error: err.message, correlationId, dailyCapReached: true },
+        { status: 429, headers: { "x-correlation-id": correlationId } }
+      );
+    }
     if (request.signal.aborted) {
       return NextResponse.json({ error: "Translation cancelled." }, { status: 499 });
     }

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { isAllowedTtsLanguageCode } from "@/lib/languages";
 import { callSaarasStt } from "@/lib/sarvam-client";
 import {
+  DailyCapExceededError,
   enforceRequestGuards,
   getHourlyRateLimit,
   HOUR_MS,
@@ -14,7 +15,7 @@ export const maxDuration = 60;
 const MAX_AUDIO_BYTES = 5 * 1024 * 1024; // 5 MB (well above 30s webm/wav clips)
 
 export async function POST(request: Request) {
-  const guardErr = enforceRequestGuards(request, {
+  const guardErr = await enforceRequestGuards(request, {
     route: "stt",
     label: "voice input",
     limit: getHourlyRateLimit("RATE_LIMIT_STT_PER_HOUR", 25),
@@ -85,6 +86,12 @@ export async function POST(request: Request) {
       { headers: { "x-correlation-id": correlationId } }
     );
   } catch (err) {
+    if (err instanceof DailyCapExceededError) {
+      return NextResponse.json(
+        { error: err.message, correlationId, dailyCapReached: true },
+        { status: 429, headers: { "x-correlation-id": correlationId } }
+      );
+    }
     if (request.signal.aborted) {
       return NextResponse.json({ error: "Transcription cancelled." }, { status: 499 });
     }

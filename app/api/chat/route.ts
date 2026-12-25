@@ -4,6 +4,7 @@ import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
 import { SAMPLE_INPUTS_BY_ID } from "@/lib/sample-inputs";
 import { callChatCompletionStream, type ChatMessage } from "@/lib/sarvam-client";
 import {
+  DailyCapExceededError,
   enforceRequestGuards,
   getHourlyRateLimit,
   HOUR_MS,
@@ -30,7 +31,7 @@ function formatSseEvent(event: string, data: unknown): string {
 }
 
 export async function POST(request: Request) {
-  const guardErr = enforceRequestGuards(request, {
+  const guardErr = await enforceRequestGuards(request, {
     route: "chat",
     label: "guide questions",
     limit: getHourlyRateLimit("RATE_LIMIT_CHAT_PER_HOUR", 15),
@@ -198,6 +199,12 @@ export async function POST(request: Request) {
       signal: request.signal,
     });
   } catch (err) {
+    if (err instanceof DailyCapExceededError) {
+      return new Response(JSON.stringify({ error: err.message, correlationId, dailyCapReached: true }), {
+        status: 429,
+        headers: { "Content-Type": "application/json", "x-correlation-id": correlationId },
+      });
+    }
     const message = err instanceof Error ? err.message : "Chat completion failed.";
     return new Response(JSON.stringify({ error: message, correlationId }), {
       status: 502,

@@ -1,8 +1,9 @@
 import { ImageResponse } from "next/og";
+import { OUTPUT_LANGUAGE_COUNT } from "@/lib/languages";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_ALT =
-  "Sutradhar (सूत्रधार): Every plaque has a story. Hear it your way in 3 voices and 7 Indian languages.";
+  `Sutradhar (सूत्रधार): Every plaque has a story. Hear it your way in 3 voices and ${OUTPUT_LANGUAGE_COUNT} language modes.`;
 export const OG_CONTENT_TYPE = "image/png";
 
 async function loadGoogleFont(family: string, weight = 400): Promise<ArrayBuffer | null> {
@@ -187,7 +188,7 @@ export async function renderOgImage() {
                 display: "flex",
               }}
             >
-              Explained like a scholar, a friend or a storyteller, in 7 Indian languages.
+              Explained like a scholar, a friend or a storyteller, in {OUTPUT_LANGUAGE_COUNT} languages.
             </div>
           </div>
 

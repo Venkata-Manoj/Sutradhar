@@ -97,7 +97,7 @@
 
 @theme inline {
   --font-display: var(--font-display), var(--font-display-deva), "Noto Serif", "Noto Serif Devanagari", Georgia, serif;
-  --font-sans: var(--font-sans), var(--font-deva), var(--font-tamil), var(--font-telugu), var(--font-kannada), var(--font-malayalam), "Noto Sans", sans-serif;
+  --font-sans: var(--font-sans), var(--font-deva), var(--font-bengali), var(--font-gujarati), var(--font-gurmukhi), var(--font-oriya), var(--font-tamil), var(--font-telugu), var(--font-kannada), var(--font-malayalam), "Noto Sans", sans-serif;
   --font-mono: var(--font-mono), "JetBrains Mono", monospace;
 }
 

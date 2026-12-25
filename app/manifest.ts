@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
+import { OUTPUT_LANGUAGE_COUNT } from "@/lib/languages";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Sutradhar",
     short_name: "Sutradhar",
-    description:
-      "Every plaque has a story. Hear it your way through Acharya, Mitra and Kathakaar in 7 Indian languages.",
+    description: `Every plaque has a story. Hear it your way through Acharya, Mitra and Kathakaar in ${OUTPUT_LANGUAGE_COUNT} language modes.`,
     start_url: "/",
     display: "standalone",
     background_color: "#fcfcfc",

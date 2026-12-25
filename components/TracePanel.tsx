@@ -228,7 +228,7 @@ export function TracePanel({
               </span>
               <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
                 {sessionId ? `session ${sessionId}` : "bounded memory"}
-                {typeof turnCount === "number" ? ` · ${turnCount} turns` : ""}
+                {typeof turnCount === "number" ? ` · ${turnCount} ${turnCount === 1 ? "turn" : "turns"}` : ""}
                 {interactionId ? ` · id: ${interactionId}` : ""}
                 {evaluation?.personaConfigVersion ? ` · config v${evaluation.personaConfigVersion}` : ""}
                 {evaluation?.source ? ` · source: ${evaluation.source}` : ""}

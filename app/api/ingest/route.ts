@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { isAllowedTtsLanguageCode } from "@/lib/languages";
 import { parseDocumentWithVision } from "@/lib/sarvam-client";
 import {
+  DailyCapExceededError,
   enforceRequestGuards,
   getHourlyRateLimit,
   HOUR_MS,
@@ -34,7 +35,7 @@ function sha256Hex(input: Uint8Array | string): string {
 }
 
 export async function DELETE(request: Request) {
-  const guardErr = enforceRequestGuards(request, {
+  const guardErr = await enforceRequestGuards(request, {
     route: "ingest_clear",
     limit: 30,
     windowMs: 60_000,
@@ -49,7 +50,7 @@ export async function DELETE(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const guardErr = enforceRequestGuards(request, {
+  const guardErr = await enforceRequestGuards(request, {
     route: "ingest",
     label: "document uploads",
     limit: getHourlyRateLimit("RATE_LIMIT_INGEST_PER_HOUR", 15),
@@ -194,6 +195,12 @@ export async function POST(request: Request) {
 
           return NextResponse.json(payload, { headers: resHeaders });
         } catch (err) {
+          if (err instanceof DailyCapExceededError) {
+            return NextResponse.json(
+              { error: err.message, correlationId, dailyCapReached: true },
+              { status: 429, headers: { "x-correlation-id": correlationId } }
+            );
+          }
           if (request.signal.aborted) {
             return NextResponse.json(
               { error: "Upload cancelled.", correlationId },

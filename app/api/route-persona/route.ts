@@ -16,7 +16,7 @@ import type { RoutePersonaResponse } from "@/lib/types";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const guardErr = enforceRequestGuards(request, {
+  const guardErr = await enforceRequestGuards(request, {
     route: "route_persona",
     label: "persona routing",
     limit: getHourlyRateLimit("RATE_LIMIT_ROUTE_PER_HOUR", 20),
