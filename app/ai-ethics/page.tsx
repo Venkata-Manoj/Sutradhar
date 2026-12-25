@@ -3,9 +3,9 @@ import Link from "next/link";
 import { GatewayMark } from "@/components/Icons";
 
 export const metadata: Metadata = {
-  title: "AI Ethics & Limitations | Omni Guide",
+  title: "AI Ethics & Limitations",
   description:
-    "Safety guardrails, transparency commitments, and known limitations of Omni Guide.",
+    "Safety guardrails, transparency commitments, and known limitations of Sutradhar.",
 };
 
 export default function AiEthicsPage() {
@@ -15,7 +15,8 @@ export default function AiEthicsPage() {
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:h-16 sm:px-8">
           <Link href="/" className="inline-flex items-center gap-2 font-semibold">
             <GatewayMark className="h-6 w-6" />
-            <span>Omni Guide</span>
+            <span>Sutradhar</span>
+            <span lang="hi" className="text-[11px] font-medium text-[var(--turmeric-text)]">सूत्रधार</span>
           </Link>
           <Link
             href="/"
@@ -35,7 +36,7 @@ export default function AiEthicsPage() {
             Last updated: December 25, 2026
           </p>
           <p className="mt-4 text-[var(--ink-secondary)]">
-            Omni Guide uses automated routing, text generation, speech synthesis, and quality
+            Sutradhar uses automated routing, text generation, speech synthesis, and quality
             checks. This page documents our design guardrails and the limits you should expect.
           </p>
         </div>
@@ -91,7 +92,7 @@ export default function AiEthicsPage() {
               naturalness may vary compared to dedicated native-locale speakers.
             </li>
             <li>
-              Storyteller mode frames narrative passages transparently, but readers should still
+              Kathakaar (Storyteller) mode frames narrative passages transparently, but readers should still
               verify historical details against museum or archival sources.
             </li>
           </ul>

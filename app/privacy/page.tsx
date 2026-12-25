@@ -3,9 +3,9 @@ import Link from "next/link";
 import { GatewayMark } from "@/components/Icons";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | Omni Guide",
+  title: "Privacy Policy",
   description:
-    "How Omni Guide handles uploaded images, text, temporary sessions, and third-party Sarvam AI API calls.",
+    "How Sutradhar handles uploaded images, text, temporary sessions, and third-party Sarvam AI API calls.",
 };
 
 export default function PrivacyPage() {
@@ -15,7 +15,8 @@ export default function PrivacyPage() {
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:h-16 sm:px-8">
           <Link href="/" className="inline-flex items-center gap-2 font-semibold">
             <GatewayMark className="h-6 w-6" />
-            <span>Omni Guide</span>
+            <span>Sutradhar</span>
+            <span lang="hi" className="text-[11px] font-medium text-[var(--turmeric-text)]">सूत्रधार</span>
           </Link>
           <Link
             href="/"
@@ -33,7 +34,7 @@ export default function PrivacyPage() {
             Last updated: December 25, 2026
           </p>
           <p className="mt-4 text-[var(--ink-secondary)]">
-            Omni Guide is a demonstration web application built on Sarvam AI APIs. This page
+            Sutradhar is a demonstration web application built on Sarvam AI APIs. This page
             describes exactly what data is processed when you use it and what is not stored.
           </p>
         </div>

@@ -1,11 +1,30 @@
-# Omni Guide
+# Sutradhar (सूत्रधार)
 
-Point at any plaque, sign, or book page. Hear it explained your way across 3 personas and 7 Indian languages without losing context.
+*Sutradhar: the narrator in Sanskrit theatre who holds the threads of the story.*
 
-## 60-Second Demo GIF
+Every plaque has a story. Hear it your way. Point at any plaque, sign or book page and hear it explained by **Acharya** (आचार्य, the scholar), **Mitra** (मित्र, the friend) or **Kathakaar** (कथाकार, the storyteller) across 7 Indian languages without losing context.
 
-![Omni Guide 60-second demo](./public/demo-placeholder.gif)
+Live demo: [https://sutradhar.vercel.app](https://sutradhar.vercel.app) *(placeholder until deployed)*
+
+## Screenshots & 60-Second Demo
+
+![Sutradhar 60-second demo](./public/demo-placeholder.gif)
 *(Placeholder: replace with a 60-second GIF showing upload, Telugu/Hindi switch, Compare all 3, and Book Page quiz.)*
+
+- Desktop hero & live guide screenshot placeholder: `./public/screenshot-desktop.png`
+- Mobile mini audio player & Book Page quiz screenshot placeholder: `./public/screenshot-mobile.png`
+
+---
+
+## Three Voices
+
+Internal persona IDs remain unchanged so cached sample bundles, routing rules, and existing sessions keep working.
+
+| Display Name | Devanagari | Subtitle | Internal ID | Color |
+| --- | --- | --- | --- | --- |
+| **Acharya** | आचार्य | The scholar | `expert_guide` | Indigo (`#2B3A8C`) |
+| **Mitra** | मित्र | The friend | `simple_explainer` | Leaf green (`#2F6B4F`) |
+| **Kathakaar** | कथाकार | The storyteller | `storyteller` | Kumkum / turmeric (`#B23A2E` / `#D99A1E`) |
 
 ---
 
@@ -71,7 +90,7 @@ See [.env.example](.env.example):
 
 ### Pre-cache Sample Fixtures
 
-Generates 63 static answers (`3 samples x 3 personas x 7 languages`) and 21 MP3 files into `public/cache/`:
+Generates 63 static answers (`3 samples x 3 voices x 7 languages`) and 21 MP3 files into `public/cache/`:
 
 ```bash
 npm run precache
@@ -82,9 +101,9 @@ npm run precache
 ## Deploy (Vercel)
 
 1. Push the repository to GitHub and import it in Vercel.
-2. Add `SARVAM_API_KEY` and `NEXT_PUBLIC_SITE_URL` in Project Settings → Environment Variables.
+2. Add `SARVAM_API_KEY` and `NEXT_PUBLIC_SITE_URL=https://sutradhar.vercel.app` in Project Settings -> Environment Variables.
 3. Optionally add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` so sessions persist across serverless invocations.
-4. Deploy. All Sarvam API routes already export `runtime = "nodejs"` and `maxDuration = 60`.
+4. Deploy. All Sarvam API routes export `runtime = "nodejs"` and `maxDuration = 60`.
 
 ---
 
@@ -99,7 +118,7 @@ npm run precache
 - Evaluations (`/api/evaluate`): `20`
 - Persona routing (`/api/route-persona`): `20`
 
-Pre-cached sample default questions run with `0` API calls.
+Pre-cached sample default questions (`Temple Lamp Plaque`, `Stepwell Sign`, `Malabar Trade Folio`) run with `0` API calls.
 
 ---
 
@@ -109,7 +128,7 @@ Pre-cached sample default questions run with `0` API calls.
 - Tamil, Telugu, Kannada, and Malayalam currently reuse Hindi/English speakers on Bulbul (`bulbul:v4-pro`); accent naturalness varies.
 - Without Upstash Redis env vars, sessions live in bounded server memory (`30 min` TTL) and reset on restart.
 - Reading Trail is stored in browser `localStorage` only (no login or database).
-- Prism evaluation checks persona, tone, instruction adherence, and safety signals only; it does not prove factual accuracy.
+- Prism evaluation checks persona consistency, tone, instruction adherence, and safety signals only; it does not prove factual accuracy.
 - `npm run lint` prompts interactively because ESLint is not pre-configured in this repo.
 
 ---

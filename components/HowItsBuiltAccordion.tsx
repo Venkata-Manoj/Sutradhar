@@ -91,7 +91,7 @@ export function HowItsBuiltAccordion() {
 
   return (
     <section id="how-its-built" className="below-fold mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
-      <div className="overflow-hidden rounded-[16px] border border-[var(--border-hairline)] bg-white">
+      <div className="paper-card overflow-hidden rounded-[16px] border border-[var(--border-hairline)]">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -146,10 +146,10 @@ export function HowItsBuiltAccordion() {
               </div>
             </div>
 
-            {/* 2. Three versioned personas */}
+            {/* 2. Three versioned voices */}
             <div className="border-t border-[var(--border-hairline)] pt-8">
               <h3 className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
-                Three versioned personas
+                Three versioned voices
               </h3>
               <p className="mt-1.5 max-w-[65ch] text-sm text-[var(--ink-secondary)]">
                 Stored as config (v1.0.0) with allowlisted colors, typography scale, voice presets,
@@ -170,6 +170,11 @@ export function HowItsBuiltAccordion() {
                         <span className="font-semibold text-[var(--ink-primary)]">
                           {p.displayName}
                         </span>
+                        {p.nativeName && (
+                          <span lang="hi" className="text-[11px] text-[var(--ink-muted)]">
+                            {p.nativeName}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 pl-4 text-xs text-[var(--ink-muted)]">
                         {p.subtitle}, v{p.version}

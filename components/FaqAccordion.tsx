@@ -5,16 +5,24 @@ import { ChevronDownIcon } from "./Icons";
 
 const FAQS = [
   {
+    q: "Why the name Sutradhar?",
+    a: "In classical Sanskrit theatre, the Sutradhar (सूत्रधार) is the narrator who literally 'holds the threads' of a story and introduces each scene to the audience. Here, Sutradhar holds one shared thread of context from your plaque or page and narrates it through three voices: Acharya, Mitra and Kathakaar.",
+  },
+  {
+    q: "Is my photo stored?",
+    a: "Raw image bytes are never saved to disk or logged by our server, and nothing is sold or shared. When you upload a photo or PDF, we compute a SHA-256 hash and cache only the extracted OCR text in bounded session state (up to 5 extractions per session, expiring after 30 minutes of inactivity in server memory, or optional Upstash Redis TTL when configured). Click 'Clear context' or 'New session' anytime to wipe it.",
+  },
+  {
     q: "What kinds of images work best?",
-    a: "Clear photos of museum plaques, exhibition cards, printed signs, textbook pages, bills, or PDFs (PNG, JPEG, WebP, or PDF up to 10 MB). Large photos are resized in your browser before upload to stay under 4 MB.",
+    a: "Clear photos of museum plaques, temple notices, exhibition cards, textbook pages, bills, or PDFs (PNG, JPEG, WebP, or PDF up to 10 MB). Large photos are resized in your browser before upload to stay under 4 MB.",
   },
   {
     q: "Can it describe an unlabeled statue or painting with no text?",
-    a: "Not from pixels alone. Reading uses Sarvam Document AI (OCR), so if an image has no printed or handwritten text, Omni Guide says so honestly instead of guessing.",
+    a: "Not from pixels alone. Reading uses Sarvam Document AI (OCR), so if an image has no printed or handwritten text, Sutradhar says so honestly instead of guessing.",
   },
   {
-    q: "Does switching styles or languages lose my context?",
-    a: "No. One continuous session keeps your extracted text and recent conversation turns across Expert Guide, Simple Explainer, and Storyteller. Change language in one click or ask directly (for example, 'Explain more simply in Telugu').",
+    q: "Does switching voices or languages lose my context?",
+    a: "No. One continuous session keeps your extracted text and recent conversation turns across Acharya, Mitra and Kathakaar. Change language in one click or ask directly (for example, 'Explain more simply in Telugu').",
   },
   {
     q: "Which languages are supported?",
@@ -25,15 +33,11 @@ const FAQS = [
     a: "Turn on 'Text only' anytime, press Stop to cut playback immediately, or rely on automatic text-only fallback if speech synthesis fails. Voice changes happen strictly between replies, never mid-sentence.",
   },
   {
-    q: "Are my uploaded photos or questions saved permanently?",
-    a: "No. There are no accounts, ads, or permanent databases. Sessions expire after 30 minutes of inactivity (in memory by default, or optional Upstash Redis if configured). You can also click 'Clear context' or 'New session' anytime.",
-  },
-  {
     q: "Why did I see a rate-limit message?",
     a: "To keep API credits available for everyone trying the demo, live calls are limited per hour per IP (15 questions, 30 voice clips by default). You can still test the 3 pre-cached samples with zero API calls.",
   },
   {
-    q: "Can I install Omni Guide on my phone?",
+    q: "Can I install Sutradhar on my phone?",
     a: "Yes. On Chrome/Edge Android, tap 'Install app' or use your browser menu's 'Add to Home screen'. On iOS Safari, tap Share and choose 'Add to Home Screen'. API calls are never cached offline.",
   },
 ];
@@ -43,12 +47,12 @@ export function FaqAccordion() {
 
   return (
     <section id="faq" className="below-fold mx-auto max-w-6xl px-4 pb-10 sm:px-8 sm:pb-14">
-      <div className="rounded-[16px] border border-[var(--border-hairline)] bg-white px-5 py-6 sm:px-6 sm:py-8">
+      <div className="paper-card rounded-[16px] border border-[var(--border-hairline)] px-5 py-6 sm:px-6 sm:py-8">
         <h2 className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-2xl">
           Frequently asked questions
         </h2>
         <p className="mt-1 text-sm text-[var(--ink-muted)]">
-          Quick answers about image reading, languages, privacy, and mobile use.
+          Quick answers about the name, image privacy, languages, and mobile use.
         </p>
 
         <div className="mt-6 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">

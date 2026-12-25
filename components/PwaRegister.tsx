@@ -40,8 +40,8 @@ export function PwaRegister() {
       onClick={() => {
         void installPrompt.prompt().then(() => setInstallPrompt(null));
       }}
-      aria-label="Install Omni Guide as an app"
-      className="fixed bottom-4 right-4 z-40 min-h-[44px] cursor-pointer rounded-full bg-[var(--ink-primary)] px-4 py-2 text-xs font-medium text-white shadow-sm hover:opacity-90 md:bottom-6 md:right-6"
+      aria-label="Install Sutradhar as an app"
+      className="btn-sutra-primary fixed bottom-4 right-4 z-40 min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-medium shadow-sm md:bottom-6 md:right-6"
     >
       Install app
     </button>

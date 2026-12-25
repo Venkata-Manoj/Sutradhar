@@ -1458,10 +1458,29 @@ export function OmniComposer() {
         </form>
       )}
 
-      {/* Main Studio Card: single border elevation, persona changes allowlisted tokens only */}
+      {/* Greeting chip that adapts to the selected language in its own script */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span
+          className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink-primary)]"
+          aria-live="polite"
+        >
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full bg-[var(--turmeric)]"
+          />
+          <span lang={selectedLangOption.id === "hinglish" ? "hi" : selectedLangOption.id}>
+            {selectedLangOption.greeting}
+          </span>
+          <span className="text-[var(--ink-muted)]">
+            · Ready in {selectedLangOption.label}
+          </span>
+        </span>
+      </div>
+
+      {/* Main Studio Card: soft paper surface, persona changes allowlisted tokens only */}
       <form
         onSubmit={handleFormSubmit}
-        className="overflow-hidden rounded-[16px] border bg-white transition-colors duration-200"
+        className="paper-card overflow-hidden rounded-[16px] border transition-colors duration-200"
         style={{ borderColor: activeTheme.accentBorder }}
       >
         <div
@@ -1473,7 +1492,7 @@ export function OmniComposer() {
         <div
           role="tablist"
           aria-label="Guide mode"
-          className="flex flex-wrap items-center gap-2 border-b border-[var(--border-hairline)] bg-white px-4 py-2.5 sm:px-6"
+          className="flex flex-wrap items-center gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-panel)] px-4 py-2.5 sm:px-6"
         >
           <button
             type="button"
@@ -1482,7 +1501,7 @@ export function OmniComposer() {
             onClick={() => setGuideMode("plaque")}
             className={`min-h-[38px] cursor-pointer rounded-full border px-4 py-1 text-xs font-medium transition-colors sm:min-h-[32px] ${
               guideMode === "plaque"
-                ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
+                ? "border-[#2B3A8C] bg-[#2B3A8C] text-[#FBF7EE]"
                 : "border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]"
             }`}
           >
@@ -1495,7 +1514,7 @@ export function OmniComposer() {
             onClick={() => setGuideMode("book")}
             className={`min-h-[38px] cursor-pointer rounded-full border px-4 py-1 text-xs font-medium transition-colors sm:min-h-[32px] ${
               guideMode === "book"
-                ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
+                ? "border-[#2B3A8C] bg-[#2B3A8C] text-[#FBF7EE]"
                 : "border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]"
             }`}
           >
@@ -1509,7 +1528,7 @@ export function OmniComposer() {
         </div>
 
         {/* Sample presets + New Session */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[#fcfbf9] px-4 py-2.5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)]/55 px-4 py-2.5 sm:px-6">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-xs font-medium text-[var(--ink-secondary)]">
               Samples:
@@ -1519,7 +1538,7 @@ export function OmniComposer() {
                 key={s.id}
                 type="button"
                 onClick={() => applySample(s)}
-                className="min-h-[38px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-white px-3.5 py-1 text-xs font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--ink-primary)] active:scale-[0.98] sm:min-h-[32px]"
+                className="min-h-[38px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3.5 py-1 text-xs font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--sarvam-blue)] active:scale-[0.98] sm:min-h-[32px]"
               >
                 {s.title}
               </button>
@@ -1538,8 +1557,8 @@ export function OmniComposer() {
               }}
               className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                 voiceEnabled
-                  ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
-                  : "border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]"
+                  ? "border-[#2B3A8C] bg-[#2B3A8C] text-[#FBF7EE]"
+                  : "border-[var(--border-strong)] bg-[var(--surface-panel)] text-[var(--ink-secondary)]"
               }`}
             >
               {voiceEnabled ? (
@@ -1567,18 +1586,19 @@ export function OmniComposer() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <span
-                className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-colors duration-300"
-                style={{
-                  borderColor: activeTheme.accentBorder,
-                  backgroundColor: activeTheme.accentBg,
-                  color: activeTheme.accentText,
-                }}
+                data-persona={activePersonaMeta.id}
+                className="persona-bubble persona-text inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-colors duration-300"
               >
                 <span
                   className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: activeTheme.accentColor }}
                 />
                 <span>{activePersonaMeta.displayName}</span>
+                {activePersonaMeta.nativeName && (
+                  <span lang="hi" className="text-[11px] font-medium opacity-80">
+                    {activePersonaMeta.nativeName}
+                  </span>
+                )}
                 <span className="font-mono-data text-[10px] opacity-75">
                   v{activePersonaMeta.version}
                 </span>
@@ -1594,7 +1614,7 @@ export function OmniComposer() {
               <summary className="cursor-pointer list-none rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]">
                 Advanced
               </summary>
-              <div className="mt-2 flex flex-wrap gap-2 rounded-[12px] border border-[var(--border-hairline)] bg-[#fcfbf9] p-3">
+              <div className="mt-2 flex flex-wrap gap-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-3">
                 <div className="space-y-1">
                   <button
                     type="button"
@@ -1651,8 +1671,8 @@ export function OmniComposer() {
                     title="Let Prism suggest a better style when your question fits one."
                     className={`min-h-[36px] cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                       autoRoutingEnabled
-                        ? "border-[var(--sarvam-blue)] bg-[#eff4ff] text-[var(--sarvam-blue)]"
-                        : "border-[var(--border-hairline)] bg-white text-[var(--ink-muted)]"
+                        ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)]"
+                        : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-muted)]"
                     }`}
                   >
                     Auto-route: {autoRoutingEnabled ? "On" : "Off"}
@@ -1679,7 +1699,7 @@ export function OmniComposer() {
             }}
             className={`flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-dashed px-4 py-3.5 transition-colors ${
               dragActive
-                ? "border-[var(--sarvam-blue)] bg-[#eff4ff]"
+                ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)]"
                 : "border-[var(--border-strong)] bg-[var(--surface-subtle)]/60"
             }`}
           >
@@ -1813,10 +1833,10 @@ export function OmniComposer() {
             </div>
           </div>
 
-          {/* Persona Selector (3 versioned personas) */}
+          {/* Persona Selector (3 versioned Sutradhar voices) */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 text-xs font-medium text-[var(--ink-secondary)]">
-              Persona:
+              Voice:
             </span>
             {PERSONA_LIST.map((p) => {
               const active = selectedPersona === p.id;
@@ -1826,33 +1846,37 @@ export function OmniComposer() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => handleSelectPersona(p.id)}
-                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors duration-150 active:scale-[0.98] sm:min-h-[34px]"
-                  style={
+                  data-persona={active ? p.id : undefined}
+                  className={`inline-flex min-h-[46px] cursor-pointer items-center gap-2 rounded-[14px] border px-3.5 py-1.5 text-left text-xs transition-colors duration-150 active:scale-[0.98] ${
                     active
-                      ? {
-                          borderColor: p.theme.accentColor,
-                          backgroundColor: p.theme.accentBg,
-                          color: p.theme.accentText,
-                        }
-                      : {
-                          borderColor: "var(--border-hairline)",
-                          backgroundColor: "#ffffff",
-                          color: "var(--ink-secondary)",
-                        }
-                  }
+                      ? "persona-bubble persona-text font-semibold"
+                      : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+                  }`}
                 >
                   <span
-                    className="h-2 w-2 rounded-full"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: p.theme.accentColor }}
                   />
-                  <span>{p.displayName}</span>
+                  <span className="flex flex-col leading-tight">
+                    <span className="flex items-baseline gap-1.5">
+                      <span className="font-semibold">{p.displayName}</span>
+                      <span className="text-[10px] font-normal opacity-80">
+                        · {p.subtitle}
+                      </span>
+                    </span>
+                    {p.nativeName && (
+                      <span lang="hi" className="text-[10px] font-normal opacity-75">
+                        {p.nativeName}
+                      </span>
+                    )}
+                  </span>
                 </button>
               );
             })}
           </div>
 
           {/* Language Selector (only configured & live-verified languages) */}
-          <div className="flex flex-wrap items-center gap-1.5 rounded-[12px] border border-[var(--border-hairline)] bg-[#fcfbf9] px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3.5 py-2.5">
             <span className="mr-1.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)]">
               <GlobeIcon className="h-3.5 w-3.5 text-[var(--sarvam-blue)]" />
               Language:
@@ -1870,8 +1894,8 @@ export function OmniComposer() {
                   }}
                   className={`min-h-[38px] cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150 active:scale-[0.98] sm:min-h-[32px] ${
                     active
-                      ? "border-[var(--sarvam-blue)] bg-[#eff4ff] text-[var(--sarvam-blue)]"
-                      : "border-[var(--border-hairline)] bg-white text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+                      ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)]"
+                      : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
                   }`}
                 >
                   {lang.label}
@@ -2052,9 +2076,8 @@ export function OmniComposer() {
           {/* Submit Footer */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
             <p className="text-xs text-[var(--ink-secondary)]">
-              {stage === "ingesting" && "Reading text from your upload..."}
-              {stage === "generating" &&
-                `Writing ${activePersonaMeta.displayName} reply in ${selectedLangOption.label}...`}
+              {stage === "ingesting" && "Reading the inscription…"}
+              {stage === "generating" && "Gathering the threads…"}
               {stage === "idle" && (
                 <span>{activePersonaMeta.voiceDisplayName} · {selectedLangOption.label}</span>
               )}
@@ -2065,17 +2088,17 @@ export function OmniComposer() {
                 type="button"
                 disabled={isBusy || comparing}
                 onClick={() => void handleCompareAll3()}
-                className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-white px-4 py-2 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)] disabled:opacity-55 sm:flex-initial"
+                className="btn-sutra-secondary inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full px-4 py-2 text-xs font-medium transition-colors disabled:opacity-55 sm:flex-initial"
               >
-                {comparing ? "Comparing..." : "Compare all 3"}
+                {comparing ? "Comparing…" : "Compare all 3"}
               </button>
               <button
                 type="submit"
                 disabled={isBusy || comparing}
-                className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-medium text-white transition-all duration-150 hover:opacity-92 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:flex-initial"
+                className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-medium text-[#FBF7EE] transition-all duration-150 hover:opacity-92 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:flex-initial"
                 style={{ backgroundColor: activeTheme.accentColor }}
               >
-                <span>{isBusy ? "Working..." : messages.length > 0 ? "Send follow-up" : "Ask guide"}</span>
+                <span>{isBusy ? "Working…" : messages.length > 0 ? "Send follow-up" : "Ask Sutradhar"}</span>
                 {!isBusy && <ArrowRightIcon className="h-4 w-4" />}
               </button>
             </div>
@@ -2085,7 +2108,7 @@ export function OmniComposer() {
 
       {/* Side-by-side "Compare all 3" view (stacked on mobile) */}
       {compareResults.length > 0 && (
-        <section className="space-y-3 rounded-[16px] border border-[var(--border-hairline)] bg-white p-4 sm:p-5">
+        <section className="paper-card space-y-3 rounded-[16px] border border-[var(--border-hairline)] p-4 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
               Compare all 3 voices ({selectedLangOption.label})
@@ -2104,16 +2127,23 @@ export function OmniComposer() {
               return (
                 <div
                   key={res.personaId}
-                  className="rounded-[12px] border p-3.5"
-                  style={{
-                    borderColor: pMeta.theme.accentBorder,
-                    backgroundColor: pMeta.theme.accentBg,
-                  }}
+                  data-persona={pMeta.id}
+                  className="persona-bubble rounded-[12px] border p-3.5"
                 >
-                  <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold" style={{ color: pMeta.theme.accentText }}>
-                      {pMeta.displayName}
-                    </span>
+                  <div className="mb-2 flex items-start justify-between gap-2 text-xs">
+                    <div className="flex flex-col leading-tight">
+                      <span data-persona={pMeta.id} className="persona-text font-semibold">
+                        {pMeta.displayName}{" "}
+                        <span className="text-[10px] font-normal opacity-80">
+                          · {pMeta.subtitle}
+                        </span>
+                      </span>
+                      {pMeta.nativeName && (
+                        <span lang="hi" className="text-[10px] text-[var(--ink-muted)]">
+                          {pMeta.nativeName}
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[10px] text-[var(--ink-muted)]">
                       {res.cached ? "Cached" : pMeta.voiceDisplayName}
                     </span>
@@ -2164,7 +2194,7 @@ export function OmniComposer() {
               type="button"
               onClick={() => void handleStartQuiz()}
               disabled={quizLoading}
-              className="min-h-[42px] cursor-pointer rounded-full border border-[var(--sarvam-blue)] bg-[#eff4ff] px-4 py-2 text-xs font-semibold text-[var(--sarvam-blue)] hover:opacity-90 disabled:opacity-55"
+              className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
             >
               {quizLoading ? "Building 3 questions..." : "Quiz me on this page"}
             </button>
@@ -2234,7 +2264,7 @@ export function OmniComposer() {
         <div
           role="region"
           aria-label="Audio playback controls"
-          className="fixed inset-x-3 bottom-3 z-40 flex items-center justify-between gap-3 rounded-full border bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur-sm md:hidden"
+          className="fixed inset-x-3 bottom-3 z-40 flex items-center justify-between gap-3 rounded-full border bg-[var(--surface-panel)]/95 px-4 py-2.5 shadow-sm backdrop-blur-sm md:hidden"
           style={{
             borderColor: activeTheme.accentBorder,
             paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))",

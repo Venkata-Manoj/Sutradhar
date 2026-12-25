@@ -33,6 +33,7 @@ export interface PersonaMeta {
   id: PersonaId;
   displayName: string;
   label: string;
+  nativeName?: string;
   subtitle: string;
   summary: string;
   version: string;

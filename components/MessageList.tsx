@@ -33,7 +33,7 @@ export interface MessageItem {
 const QUICK_SWITCH_PROMPTS = [
   "Explain the same thing more simply in Telugu.",
   "Tell me about this like a story in Hindi.",
-  "Give the detailed expert view in Tamil.",
+  "Give the detailed scholar view in Tamil.",
 ];
 
 function splitIntoSentences(text: string): string[] {
@@ -78,11 +78,11 @@ export function MessageList({
     <div className="space-y-4">
       {isIngesting && (
         <div
-          className="rounded-[14px] border border-[var(--border-hairline)] bg-white p-4"
-          aria-label="Reading text from image"
+          className="paper-card rounded-[14px] border border-[var(--border-hairline)] p-4"
+          aria-label="Reading the inscription"
         >
           <p className="mb-2 text-xs font-medium text-[var(--ink-secondary)]">
-            Reading text from your upload...
+            Reading the inscription…
           </p>
           <div className="space-y-2">
             <div className="h-3 w-3/4 animate-pulse rounded bg-[var(--surface-subtle)]" />
@@ -102,7 +102,7 @@ export function MessageList({
         ) : (
           <article
             key={msg.id}
-            className="persona-response-surface rounded-[16px] border bg-white transition-colors duration-200"
+            className="paper-card persona-response-surface rounded-[16px] border transition-colors duration-200"
             data-font-scale={msg.theme.fontScale}
             data-density={msg.theme.spacingDensity}
             data-contrast={msg.theme.contrastMode}
@@ -110,9 +110,14 @@ export function MessageList({
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-semibold" style={{ color: msg.theme.accentColor }}>
+                <span data-persona={msg.personaId} className="persona-text font-semibold">
                   {msg.personaLabel}
                 </span>
+                {PERSONAS_BY_ID[msg.personaId]?.nativeName && (
+                  <span lang="hi" className="text-[11px] text-[var(--ink-muted)]">
+                    {PERSONAS_BY_ID[msg.personaId]?.nativeName}
+                  </span>
+                )}
                 <span className="text-[11px] text-[var(--ink-muted)]">
                   {msg.languageLabel} ·{" "}
                   {PERSONAS_BY_ID[msg.personaId]?.voiceDisplayName ?? "Voice"}
@@ -135,10 +140,10 @@ export function MessageList({
                   type="button"
                   onClick={() => onCopy(msg.id, msg.text)}
                   aria-label="Copy answer"
-                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-white px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
                 >
                   {copiedId === msg.id ? (
-                    <CheckIcon className="h-3 w-3 text-emerald-700" />
+                    <CheckIcon className="h-3 w-3 text-[#2F6B4F]" />
                   ) : (
                     <CopyIcon className="h-3 w-3" />
                   )}
@@ -148,7 +153,7 @@ export function MessageList({
                   type="button"
                   onClick={() => onSpeak(msg)}
                   aria-label={`Play answer in ${msg.personaLabel} voice`}
-                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90"
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[#FBF7EE] hover:opacity-90"
                   style={{ backgroundColor: msg.theme.accentColor }}
                 >
                   <PlayIcon className="h-2.5 w-2.5" />
@@ -165,7 +170,7 @@ export function MessageList({
                     type="button"
                     onClick={() => onHighlightSentence(sentence)}
                     title="Tap to highlight the matching line in What I read"
-                    className="mr-1 inline cursor-pointer rounded px-0.5 text-left transition-colors hover:bg-amber-50 focus:bg-amber-50"
+                    className="mr-1 inline cursor-pointer rounded px-0.5 text-left transition-colors hover:bg-[var(--kumkum-soft)] focus:bg-[var(--kumkum-soft)]"
                   >
                     {sentence}
                   </button>
@@ -183,12 +188,12 @@ export function MessageList({
 
       {isGenerating && !streamingText && (
         <article
-          className="persona-response-surface rounded-[16px] border bg-white"
+          className="paper-card persona-response-surface rounded-[16px] border"
           style={{ borderColor: activeTheme.accentBorder }}
-          aria-label="Generating answer"
+          aria-label="Gathering the threads"
         >
-          <p className="mb-3 text-xs font-semibold" style={{ color: activeTheme.accentColor }}>
-            {activeLabel} is thinking...
+          <p className="mb-3 text-xs font-semibold" style={{ color: activeTheme.accentText }}>
+            Gathering the threads…
           </p>
           <div className="space-y-2.5">
             <div className="h-3.5 w-11/12 animate-pulse rounded bg-[var(--surface-subtle)]" />
@@ -200,14 +205,14 @@ export function MessageList({
 
       {streamingText && (
         <article
-          className="persona-response-surface rounded-[16px] border bg-white"
+          className="paper-card persona-response-surface rounded-[16px] border"
           data-font-scale={activeTheme.fontScale}
           data-density={activeTheme.spacingDensity}
           data-contrast={activeTheme.contrastMode}
           style={{ borderColor: activeTheme.accentBorder }}
         >
-          <p className="mb-2 text-xs font-semibold" style={{ color: activeTheme.accentColor }}>
-            {activeLabel} (streaming...)
+          <p className="mb-2 text-xs font-semibold" style={{ color: activeTheme.accentText }}>
+            {activeLabel} (narrating…)
           </p>
           <p className="max-w-[70ch] whitespace-pre-wrap">
             {streamingText}
@@ -229,7 +234,7 @@ export function MessageList({
               key={prompt}
               type="button"
               onClick={() => onQuickSwitch(prompt)}
-              className="min-h-[38px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-white px-3.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--sarvam-blue)] hover:text-[var(--sarvam-blue)] active:scale-[0.98] sm:min-h-[32px]"
+              className="min-h-[38px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:border-[var(--sarvam-blue)] hover:text-[var(--sarvam-blue)] active:scale-[0.98] sm:min-h-[32px]"
             >
               {prompt}
             </button>

@@ -12,32 +12,26 @@ const base = {
 };
 
 /**
- * Geometric gateway mark inspired by interlocking architectural arcs.
- * Uses Sarvam's blue-to-orange spectrum purely as structural geometry.
+ * Minimal sutra thread-loop mark in indigo with a small turmeric knot dot.
+ * Keeps export name GatewayMark for compatibility across pages.
  */
 export function GatewayMark({ className = "h-7 w-7" }: { className?: string }) {
   return (
     <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="omni-spectrum" x1="4" y1="32" x2="32" y2="4" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2454D8" />
-          <stop offset="52%" stopColor="#5D6FEA" />
-          <stop offset="100%" stopColor="#D9581E" />
-        </linearGradient>
-      </defs>
+      <rect x="2" y="2" width="32" height="32" rx="9" fill="#2B3A8C" />
       <path
-        d="M6 30V17C6 10.373 11.373 5 18 5C24.627 5 30 10.373 30 17V30"
-        stroke="url(#omni-spectrum)"
-        strokeWidth="2.4"
+        d="M9 22.5C12.5 22.5 14 11 18 11C22 11 23.5 22.5 27 22.5"
+        stroke="#FBF7EE"
+        strokeWidth="2.2"
         strokeLinecap="round"
       />
       <path
-        d="M11.5 30V17.5C11.5 13.91 14.41 11 18 11C21.59 11 24.5 13.91 24.5 17.5V30"
-        stroke="url(#omni-spectrum)"
+        d="M12.5 19.5C14.8 24 21.2 24 23.5 19.5"
+        stroke="#FBF7EE"
         strokeWidth="1.9"
         strokeLinecap="round"
       />
-      <circle cx="18" cy="18" r="2.6" fill="url(#omni-spectrum)" />
+      <circle cx="18" cy="11" r="2.2" fill="#D99A1E" />
     </svg>
   );
 }

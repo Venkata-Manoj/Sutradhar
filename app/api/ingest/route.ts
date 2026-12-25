@@ -184,7 +184,7 @@ export async function POST(request: Request) {
             latencyMs: visualContext.latencyMs,
             warning:
               visualContext.visionStatus === "empty"
-                ? "No readable text was found by Sarvam Vision (Document AI Parse). Unlabeled photos cannot be visually captioned by OCR alone."
+                ? "Couldn't find any text here. Try a straighter, brighter photo."
                 : visualContext.visionStatus === "partial_ok"
                   ? "Sarvam Vision returned partial extraction. Verify uncertain details before relying on them."
                   : visualContext.untrustedWarning

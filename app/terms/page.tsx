@@ -3,8 +3,8 @@ import Link from "next/link";
 import { GatewayMark } from "@/components/Icons";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions | Omni Guide",
-  description: "Terms of use, scope limitations, and disclaimers for Omni Guide.",
+  title: "Terms & Conditions",
+  description: "Terms of use, scope limitations, and disclaimers for Sutradhar.",
 };
 
 export default function TermsPage() {
@@ -14,7 +14,8 @@ export default function TermsPage() {
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4 sm:h-16 sm:px-8">
           <Link href="/" className="inline-flex items-center gap-2 font-semibold">
             <GatewayMark className="h-6 w-6" />
-            <span>Omni Guide</span>
+            <span>Sutradhar</span>
+            <span lang="hi" className="text-[11px] font-medium text-[var(--turmeric-text)]">सूत्रधार</span>
           </Link>
           <Link
             href="/"
@@ -32,7 +33,7 @@ export default function TermsPage() {
             Last updated: December 25, 2026
           </p>
           <p className="mt-4 text-[var(--ink-secondary)]">
-            By using Omni Guide, you agree to these terms. If you do not agree, do not use the
+            By using Sutradhar, you agree to these terms. If you do not agree, do not use the
             application or upload content to it.
           </p>
         </div>
@@ -40,7 +41,7 @@ export default function TermsPage() {
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">1. Demonstration Service</h2>
           <p className="text-[var(--ink-secondary)]">
-            Omni Guide is provided as-is for demonstration, educational, and testing purposes, with
+            Sutradhar is provided as-is for demonstration, educational, and testing purposes, with
             no warranty of uptime, accuracy, or fitness for any production purpose. Access may be
             rate-limited, paused, or revoked at any time, including on temporary public testing
             links.

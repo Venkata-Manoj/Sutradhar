@@ -13,15 +13,25 @@ export default function AppleIcon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#1d4ed8",
+          backgroundColor: "#2B3A8C",
           borderRadius: "40px",
-          color: "#FFFFFF",
-          fontSize: "84px",
-          fontWeight: 700,
-          letterSpacing: "-0.05em",
         }}
       >
-        OG
+        <svg width="128" height="128" viewBox="0 0 36 36" fill="none">
+          <path
+            d="M7 23C11 23 13 10.5 18 10.5C23 10.5 25 23 29 23"
+            stroke="#FBF7EE"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M11.5 20C14.5 25.5 21.5 25.5 24.5 20"
+            stroke="#FBF7EE"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <circle cx="18" cy="10.5" r="2.6" fill="#D99A1E" />
+        </svg>
       </div>
     ),
     size

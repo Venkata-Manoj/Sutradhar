@@ -44,16 +44,16 @@ export function BookQuizCard({
 
   return (
     <section
-      aria-label="Recall quiz"
-      className="space-y-4 rounded-[16px] border border-[var(--border-strong)] bg-white p-5"
+      aria-label="Sutradhar recall quiz"
+      className="paper-card space-y-4 rounded-[16px] border border-[var(--border-strong)] p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="text-base font-semibold text-[var(--ink-primary)]">
-            Recall Quiz (from this page only)
+            Sutradhar Recall Quiz (from this page only)
           </h3>
           {submitted && (
-            <p className="text-xs font-medium text-emerald-800">
+            <p className="text-xs font-medium text-[var(--leaf-text)]">
               Score: {score} / {total}
             </p>
           )}
@@ -89,7 +89,7 @@ export function BookQuizCard({
           return (
             <div
               key={qi}
-              className="space-y-2 rounded-[12px] border border-[var(--border-hairline)] bg-[#fcfbf9] p-4"
+              className="space-y-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-4"
             >
               <p className="text-sm font-medium text-[var(--ink-primary)]">
                 {qi + 1}. {q.question}
@@ -99,13 +99,13 @@ export function BookQuizCard({
                   const chosen = picked === oi;
                   const rightOpt = oi === q.correctIndex;
                   let cls =
-                    "border-[var(--border-hairline)] bg-white text-[var(--ink-primary)] hover:border-[var(--border-strong)]";
+                    "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]";
                   if (submitted && rightOpt) {
-                    cls = "border-emerald-500 bg-emerald-50 text-emerald-950 font-medium";
+                    cls = "border-[var(--leaf)] bg-[var(--leaf-soft)] text-[var(--leaf-text)] font-medium";
                   } else if (submitted && chosen && !rightOpt) {
-                    cls = "border-rose-400 bg-rose-50 text-rose-950";
+                    cls = "border-[var(--kumkum)] bg-[var(--kumkum-soft)] text-[var(--kumkum-text)]";
                   } else if (chosen) {
-                    cls = "border-[var(--sarvam-blue)] bg-[#eff4ff] text-[var(--sarvam-blue)]";
+                    cls = "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)]";
                   }
                   return (
                     <button
@@ -123,7 +123,7 @@ export function BookQuizCard({
 
               {submitted && (
                 <div className="pt-1 text-xs text-[var(--ink-secondary)]">
-                  <p className={isCorrect ? "font-medium text-emerald-800" : "font-medium text-rose-800"}>
+                  <p className={isCorrect ? "font-medium text-[var(--leaf-text)]" : "font-medium text-[var(--kumkum-text)]"}>
                     {isCorrect
                       ? "Correct."
                       : `Correct answer: ${q.options[q.correctIndex] || ""}`}
@@ -144,7 +144,7 @@ export function BookQuizCard({
           type="button"
           disabled={answeredCount < total}
           onClick={handleCheck}
-          className="min-h-[44px] cursor-pointer rounded-full bg-[var(--ink-primary)] px-5 py-2 text-xs font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn-sutra-primary min-h-[44px] cursor-pointer rounded-full px-5 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
         >
           Check answers ({answeredCount}/{total})
         </button>

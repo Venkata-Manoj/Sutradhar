@@ -3,8 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Updates scroll progress directly on the DOM node via rAF to avoid
- * triggering React re-renders on every scroll tick.
+ * Updates the thin Sutradhar scroll thread directly via rAF (no React re-renders).
  */
 export function ScrollSpectrumBar() {
   const barRef = useRef<HTMLDivElement>(null);
@@ -50,7 +49,7 @@ export function ScrollSpectrumBar() {
         style={{
           transform: "scaleX(0)",
           background:
-            "linear-gradient(90deg, #1d4ed8 0%, #4f63df 42%, #e07a3a 76%, #c94a17 100%)",
+            "linear-gradient(90deg, #2b3a8c 0%, #2f6b4f 50%, #d99a1e 80%, #b23a2e 100%)",
         }}
       />
     </div>

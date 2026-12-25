@@ -1,17 +1,63 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Hanken_Grotesk, JetBrains_Mono } from "next/font/google";
+import {
+  JetBrains_Mono,
+  Noto_Sans,
+  Noto_Sans_Devanagari,
+  Noto_Sans_Kannada,
+  Noto_Sans_Malayalam,
+  Noto_Sans_Tamil,
+  Noto_Sans_Telugu,
+  Noto_Serif,
+  Noto_Serif_Devanagari,
+} from "next/font/google";
 import { PwaRegister } from "@/components/PwaRegister";
 import "./globals.css";
 
-const archivo = Archivo({
+const notoSerif = Noto_Serif({
   subsets: ["latin"],
   variable: "--font-display",
   display: "swap",
 });
 
-const hankenGrotesk = Hanken_Grotesk({
+const notoSerifDeva = Noto_Serif_Devanagari({
+  subsets: ["devanagari"],
+  variable: "--font-display-deva",
+  display: "swap",
+});
+
+const notoSans = Noto_Sans({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+const notoDeva = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  variable: "--font-deva",
+  display: "swap",
+});
+
+const notoTamil = Noto_Sans_Tamil({
+  subsets: ["tamil"],
+  variable: "--font-tamil",
+  display: "swap",
+});
+
+const notoTelugu = Noto_Sans_Telugu({
+  subsets: ["telugu"],
+  variable: "--font-telugu",
+  display: "swap",
+});
+
+const notoKannada = Noto_Sans_Kannada({
+  subsets: ["kannada"],
+  variable: "--font-kannada",
+  display: "swap",
+});
+
+const notoMalayalam = Noto_Sans_Malayalam({
+  subsets: ["malayalam"],
+  variable: "--font-malayalam",
   display: "swap",
 });
 
@@ -30,30 +76,33 @@ function resolveSiteUrl(): string {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#1d4ed8",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#2B3A8C" },
+    { media: "(prefers-color-scheme: dark)", color: "#12131F" },
+  ],
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL(resolveSiteUrl()),
   title: {
-    default: "Omni Guide: One guide. Three voices. Same context.",
-    template: "%s · Omni Guide",
+    default: "Sutradhar: Every plaque has a story. Hear it your way.",
+    template: "%s · Sutradhar",
   },
   description:
-    "Point at any plaque, sign, or page. Hear it explained your way in 7 Indian languages using Sarvam AI.",
+    "Point at any plaque, sign or book page. Sutradhar explains it like a scholar, a friend or a storyteller, in 7 Indian languages.",
   openGraph: {
     type: "website",
-    siteName: "Omni Guide",
+    siteName: "Sutradhar",
     locale: "en_IN",
-    title: "Omni Guide: One guide. Three voices. Same context.",
+    title: "Sutradhar: Every plaque has a story. Hear it your way.",
     description:
-      "Point at any plaque or page. Hear it explained your way, in 7 Indian languages.",
+      "Point at any plaque, sign or book page. Sutradhar explains it like a scholar, a friend or a storyteller, in your language.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Omni Guide: One guide. Three voices. Same context.",
+    title: "Sutradhar: Every plaque has a story. Hear it your way.",
     description:
-      "Point at any plaque or page. Hear it explained your way, in 7 Indian languages.",
+      "Point at any plaque, sign or book page. Sutradhar explains it like a scholar, a friend or a storyteller, in your language.",
   },
 };
 
@@ -62,11 +111,20 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const fontVars = [
+    notoSerif.variable,
+    notoSerifDeva.variable,
+    notoSans.variable,
+    notoDeva.variable,
+    notoTamil.variable,
+    notoTelugu.variable,
+    notoKannada.variable,
+    notoMalayalam.variable,
+    jetbrainsMono.variable,
+  ].join(" ");
+
   return (
-    <html
-      lang="en"
-      className={`${archivo.variable} ${hankenGrotesk.variable} ${jetbrainsMono.variable}`}
-    >
+    <html lang="en" className={fontVars}>
       <body className="min-h-screen antialiased">
         {children}
         <PwaRegister />

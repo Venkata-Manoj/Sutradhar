@@ -114,7 +114,7 @@ export function WhatIReadPanel({
   }
 
   return (
-    <section className="overflow-hidden rounded-[14px] border border-[var(--border-hairline)] bg-white">
+    <section className="paper-card overflow-hidden rounded-[14px] border border-[var(--border-hairline)]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -156,7 +156,7 @@ export function WhatIReadPanel({
                 <button
                   type="button"
                   onClick={() => onClearHighlight?.()}
-                  className="cursor-pointer rounded-full border border-[var(--border-hairline)] bg-white px-2.5 py-1 text-[11px] text-[var(--ink-secondary)]"
+                  className="cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)]"
                 >
                   Clear highlight
                 </button>
@@ -165,7 +165,7 @@ export function WhatIReadPanel({
                 <button
                   type="button"
                   onClick={() => void toggleTranslation(true)}
-                  className="cursor-pointer rounded-full border border-[var(--border-strong)] bg-white px-3 py-1 text-xs font-medium text-[var(--ink-primary)]"
+                  className="cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--ink-primary)]"
                 >
                   Retry translation
                 </button>
@@ -209,7 +209,7 @@ export function WhatIReadPanel({
             </div>
 
             {showTranslation && (
-              <div className="rounded-[10px] border border-[var(--border-hairline)] bg-[#fcfbf9] p-3">
+              <div className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3">
                 <p className="mb-1.5 text-[11px] font-semibold text-[var(--ink-secondary)]">
                   Mayura translation ({langOption.label})
                 </p>

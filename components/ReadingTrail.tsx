@@ -23,12 +23,12 @@ export function ReadingTrail({
   return (
     <section
       aria-label="Reading trail"
-      className="space-y-3 rounded-[16px] border border-[var(--border-hairline)] bg-white p-5"
+      className="paper-card space-y-3 rounded-[16px] border border-[var(--border-hairline)] p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
           <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Reading trail</h3>
-          <span className="rounded-full bg-[#eff4ff] px-2.5 py-0.5 text-[11px] font-medium text-[var(--sarvam-blue)]">
+          <span className="rounded-full bg-[var(--neel-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--neel-text)]">
             {streak} day streak
           </span>
         </div>
@@ -70,7 +70,7 @@ export function ReadingTrail({
                 <button
                   type="button"
                   onClick={() => onQuizAgain(entry)}
-                  className="min-h-[34px] cursor-pointer rounded-full border border-[var(--sarvam-blue)] bg-[#eff4ff] px-3 py-1 text-[11px] font-medium text-[var(--sarvam-blue)] hover:opacity-90"
+                  className="btn-sutra-secondary min-h-[34px] cursor-pointer rounded-full px-3 py-1 text-[11px] font-medium"
                 >
                   Quiz me again
                 </button>

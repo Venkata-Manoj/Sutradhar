@@ -2,6 +2,8 @@ export interface OutputLanguageOption {
   id: string;
   label: string;
   nativeLabel: string;
+  /** Cultural greeting shown above the guide in the language's own script. */
+  greeting: string;
   /** BCP-47 code sent to Bulbul (bulbul:v4-pro). */
   ttsLanguageCode: string;
   /** Strong instruction appended to the system prompt when explicitly selected. */
@@ -21,6 +23,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     id: "en-IN",
     label: "English",
     nativeLabel: "English",
+    greeting: "Namaste",
     ttsLanguageCode: "en-IN",
     promptInstruction:
       "Respond strictly in clear, natural Indian English (Latin script only).",
@@ -31,6 +34,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     id: "hinglish",
     label: "Hinglish",
     nativeLabel: "हिंग्लिश",
+    greeting: "नमस्ते · Namaste",
     ttsLanguageCode: "hi-IN",
     promptInstruction:
       "Respond in natural, respectful Hinglish: conversational Hindi mixed with everyday English nouns. Write Hindi words in Devanagari script and keep English terms in Latin script so speech synthesis sounds natural.",
@@ -41,6 +45,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     id: "hi-IN",
     label: "Hindi",
     nativeLabel: "हिन्दी",
+    greeting: "नमस्ते",
     ttsLanguageCode: "hi-IN",
     promptInstruction:
       "Respond fully in natural, everyday Hindi written in Devanagari script (हिन्दी). Keep only unavoidable proper nouns simple.",
@@ -51,6 +56,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     id: "ta-IN",
     label: "Tamil",
     nativeLabel: "தமிழ்",
+    greeting: "வணக்கம்",
     ttsLanguageCode: "ta-IN",
     promptInstruction:
       "Respond in natural, conversational Tamil written in Tamil script (தமிழ்).",
@@ -61,6 +67,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     id: "te-IN",
     label: "Telugu",
     nativeLabel: "తెలుగు",
+    greeting: "నమస్కారం",
     ttsLanguageCode: "te-IN",
     promptInstruction:
       "Respond in natural, conversational Telugu written in Telugu script (తెలుగు).",
@@ -71,6 +78,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     id: "kn-IN",
     label: "Kannada",
     nativeLabel: "ಕನ್ನಡ",
+    greeting: "ನಮಸ್ಕಾರ",
     ttsLanguageCode: "kn-IN",
     promptInstruction:
       "Respond in natural, conversational Kannada written in Kannada script (ಕನ್ನಡ).",
@@ -81,6 +89,7 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     id: "ml-IN",
     label: "Malayalam",
     nativeLabel: "മലയാളം",
+    greeting: "നമസ്കാരം",
     ttsLanguageCode: "ml-IN",
     promptInstruction:
       "Respond in natural, conversational Malayalam written in Malayalam script (മലയാളം).",

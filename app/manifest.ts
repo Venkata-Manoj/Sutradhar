@@ -2,14 +2,14 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Omni Guide",
-    short_name: "Omni Guide",
+    name: "Sutradhar",
+    short_name: "Sutradhar",
     description:
-      "Point at any plaque, sign, or page. Hear it explained your way in 7 Indian languages.",
+      "Every plaque has a story. Hear it your way through Acharya, Mitra and Kathakaar in 7 Indian languages.",
     start_url: "/",
     display: "standalone",
-    background_color: "#FAFAF7",
-    theme_color: "#1d4ed8",
+    background_color: "#FBF7EE",
+    theme_color: "#2B3A8C",
     icons: [
       {
         src: "/icons/192",

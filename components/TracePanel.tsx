@@ -74,7 +74,7 @@ export function TracePanel({
               : "Idle";
 
   return (
-    <section className="overflow-hidden rounded-[14px] border border-[var(--border-hairline)] bg-white">
+    <section className="paper-card overflow-hidden rounded-[14px] border border-[var(--border-hairline)]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -123,7 +123,7 @@ export function TracePanel({
         <div className="space-y-4 border-t border-[var(--border-hairline)] px-5 py-4 text-xs">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1">
-              <p className="font-semibold text-[var(--ink-secondary)]">Active Persona</p>
+              <p className="font-semibold text-[var(--ink-secondary)]">Active Voice</p>
               <p className="font-mono-data text-[var(--ink-primary)]">
                 {routing ? `${routing.label} (${routing.personaId})` : "None yet"}
               </p>
@@ -187,27 +187,27 @@ export function TracePanel({
             </div>
           </div>
 
-          <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[#fcfbf9] px-3 py-2 text-[11px]">
+          <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-[11px]">
             <p className="mb-1.5 font-semibold text-[var(--ink-secondary)]">
               Sarvam Products Active
             </p>
             <div className="flex flex-wrap gap-1.5 font-mono-data text-[10px]">
-              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+              <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2 py-0.5 text-[var(--ink-primary)]">
                 Document AI ({visualContextUsed ? visionStatus : "standby"})
               </span>
-              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+              <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2 py-0.5 text-[var(--ink-primary)]">
                 Prism ({evaluation?.status === "completed" ? `${evaluation.latencyMs}ms` : routing?.source === "prism_auto" ? "routed" : "standby"})
               </span>
-              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+              <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2 py-0.5 text-[var(--ink-primary)]">
                 Sarvam 105B ({modelName || "sarvam-105b-conversations"})
               </span>
-              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+              <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2 py-0.5 text-[var(--ink-primary)]">
                 Bulbul (bulbul:v4-pro · {ttsStatus})
               </span>
-              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+              <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2 py-0.5 text-[var(--ink-primary)]">
                 Saaras (saaras:v4 · {typeof sttLatencyMs === "number" ? `${sttLatencyMs}ms` : "standby"})
               </span>
-              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+              <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2 py-0.5 text-[var(--ink-primary)]">
                 Mayura (mayura:v1 · {typeof translateLatencyMs === "number" ? `${translateLatencyMs}ms` : "standby"})
               </span>
             </div>

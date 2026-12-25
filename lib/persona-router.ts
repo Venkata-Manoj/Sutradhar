@@ -223,7 +223,7 @@ export function resolvePersonaRoute(input: RouterInput): RoutingDecision {
     return makeDecision({
       personaId: "expert_guide",
       source: "session_rule",
-      reason: "New visual upload defaults to Expert Guide for a grounded initial reading.",
+      reason: `New visual upload defaults to ${PERSONAS_BY_ID.expert_guide.displayName} for a grounded initial reading.`,
       locked: false,
       previousPersonaId: input.currentPersonaId,
       requestedLanguageId,
@@ -300,7 +300,7 @@ export function resolvePersonaRoute(input: RouterInput): RoutingDecision {
     source: input.currentPersonaId ? "session_rule" : "default_fallback",
     reason: input.currentPersonaId
       ? `Retained ${PERSONAS_BY_ID[currentPersona].displayName} for conversational continuity.`
-      : "Started session with default Expert Guide persona.",
+      : `Started session with default ${PERSONAS_BY_ID.expert_guide.displayName} persona.`,
     locked: false,
     previousPersonaId: input.currentPersonaId,
     requestedLanguageId,
