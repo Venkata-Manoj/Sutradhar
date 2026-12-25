@@ -52,6 +52,7 @@ export async function POST(request: Request) {
     languageLocked?: boolean;
     autoRoutingEnabled?: boolean;
     outputLanguageId?: string;
+    guideMode?: "plaque" | "book";
     isFirstTurnWithImage?: boolean;
   } | null;
 
@@ -139,11 +140,15 @@ export async function POST(request: Request) {
   });
 
   // 2. Context-preserving prompt across persona switches
-  const systemPrompt = buildPersonaSystemPrompt(
+  const baseSystemPrompt = buildPersonaSystemPrompt(
     config,
     langOption.promptInstruction,
     `${langOption.label} (${langOption.nativeLabel})`
   );
+  const systemPrompt =
+    body?.guideMode === "book"
+      ? `${baseSystemPrompt}\n\nBOOK PAGE MODE:\nExplain this book or textbook page clearly: highlight the core idea or argument, define unfamiliar terms briefly, and stay strictly grounded in the extracted page text.`
+      : baseSystemPrompt;
 
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];
   const visualContextUsed = Boolean(

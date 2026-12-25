@@ -1,130 +1,123 @@
-# Omni Guide: Adaptive Visual Guide on Sarvam AI
+# Omni Guide
 
-> **Core promise:** This is not three separate chatbots. It is one continuous interaction that adapts its explanation, voice, language, and accessible presentation without losing context or user control.
+Point at any plaque, sign, or book page. Hear it explained your way across 3 personas and 7 Indian languages without losing context.
 
-A focused, context-preserving multimodal web app built with **Next.js 15 App Router**, **React 19**, **TypeScript**, and **Tailwind CSS v4**. No extra databases, Redis, or WebSockets required.
+## 60-Second Demo GIF
+
+![Omni Guide 60-second demo](./public/demo-placeholder.gif)
+*(Placeholder: replace with a 60-second GIF showing upload, Telugu/Hindi switch, Compare all 3, and Book Page quiz.)*
 
 ---
 
-## Setup & Run
+## Sarvam AI Products Used
+
+| Product | Model / Endpoint | Where in Code |
+| --- | --- | --- |
+| **Document AI** | `POST /doc-ai/v1/job/parse` | [lib/sarvam-client.ts](lib/sarvam-client.ts), [app/api/ingest/route.ts](app/api/ingest/route.ts), [lib/visual-context.ts](lib/visual-context.ts) |
+| **Prism** | `POST /v2/systemone` (`sarvam-prism`) | [lib/server-router.ts](lib/server-router.ts), [lib/evaluator.ts](lib/evaluator.ts), [app/api/evaluate/route.ts](app/api/evaluate/route.ts) |
+| **Sarvam 105B** | `POST /v2/chat/completions` (`sarvam-105b-conversations`) | [app/api/chat/route.ts](app/api/chat/route.ts), [app/api/quiz/route.ts](app/api/quiz/route.ts) |
+| **Bulbul** | `POST /text-to-speech/stream` (`bulbul:v4-pro`) | [app/api/tts/route.ts](app/api/tts/route.ts), [lib/audio-queue.ts](lib/audio-queue.ts) |
+| **Saaras** | `POST /speech-to-text` (`saaras:v4`) | [app/api/stt/route.ts](app/api/stt/route.ts), [components/OmniComposer.tsx](components/OmniComposer.tsx) |
+| **Mayura** | `POST /translate` (`mayura:v1`) | [app/api/translate/route.ts](app/api/translate/route.ts), [components/WhatIReadPanel.tsx](components/WhatIReadPanel.tsx) |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Browser / Mobile PWA] -->|Image / PDF <4MB| I[/api/ingest/]
+  U -->|Mic Audio| S[/api/stt/]
+  U -->|Question| C[/api/chat/]
+  U -->|OCR Text Toggle| TR[/api/translate/]
+  U -->|Book Page Quiz| Q[/api/quiz/]
+
+  I --> DOC[Sarvam Document AI]
+  DOC --> VC[Untrusted OCR Fence + Cache]
+  S --> SA[Saaras saaras:v4]
+  TR --> MA[Mayura mayura:v1]
+  C --> RT[Priority Router + Optional Prism]
+  RT --> LLM[Sarvam 105B SSE]
+  Q --> LLM
+  LLM -->|Ordered Chunks| TTS[/api/tts -> Bulbul bulbul:v4-pro/]
+  LLM -.->|Async Non-Blocking| EV[/api/evaluate -> Prism/]
+```
+
+---
+
+## Local Setup
 
 ```bash
 npm install
 cp .env.example .env.local
-# Add your real SARVAM_API_KEY in .env.local
+# Fill in SARVAM_API_KEY in .env.local
 npm run dev
 ```
 
 Open `http://localhost:3000`.
 
-### Temporary Public Testing Share
+### Environment Variables
 
-Run the production build on port 3000 in one terminal and start the temporary HTTPS tunnel script in another:
+See [.env.example](.env.example):
+
+- `SARVAM_API_KEY` (required, server-only)
+- `SARVAM_BASE_URL` (default `https://api.sarvam.ai`)
+- `NEXT_PUBLIC_SITE_URL` (canonical URL for metadata, OG images, and Origin checks)
+- `RATE_LIMIT_CHAT_PER_HOUR`, `RATE_LIMIT_TTS_PER_HOUR`, `RATE_LIMIT_INGEST_PER_HOUR`, `RATE_LIMIT_EVAL_PER_HOUR`, `RATE_LIMIT_ROUTE_PER_HOUR`, `RATE_LIMIT_STT_PER_HOUR`, `RATE_LIMIT_TRANSLATE_PER_HOUR`, `RATE_LIMIT_QUIZ_PER_HOUR`
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (optional; defaults to in-memory sessions)
+- `VISION_TIMEOUT_MS`, `PRISM_CONFIDENCE_THRESHOLD`, `PERSONA_SWITCH_COOLDOWN_TURNS`, `PRISM_EVAL_ENABLED`
+- `DEMO_PASSCODE` (optional passcode gate for public testing links)
+- `TRUST_PROXY_HEADERS` (set `true` only behind a trusted proxy setting `X-Forwarded-For`)
+
+### Pre-cache Sample Fixtures
+
+Generates 63 static answers (`3 samples x 3 personas x 7 languages`) and 21 MP3 files into `public/cache/`:
 
 ```bash
-npm run build
-npm run start
-# In a second terminal:
-npm run tunnel
+npm run precache
 ```
 
-Note: Set `DEMO_PASSCODE` in `.env.local` before sharing a temporary URL so anonymous visitors cannot consume your `SARVAM_API_KEY` quota.
+---
 
-### Environment Variables (`.env.example`)
+## Deploy (Vercel)
 
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `SARVAM_API_KEY` | Yes | Required | Server-only API key sent via `api-subscription-key` (never exposed to browser) |
-| `SARVAM_BASE_URL` | No | `https://api.sarvam.ai` | Sarvam API base URL |
-| `NEXT_PUBLIC_APP_URL` | No | `http://localhost:3000` | Public app URL |
-| `VISION_TIMEOUT_MS` | No | `45000` | Max wait for Sarvam Vision Document AI parse/poll |
-| `PRISM_CONFIDENCE_THRESHOLD` | No | `0.72` | Minimum top probability for automatic Prism persona switches |
-| `PERSONA_SWITCH_COOLDOWN_TURNS` | No | `1` | Minimum assistant turns between automatic Prism switches |
-| `PRISM_EVAL_ENABLED` | No | `true` | Toggle asynchronous post-turn Prism evaluation |
+1. Push the repository to GitHub and import it in Vercel.
+2. Add `SARVAM_API_KEY` and `NEXT_PUBLIC_SITE_URL` in Project Settings → Environment Variables.
+3. Optionally add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` so sessions persist across serverless invocations.
+4. Deploy. All Sarvam API routes already export `runtime = "nodejs"` and `maxDuration = 60`.
 
 ---
 
-## Sarvam Services Used
+## Rate Limits (Defaults per IP per Hour)
 
-| Service | Endpoint / Model | Role |
-| --- | --- | --- |
-| **Sarvam Vision** | `POST /doc-ai/v1/job/parse` (create/poll/results) | On-demand OCR/document parsing on new/changed uploads (SHA-256 cached per session) |
-| **Sarvam Prism** | `POST /v2/systemone` (`sarvam-prism`) | Optional automatic routing (priority 4 only) and async non-blocking post-turn evaluation |
-| **Sarvam 105B** | `POST /v2/chat/completions` (`sarvam-105b-conversations`) | One primary SSE streaming generation call per turn with full cross-persona context |
-| **Bulbul (`bulbul:v4-pro`)** | `POST /text-to-speech/stream` | Sentence-chunked (`<= 480` chars) HTTP audio synthesis with FIFO concurrency lock |
+- Chat (`/api/chat`): `15`
+- Voice synthesis (`/api/tts`): `30`
+- Document uploads (`/api/ingest`): `15`
+- Voice input (`/api/stt`): `25`
+- Translations (`/api/translate`): `25`
+- Recall quizzes (`/api/quiz`): `20`
+- Evaluations (`/api/evaluate`): `20`
+- Persona routing (`/api/route-persona`): `20`
 
----
-
-## Versioned Persona Configuration (`config/personas.ts`, `lib/personas-meta.ts`)
-
-All three personas are defined as versioned configuration (`v1.0.0`) with allowlisted design tokens (`accentColor`, `accentBg`, `accentBorder`, `accentText`, `fontScale`, `spacingDensity`, `contrastMode`), system instructions, constraints, few-shot examples, verified Bulbul (`bulbul:v4-pro`) voice presets, and Prism evaluation rubrics. Models cannot inject arbitrary CSS, HTML, component code, or override the server's chosen persona or voice.
-
-| Persona | ID | Voice (Bulbul `bulbul:v4-pro`) | Allowlisted Theme |
-| --- | --- | --- | --- |
-| **Expert Guide** | `expert_guide` | `ashok_hi_news` | Blue · normal scale · tight · high contrast |
-| **Simple Explainer** | `simple_explainer` | `roopa_hi_companion` | Emerald · comfortable · relaxed · high contrast |
-| **Storyteller** | `storyteller` | `dev_en_conversational` | Amber · comfortable · normal · standard contrast |
-
-### Routing Priority (`lib/persona-router.ts`)
-
-1. **Explicit user selection / persona lock** (`user_lock`)
-2. **Explicit user style request** (`explicit_request`, e.g., *"explain more simply"*, *"like a story"*, Hindi/Tamil/Telugu cues)
-3. **Deterministic session/task rule** (`session_rule`, new image defaults to Expert Guide; cooldown blocks rapid auto-flipping)
-4. **Optional Sarvam Prism auto-routing** (`prism_auto`, only when enabled, off cooldown, and `topProbability >= threshold`)
+Pre-cached sample default questions run with `0` API calls.
 
 ---
 
-## Verified Languages (`lib/languages.ts`)
+## Known Limits
 
-Only configured languages live-verified on Bulbul (`bulbul:v4-pro`, `HTTP 200`, `x-tts-warnings: none`) across all 3 persona speakers are exposed in the UI:
-
-- `en-IN`: English
-- `hinglish`: Hinglish (Devanagari Hindi + English nouns, `hi-IN` TTS)
-- `hi-IN`: Hindi (हिन्दी)
-- `ta-IN`: Tamil (தமிழ்)
-- `te-IN`: Telugu (తెలుగు)
-- `kn-IN`: Kannada (ಕನ್ನಡ)
-- `ml-IN`: Malayalam (മലയാളം)
+- Document AI performs OCR/text parsing, not visual captioning of unlabeled sculptures or artwork.
+- Tamil, Telugu, Kannada, and Malayalam currently reuse Hindi/English speakers on Bulbul (`bulbul:v4-pro`); accent naturalness varies.
+- Without Upstash Redis env vars, sessions live in bounded server memory (`30 min` TTL) and reset on restart.
+- Reading Trail is stored in browser `localStorage` only (no login or database).
+- Prism evaluation checks persona, tone, instruction adherence, and safety signals only; it does not prove factual accuracy.
+- `npm run lint` prompts interactively because ESLint is not pre-configured in this repo.
 
 ---
 
-## Reliability, Security & Fallbacks
-
-- **Server-side credentials only**: `SARVAM_API_KEY` stays strictly in Node.js route handlers (`lib/sarvam-client.ts` uses `server-only`).
-- **Upload limits & dedup**: PNG, JPG, JPEG, WebP, and PDF up to 10 MB. Large images are resized/compressed client-side before upload; identical SHA-256 uploads hit the session cache instead of re-calling Vision.
-- **Untrusted OCR fencing**: Extracted text is wrapped inside `<untrusted_image_data>` tags with delimiter-breakout sanitization, prompt-injection detection warnings, and explicit rules forbidding sensitive-attribute inference (religion, ethnicity, caste, personal identity).
-- **Vision timeout/error fallback**: Returns structured fallback context (`visionStatus: "timeout" | "error"`) so the user can keep chatting instead of hitting a dead end.
-- **Audio playback reliability**: `lib/audio-queue.ts` enforces sequence-numbered chunk playback, cancels obsolete audio immediately on interrupt/new request/persona switch, changes voice only at response boundaries, supports Play/Pause/Resume/Stop/Replay, and drops cleanly into text-only fallback on synthesis failure.
-- **Async honest evaluation**: `/api/evaluate` runs outside the blocking response path and stores scores with `interactionId` and `personaConfigVersion`. If Prism is disabled or unavailable, it returns `source: "unavailable"` with no fabricated local score. Prism signals do not prove factual accuracy or eliminate hallucinations and never auto-modify prompts.
-- **Bounded in-memory sessions**: `lib/session-store.ts` evicts stale sessions (30 min TTL, max 50 sessions, max 24 turns/session, max 5 cached images/session). State is ephemeral across server restarts.
-- **Ethics & legal pages**: Dedicated routes at `/privacy`, `/terms`, and `/ai-ethics` linked from the footer.
-- **Optional tunnel passcode**: Set `DEMO_PASSCODE` in `.env.local` to gate API endpoints with a browser unlock prompt (or `x-demo-passcode` header / `omni_passcode` cookie).
-
----
-
-## Known Limitations
-
-- **Sarvam Vision scope**: `doc-ai/v1/job/parse` is a Document AI / OCR parser, not a general visual scene-captioning VLM. Non-text visual features (materials, colors, unprinted iconography, exact century) are explicitly flagged as uncertain rather than guessed.
-- **Ephemeral session memory**: Sessions live in an in-memory `Map` (no Redis/Postgres configured by default).
-- **ESLint config**: `npm run lint` (`next lint`) currently prompts for interactive setup because ESLint is not pre-configured in this repo.
-- **TTS streaming**: Uses HTTP streaming (`/text-to-speech/stream`) with a server-side FIFO lock per chunk to stay within account in-flight concurrency limits.
-
----
-
-## 60–90 Second Demo Script
-
-1. **(0:00–0:20)** Upload an exhibit/plaque image (or `tests/fixtures/non-fiction-1.jpeg`) and click **Ask guide**. Point out the image preview, single Vision call, and grounded **Expert Guide** response + voice playback.
-2. **(0:20–0:45)** Without re-uploading, type: **`Explain the same thing more simply in Telugu.`** Show that visual context is reused (`cached`), the persona shifts to **Simple Explainer**, theme tokens subtly adjust without moving the layout, voice switches at the response boundary, and Telugu audio speaks cleanly.
-3. **(0:45–1:05)** Toggle **Lock persona** on **Expert Guide** and submit **`Tell me like a story in Tamil.`** Show the active persona badge proving the lock blocked auto-switching while keeping Tamil language preference.
-4. **(1:05–1:25)** Open the collapsible **Developer / Trace Panel** to show routing source/reason, config version `v1.0.0`, Vision status, measured TTFT/first-audio/total timings, and asynchronous **Prism** evaluation scores + honest disclaimer. Toggle **Text only** (or interrupt playback with **Stop**) to confirm complete text usability.
-
----
-
-## Verification Commands
+## Verification
 
 ```bash
-npm run typecheck          # tsc --noEmit
-npm test                   # 15 built-in node:test unit tests
-npm run build              # Production Next.js build
-node scripts/verify-live.mjs  # End-to-end live Sarvam API scenario check (requires .env.local)
+npm run typecheck
+npm test
+npm run build
 ```

@@ -19,9 +19,17 @@ import {
   VolumeIcon,
   VolumeOffIcon,
 } from "./Icons";
+import { BookQuizCard, type QuizQuestionItem } from "./BookQuizCard";
 import { MessageList, type MessageItem } from "./MessageList";
+import { ReadingTrail } from "./ReadingTrail";
 import { TracePanel } from "./TracePanel";
 import { WhatIReadPanel, findBestMatchingLineIndex } from "./WhatIReadPanel";
+import {
+  guessPageTitle,
+  READING_TRAIL_KEY,
+  upsertTrailEntry,
+  type ReadingTrailEntry,
+} from "@/lib/reading-trail";
 import {
   AudioPlaybackController,
   type AudioPlaybackStatus,
@@ -208,6 +216,12 @@ export function OmniComposer() {
     Array<{ personaId: PersonaId; label: string; text: string; cached: boolean; error?: string }>
   >([]);
   const [comparing, setComparing] = useState(false);
+  const [guideMode, setGuideMode] = useState<"plaque" | "book">("plaque");
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestionItem[]>([]);
+  const [quizLoading, setQuizLoading] = useState(false);
+  const [quizError, setQuizError] = useState<string | null>(null);
+  const [activeQuizHash, setActiveQuizHash] = useState<string | null>(null);
+  const [readingTrail, setReadingTrail] = useState<ReadingTrailEntry[]>([]);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const sttCancelledRef = useRef(false);
@@ -218,6 +232,17 @@ export function OmniComposer() {
     try {
       savedId = window.localStorage.getItem(SESSION_STORAGE_KEY) || "";
       if (savedId) setSessionId(savedId);
+    } catch {
+      // Ignore storage restrictions
+    }
+
+    // Load localStorage Reading Trail (no DB / no login)
+    try {
+      const rawTrail = window.localStorage.getItem(READING_TRAIL_KEY);
+      if (rawTrail) {
+        const parsed = JSON.parse(rawTrail) as ReadingTrailEntry[];
+        if (Array.isArray(parsed)) setReadingTrail(parsed);
+      }
     } catch {
       // Ignore storage restrictions
     }
@@ -870,6 +895,7 @@ export function OmniComposer() {
           languageLocked,
           autoRoutingEnabled,
           outputLanguageId,
+          guideMode,
           isFirstTurnWithImage,
         }),
         signal: controller.signal,
@@ -1000,6 +1026,18 @@ export function OmniComposer() {
 
       // 1. Trigger asynchronous Prism evaluation OUTSIDE the blocking path
       runAsyncEvaluation(donePayload, displayQuery);
+
+      // Save Book Page scans to localStorage Reading Trail
+      if (guideMode === "book" && activeCtx?.ocrText?.trim()) {
+        saveToTrail({
+          id: `rt_${activeCtx.imageHash.slice(0, 12)}`,
+          imageHash: activeCtx.imageHash,
+          titleGuess: guessPageTitle(activeCtx.ocrText, activeCtx.fileName || "Scanned page"),
+          ocrText: activeCtx.ocrText.slice(0, 4_000),
+          languageId: donePayload.languageId,
+          createdAt: new Date().toISOString(),
+        });
+      }
 
       // 2. Start Bulbul (bulbul:v4-pro) playback strictly at the completed response boundary
       if (voiceEnabled && donePayload.replyText) {
@@ -1172,6 +1210,75 @@ export function OmniComposer() {
       setSttStatus("idle");
       setError("Microphone access was denied or unavailable.");
     }
+  }
+
+  function saveToTrail(entry: ReadingTrailEntry) {
+    setReadingTrail((prev) => {
+      const next = upsertTrailEntry(prev, entry);
+      try {
+        window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore quota errors
+      }
+      return next;
+    });
+  }
+
+  function handleClearTrail() {
+    setReadingTrail([]);
+    try {
+      window.localStorage.removeItem(READING_TRAIL_KEY);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  async function handleStartQuiz(options?: { savedPageText?: string; hash?: string; languageId?: string }) {
+    const targetHash = options?.hash ?? visualContext?.imageHash ?? null;
+    const targetLang = options?.languageId ?? outputLanguageId;
+    setActiveQuizHash(targetHash);
+    setQuizError(null);
+    setQuizQuestions([]);
+    setQuizLoading(true);
+    try {
+      const res = await fetch("/api/quiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: sessionId || undefined,
+          languageId: targetLang,
+          savedPageText: options?.savedPageText,
+        }),
+      });
+      if (res.status === 401) {
+        setNeedsUnlock(true);
+        throw new Error("Enter the demo access passcode to run a quiz.");
+      }
+      const data = (await res.json()) as { questions?: QuizQuestionItem[]; error?: string };
+      if (!res.ok) throw new Error(data.error || "Could not generate quiz.");
+      setQuizQuestions(data.questions || []);
+    } catch (err) {
+      setQuizError(err instanceof Error ? err.message : "Could not generate quiz.");
+    } finally {
+      setQuizLoading(false);
+    }
+  }
+
+  function handleQuizComplete(score: number, total: number) {
+    if (!activeQuizHash) return;
+    setReadingTrail((prev) => {
+      const next = prev.map((e) =>
+        e.imageHash === activeQuizHash
+          ? { ...e, quizScore: { score, total }, lastReviewedAt: new Date().toISOString() }
+          : e
+      );
+      try {
+        window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore quota errors
+      }
+      return next;
+    });
   }
 
   function handleHighlightSentence(sentence: string) {
@@ -1361,6 +1468,45 @@ export function OmniComposer() {
           className="h-[3px] transition-colors duration-300"
           style={{ backgroundColor: activeTheme.accentColor }}
         />
+
+        {/* Mode switch: Plaque / Sign vs Book Page */}
+        <div
+          role="tablist"
+          aria-label="Guide mode"
+          className="flex flex-wrap items-center gap-2 border-b border-[var(--border-hairline)] bg-white px-4 py-2.5 sm:px-6"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={guideMode === "plaque"}
+            onClick={() => setGuideMode("plaque")}
+            className={`min-h-[38px] cursor-pointer rounded-full border px-4 py-1 text-xs font-medium transition-colors sm:min-h-[32px] ${
+              guideMode === "plaque"
+                ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
+                : "border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]"
+            }`}
+          >
+            Plaque / Sign
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={guideMode === "book"}
+            onClick={() => setGuideMode("book")}
+            className={`min-h-[38px] cursor-pointer rounded-full border px-4 py-1 text-xs font-medium transition-colors sm:min-h-[32px] ${
+              guideMode === "book"
+                ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
+                : "border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]"
+            }`}
+          >
+            Book Page
+          </button>
+          {guideMode === "book" && (
+            <span className="text-xs text-[var(--ink-muted)]">
+              Adds recall quiz and saves your reading trail in this browser.
+            </span>
+          )}
+        </div>
 
         {/* Sample presets + New Session */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[#fcfbf9] px-4 py-2.5 sm:px-6">
@@ -2006,6 +2152,48 @@ export function OmniComposer() {
         onQuickSwitch={(prompt) => void submitTurn(prompt, false, { forceAutoRoute: true })}
         onHighlightSentence={handleHighlightSentence}
         endRef={messagesEndRef}
+      />
+
+      {/* Book Page mode: Quiz me button + Recall Quiz card */}
+      {guideMode === "book" &&
+        messages.some((m) => m.role === "assistant") &&
+        visualContext?.ocrText?.trim() &&
+        !isBusy && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleStartQuiz()}
+              disabled={quizLoading}
+              className="min-h-[42px] cursor-pointer rounded-full border border-[var(--sarvam-blue)] bg-[#eff4ff] px-4 py-2 text-xs font-semibold text-[var(--sarvam-blue)] hover:opacity-90 disabled:opacity-55"
+            >
+              {quizLoading ? "Building 3 questions..." : "Quiz me on this page"}
+            </button>
+          </div>
+        )}
+
+      <BookQuizCard
+        questions={quizQuestions}
+        loading={quizLoading}
+        error={quizError}
+        onClose={() => {
+          setQuizQuestions([]);
+          setQuizError(null);
+        }}
+        onComplete={handleQuizComplete}
+      />
+
+      {/* Reading Trail (localStorage only, no DB/login) */}
+      <ReadingTrail
+        entries={readingTrail}
+        onQuizAgain={(entry) => {
+          setGuideMode("book");
+          void handleStartQuiz({
+            savedPageText: entry.ocrText,
+            hash: entry.imageHash,
+            languageId: entry.languageId,
+          });
+        }}
+        onClearTrail={handleClearTrail}
       />
 
       {/* Collapsible "What I read" Panel with Mayura Translation & Source Highlight */}

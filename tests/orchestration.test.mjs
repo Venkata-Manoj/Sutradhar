@@ -483,6 +483,12 @@ import {
 } from "../lib/security.ts";
 import { cacheAnswerKey, lookupCachedSampleAnswer } from "../lib/sample-cache.ts";
 import {
+  computeDayStreak,
+  guessPageTitle,
+  isOlderThanOneDay,
+  upsertTrailEntry,
+} from "../lib/reading-trail.ts";
+import {
   appendConversationTurns,
   getInteractionPair,
   getOrCreateSession,
@@ -714,5 +720,37 @@ test("sample cache lookup and hourly rate limit parsing", () => {
     null
   );
   assert.equal(getHourlyRateLimit("NON_EXISTENT_LIMIT_ENV", 15), 15);
+});
+
+test("reading trail: title guess, age check, upsert dedup, and day streak", () => {
+  assert.equal(guessPageTitle("# Chapter 4: Monsoons\nBody text"), "Chapter 4: Monsoons");
+
+  const now = Date.parse("2026-12-25T10:00:00Z");
+  const today = "2026-12-25T08:00:00Z";
+  const yesterday = "2026-12-24T08:00:00Z";
+  const twoDaysAgo = "2026-12-23T08:00:00Z";
+
+  assert.equal(isOlderThanOneDay(today, now), false);
+  assert.equal(isOlderThanOneDay(yesterday, now), true);
+
+  const list = [
+    { id: "1", imageHash: "a", titleGuess: "Page A", ocrText: "Text A", languageId: "en-IN", createdAt: today },
+    { id: "2", imageHash: "b", titleGuess: "Page B", ocrText: "Text B", languageId: "te-IN", createdAt: yesterday },
+    { id: "3", imageHash: "c", titleGuess: "Page C", ocrText: "Text C", languageId: "hi-IN", createdAt: twoDaysAgo },
+  ];
+  assert.equal(computeDayStreak(list, now), 3);
+
+  const updated = upsertTrailEntry(list, {
+    id: "new",
+    imageHash: "a",
+    titleGuess: "Page A",
+    ocrText: "Text A",
+    languageId: "en-IN",
+    createdAt: today,
+    quizScore: { score: 3, total: 3 },
+  });
+  assert.equal(updated.length, 3);
+  assert.equal(updated[0].id, "1");
+  assert.deepEqual(updated[0].quizScore, { score: 3, total: 3 });
 });
 
