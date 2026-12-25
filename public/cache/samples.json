@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "generatedAt": "2026-12-25T04:42:12.233Z",
+  "generatedAt": "2026-12-25T04:50:20.679Z",
   "samples": {
     "sample-exhibit": {
       "sampleId": "sample-exhibit",
@@ -22,7 +22,7 @@
         "untrustedWarning": false,
         "untrustedPatterns": [],
         "visionStatus": "text_only",
-        "processedAt": "2026-12-25T04:42:12.257Z",
+        "processedAt": "2026-12-25T04:50:20.688Z",
         "latencyMs": 0,
         "cached": false
       },
@@ -33,9 +33,9 @@
           "languageId": "en-IN",
           "ttsLanguageCode": "en-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "This plaque identifies the object as a tall standing oil lamp with multi-tiered wick trays and a lotus-bud finial, catalogued under Gallery 3, Bronze Lamp (Deepa), with the museum reference number GM-214. The museum acquired the piece in 1968. The text states that the exact foundry and casting date remain unconfirmed in the museum ledger. What cannot be verified from the OCR text alone is whether any additional descriptive details, provenance information, or physical dimensions appear elsewhere on the plaque or card. The ledger uncertainty means the precise manufacturing origin and year are not established in the available record. No further interpretive claims can be supported beyond these stated facts.",
+          "replyText": "This exhibit is catalogued as Gallery 3, Bronze Lamp (Deepa), with identifier GM-214. The plaque describes a tall standing oil lamp featuring multi-tiered wick trays and a lotus-bud finial. It records that the object was acquired in 1968. However, the exact foundry and casting date remain unconfirmed in the museum ledger. What cannot be verified from the OCR text alone is whether any additional descriptive details, dimensions, material analysis, or provenance notes appear elsewhere on the physical plaque beyond this single extracted line. The text does not specify the culture, region, or artisan responsible for the casting, nor does it confirm the current physical condition or display location within Gallery 3.",
           "audioUrl": "/cache/audio/sample-exhibit_expert_guide_en-IN.mp3",
-          "generatedAt": "2026-12-25T04:42:16.265Z"
+          "generatedAt": "2026-12-25T04:50:24.035Z"
         },
         "expert_guide:hinglish": {
           "sampleId": "sample-exhibit",
@@ -43,9 +43,9 @@
           "languageId": "hinglish",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "यह plaque Gallery 3 में रखे Bronze Lamp (Deepa) के बारे में जानकारी देती है जिसका Catalog #GM-214 है। इस exhibit को 1968 में acquire किया गया था। इसकी design में multi-tiered wick trays और lotus-bud finial शामिल हैं। यह एक tall standing oil lamp है। Exact foundry और casting date museum ledger में unconfirmed हैं। यह बात स्पष्ट रूप से नहीं कही जा सकती कि foundry और casting date क्या है, क्योंकि plaque text में यह uncertainty explicitly mentioned है। OCR text alone से यह verify नहीं किया जा सकता कि plaque पर और कोई details या date present है।",
+          "replyText": "यह plaque Gallery 3 में रखे Bronze Lamp, जिसे Deepa भी कहा गया है, के बारे में बताता है। इसका Catalog #GM-214 है। इस lamp की design में multi-tiered wick trays और एक lotus-bud finial है। यह एक tall standing oil lamp है। Museum ने इसे 1968 में acquire किया था। Exact foundry और casting date museum ledger में unconfirmed हैं, इसलिए इन details को verify नहीं किया जा सकता। OCR text alone से यह confirm नहीं होता कि foundry और casting date के अलावा कोई और information missing है। यह exhibit एक oil lamp है, पर इसकी religious identity या personal background infer नहीं की जा सकती।",
           "audioUrl": "/cache/audio/sample-exhibit_expert_guide_hinglish.mp3",
-          "generatedAt": "2026-12-25T04:42:19.990Z"
+          "generatedAt": "2026-12-25T04:50:27.512Z"
         },
         "expert_guide:hi-IN": {
           "sampleId": "sample-exhibit",
@@ -53,9 +53,9 @@
           "languageId": "hi-IN",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "इस प्रदर्शनी पट्टिका के अनुसार, गैलरी तीन में कांस्य दीप नामक यह वस्तु एक लंबी खड़ी तेल की दीपक है। इसमें कई स्तरों वाली बत्ती की ट्रे और कमल की कली वाला शिखर लगा है। संग्रहालय ने इसे उन्नीस सौ अड़सठ में प्राप्त किया था। संग्रहालय के बहीखाते में इसकी सटीक ढलाई और निर्माण की तारीख अभी तक पुष्ट नहीं हुई है। पट्टिका में गैलरी तीन, कांस्य दीप और सूची संख्या जीएम-दो सौ चौदह का उल्लेख है। ओसीआर पाठ से अकेले यह सत्यापित नहीं किया जा सकता कि मूल ढलाई स्थल या निर्माणकर्ता का नाम क्या है। इसके अतिरिक्त, ओसीआर पाठ से यह भी पुष्ट नहीं होता कि दीपक का वर्तमान भौतिक स्वरूप या उसकी स्थिति क्या है।",
+          "replyText": "इस पट्टिका में गैलरी तीन में प्रदर्शित कांस्य दीप के बारे में बताया गया है। इसका सूची क्रमांक जीएम-214 है। यह एक लंबा खड़ा तेल का दीपक है जिसमें बहु-स्तरीय बत्ती के ट्रे और कमल की कली वाला शिखर है। इसे उन्नीस सौ अड़सठ में संग्रहालय द्वारा अधिग्रहित किया गया था। संग्रहालय के बहीखाते में इसकी सटीक ढलाई और निर्माण तिथि की पुष्टि नहीं हुई है। ओसीआर पाठ से केवल यही जानकारी सत्यापित की जा सकती है। पट्टिका के अतिरिक्त किसी अन्य स्रोत या चित्र से प्राप्त विवरण की पुष्टि इस ओसीआर पाठ से अकेले नहीं की जा सकती।",
           "audioUrl": "/cache/audio/sample-exhibit_expert_guide_hi-IN.mp3",
-          "generatedAt": "2026-12-25T04:42:23.562Z"
+          "generatedAt": "2026-12-25T04:50:30.378Z"
         },
         "expert_guide:ta-IN": {
           "sampleId": "sample-exhibit",
@@ -63,9 +63,9 @@
           "languageId": "ta-IN",
           "ttsLanguageCode": "ta-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "இந்த கண்காட்சி பலகையின்படி, கேலரி 3-இல் உள்ள வெண்கல விளக்கு அல்லது தீபம், பல அடுக்குகள் கொண்ட திரியை வைக்கும் தட்டுகளையும் தாமரை மொட்டு வடிவ உச்சி அலங்காரத்தையும் கொண்டுள்ளது. இதன் பட்டியல் எண் ஜிஎம்-214 ஆகும். இந்த பொருள் 1968 ஆம் ஆண்டில் அருங்காட்சியகத்தால் பெறப்பட்டது. இருப்பினும், சரியான வார்ப்பு மையம் மற்றும் வார்ப்பு செய்யப்பட்ட தேதி ஆகியவை அருங்காட்சியக பதிவேட்டில் இன்னும் உறுதிப்படுத்தப்படவில்லை என்பதை பலகை வெளிப்படையாகக் குறிப்பிடுகிறது. ஓசிஆர் உரை மட்டுமே அடிப்படையில், இந்த தகவல்களைத் தாண்டி வேறு எந்த விவரங்களையும் சரிபார்க்க முடியாது. குறிப்பாக, பொருளின் தோற்றம், தயாரிப்பாளர் அல்லது கூடுதல் வரலாற்று பின்னணி ஆகியவை உரையிலிருந்து நேரடியாக உறுதிப்படுத்த இயலாது.",
+          "replyText": "இந்த அருங்காட்சியக பலகை கேலரி 3 இல் உள்ள வெண்கல விளக்கு அல்லது தீபத்தை குறிக்கிறது. இதன் பட்டியல் எண் ஜிஎம்-214 ஆகும். இது பல அடுக்கு திரிப்பு தட்டுகளையும் தாமரை மொட்டு வடிவ உச்சி அலங்காரத்தையும் கொண்ட உயரமான நிற்கும் எண்ணெய் விளக்கு என்று விவரிக்கிறது. இந்த பொருள் 1968 ஆம் ஆண்டில் அருங்காட்சியகத்தால் பெறப்பட்டது. இருப்பினும், சரியான வார்ப்பு மையம் மற்றும் வார்ப்பு தேதி ஆகியவை அருங்காட்சியக கணக்குப் பதிவேட்டில் இன்னும் உறுதிப்படுத்தப்படவில்லை என்று பலகை கூறுகிறது. ஓசிஆர் உரை மட்டுமே அடிப்படையில் பார்க்கும்போது, பொருள் பற்றிய கூடுதல் விவரங்கள் அல்லது அதன் கலைப்பண்பு பின்னணி ஆகியவற்றை சரிபார்க்க முடியவில்லை. பலகையில் உள்ள தகவல்கள் மட்டுமே இங்கு உறுதியானவை.",
           "audioUrl": "/cache/audio/sample-exhibit_expert_guide_ta-IN.mp3",
-          "generatedAt": "2026-12-25T04:42:27.434Z"
+          "generatedAt": "2026-12-25T04:50:34.012Z"
         },
         "expert_guide:te-IN": {
           "sampleId": "sample-exhibit",
@@ -73,9 +73,9 @@
           "languageId": "te-IN",
           "ttsLanguageCode": "te-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "ఈ ప్రదర్శన ఫలకం మనకు గ్యాలరీ 3 లోని కంచు దీపం గురించి వివరిస్తుంది. దీని కేటలాగ్ సంఖ్య జిఎం-214. ఇది బహుళ అంచెల వత్తి ట్రేలు మరియు పద్మ మొగ్గల శిఖరం కలిగిన ఎత్తైన నిలబడి ఉన్న నూనె దీపం. దీనిని మ్యూజియం 1968 లో సేకరించింది. అయినప్పటికీ, కచ్చితమైన ఫౌండ్రీ మరియు పోత తేదీలు మ్యూజియం లెడ్జర్ లో నిర్ధారించబడలేదని ఈ ఫలకం స్పష్టం చేస్తోంది. ఓసిఆర్ వచనం ఆధారంగా మాత్రమే ఈ వివరాలను ధృవీకరించవచ్చు. ఈ ఫలకం లో ఉన్న ఇతర సమాచారం ఏదీ ఓసిఆర్ వచనం ద్వారా నిర్ధారించలేము. అలాగే, ఈ వస్తువు యొక్క మతపరమైన లేదా సామాజిక నేపథ్యాన్ని వచనం నుండి ఊహించలేము.",
+          "replyText": "ఈ ప్రదర్శన పలక ప్రకారం గ్యాలరీ మూడులో బ్రాంజ్ దీపం అనే వస్తువు ఉంది మరియు దాని కేటలాగ్ సంఖ్య జిఎమ్-214. ఇది బహుళ అంచెల వత్తి ట్రేలు మరియు తామర మొగ్గల శిఖరంతో ఉన్న ఎత్తైన నిలబడి ఉన్న నూనె దీపం అని వర్ణించబడింది. దీనిని మ్యూజియం 1968లో సేకరించింది. అయితే కచ్చితమైన ఫౌండ్రీ మరియు కాస్టింగ్ తేదీ మ్యూజియం లెడ్జర్‌లో నిర్ధారించబడలేదని పలక స్పష్టంగా చెబుతోంది. ఓసిఆర్ వచనంలో మాత్రమే ధృవీకరించలేని ఇతర వివరాలు ఏవీ లేవు, కాబట్టి ఈ సమాచారం అంతా ఇచ్చిన పలక వచనం ఆధారంగా మాత్రమే ఇవ్వబడింది.",
           "audioUrl": "/cache/audio/sample-exhibit_expert_guide_te-IN.mp3",
-          "generatedAt": "2026-12-25T04:42:31.804Z"
+          "generatedAt": "2026-12-25T04:50:37.946Z"
         },
         "expert_guide:kn-IN": {
           "sampleId": "sample-exhibit",
@@ -83,9 +83,9 @@
           "languageId": "kn-IN",
           "ttsLanguageCode": "kn-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "ಈ ಪ್ರದರ್ಶನ ಫಲಕವು ಗ್ಯಾಲರಿ 3 ರಲ್ಲಿರುವ ಕಂಚಿನ ದೀಪದ ಬಗ್ಗೆ ಮಾಹಿತಿಯನ್ನು ನೀಡುತ್ತದೆ. ಇದರ ವಸ್ತು ಸಂಖ್ಯೆ ಜಿಎಂ-214 ಆಗಿದ್ದು, ಇದು ಬಹು ಹಂತದ ಬತ್ತಿ ಟ್ರೇಗಳು ಮತ್ತು ಕಮಲದ ಮೊಗ್ಗಿನ ಆಕಾರದ ಮೇಲ್ಭಾಗವನ್ನು ಹೊಂದಿರುವ ಎತ್ತರವಾದ ನಿಲುವಿನ ಎಣ್ಣೆ ದೀಪವಾಗಿದೆ. ಇದನ್ನು 1968 ರಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಯಿತು. ಆದರೆ ವಸ್ತುಸಂಗ್ರಹಾಲಯದ ದಾಖಲೆಯಲ್ಲಿ ಇದರ ನಿಖರವಾದ ಕಾರ್ಖಾನೆ ಮತ್ತು ಎರಕಹೊಯ್ದ ದಿನಾಂಕ ಇನ್ನೂ ದೃಢಪಟ್ಟಿಲ್ಲ ಎಂಬುದು ಸ್ಪಷ್ಟವಾಗಿದೆ. ಓಸಿಆರ್ ಪಠ್ಯದಿಂದ ಮಾತ್ರ ಈ ಮಾಹಿತಿಯನ್ನು ಮಾತ್ರ ಪರಿಶೀಲಿಸಬಹುದಾಗಿದೆ ಎಂದು ಗಮನಿಸಬೇಕು. ಈ ಪಠ್ಯದಲ್ಲಿ ಬೇರೆ ಯಾವುದೇ ವಿವರಗಳನ್ನು ದೃಢೀಕರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.",
+          "replyText": "ಈ ವಸ್ತುಸಂಗ್ರಹಾಲಯದ ಫಲಕವು ಗ್ಯಾಲರಿ 3 ರಲ್ಲಿರುವ ಕಂಚಿನ ದೀಪದ ಬಗ್ಗೆ ವಿವರಿಸುತ್ತದೆ. ಇದರ ದಾಸ್ತಾನು ಸಂಖ್ಯೆ ಜಿಎಂ-214 ಆಗಿದೆ. ಇದು ಎತ್ತರವಾದ ನಿಲುವಿನ ಎಣ್ಣೆ ದೀಪವಾಗಿದ್ದು, ಬಹು-ಹಂತದ ಬತ್ತಿ ಟ್ರೇಗಳನ್ನು ಹಾಗೂ ಕಮಲದ ಮೊಗ್ಗಿನ ಆಕಾರದ ಮೇಲ್ಭಾಗವನ್ನು ಹೊಂದಿದೆ. ಇದನ್ನು 1968 ರಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಯಿತು. ಆದರೆ ವಸ್ತುಸಂಗ್ರಹಾಲಯದ ದಾಖಲೆಗಳಲ್ಲಿ ನಿಖರವಾದ ಕಾರ್ಖಾನೆ ಮತ್ತು ಎರಕಹೊಯ್ಯುವ ದಿನಾಂಕವನ್ನು ದೃಢೀಕರಿಸಲಾಗಿಲ್ಲ ಎಂದು ಫಲಕವು ಸ್ಪಷ್ಟವಾಗಿ ಹೇಳುತ್ತದೆ. ಒಸಿಆರ್ ಪಠ್ಯವನ್ನು ಮಾತ್ರ ಆಧರಿಸಿ ಪರಿಶೀಲಿಸಿದಾಗ, ದಾಸ್ತಾನು ಸಂಖ್ಯೆ ಜಿಎಂ-214 ಮತ್ತು ಸಂಗ್ರಹಣೆಯ ವರ್ಷ 1968 ಮಾತ್ರ ಖಚಿತವಾಗಿ ದೃಢೀಕರಿಸಬಹುದಾಗಿದೆ. ಇತರ ವಿವರಗಳನ್ನು ಕೇವಲ ಒದಗಿಸಿದ ಪಠ್ಯದ ಆಧಾರದ ಮೇಲೆ ಮಾತ್ರ ತೆಗೆದುಕೊಳ್ಳಲಾಗಿದೆ ಮತ್ತು ಒಸಿಆರ್ ಪಠ್ಯದಿಂದ ಮಾತ್ರ ಸ್ವತಂತ್ರವಾಗಿ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.",
           "audioUrl": "/cache/audio/sample-exhibit_expert_guide_kn-IN.mp3",
-          "generatedAt": "2026-12-25T04:42:35.674Z"
+          "generatedAt": "2026-12-25T04:50:41.642Z"
         },
         "expert_guide:ml-IN": {
           "sampleId": "sample-exhibit",
@@ -93,9 +93,9 @@
           "languageId": "ml-IN",
           "ttsLanguageCode": "ml-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "ഗാലറി ത്രീയിൽ പ്രദർശിപ്പിച്ചിരിക്കുന്ന വെങ്കല വിളക്ക് അല്ലെങ്കിൽ ദീപത്തിന്റെ കാറ്റലോഗ് നമ്പർ ജി എം ടു ഹൺഡ്രഡ് ആൻഡ് ഫോർട്ടി ഫോർ എന്നാണ് ഈ ഫലകം വ്യക്തമാക്കുന്നത്. ഉയരമുള്ള നിലകൊള്ളുന്ന എണ്ണവിളക്ക്, ഒന്നിലധികം തട്ടുകളുള്ള തിരി ട്രേകൾ, താമരമൊട്ട് രൂപത്തിലുള്ള മുകളിലെ അലങ്കാരം എന്നിവ ഇതിനുണ്ട്. 1968 ൽ മ്യൂസിയം ഈ വസ്തു സ്വന്തമാക്കി. കൃത്യമായ നിർമ്മാണ കേന്ദ്രവും കാസ്റ്റിംഗ് തീയതിയും മ്യൂസിയം രേഖകളിൽ സ്ഥിരീകരിക്കപ്പെട്ടിട്ടില്ല എന്നതാണ് ഇവിടെ ഉറപ്പില്ലാത്ത കാര്യം. ഒ സി ആർ ടെക്സ്റ്റിൽ നിന്ന് മാത്രം ഈ വിവരങ്ങൾ മാത്രമേ പരിശോധിക്കാൻ കഴിയൂ. നിർമ്മാണ സ്ഥലം, കാസ്റ്റിംഗ് തീയതി, മറ്റ് ചരിത്ര പശ്ചാത്തലങ്ങൾ എന്നിവ ഫലകത്തിൽ നൽകിയിട്ടില്ലാത്തതിനാൽ അവ സ്ഥിരീകരിക്കാൻ കഴിയില്ല.",
+          "replyText": "ഗാലറി 3-ൽ പ്രദർശിപ്പിച്ചിരിക്കുന്ന വെങ്കല ദീപത്തിന്റെ കാറ്റലോഗ് നമ്പർ ജിഎം-214 എന്നാണ് ഈ ഫലകത്തിൽ രേഖപ്പെടുത്തിയിരിക്കുന്നത്. ഉയരത്തിൽ നിൽക്കുന്ന എണ്ണ വിളക്കാണിത്. ഒന്നിലധികം തട്ടുകളുള്ള തിരി വെക്കാനുള്ള ട്രേകളും താമരമൊട്ട് രൂപത്തിലുള്ള മുകളിലെ അലങ്കാരവും ഇതിനുണ്ട്. 1968-ലാണ് ഈ വസ്തു മ്യൂസിയം ഏറ്റെടുത്തത്. എന്നാൽ, ഏത് ഫൗണ്ടറിയിൽ നിർമ്മിച്ചുവെന്നതും കാസ്റ്റിംഗ് നടത്തിയ കൃത്യമായ തീയതിയും മ്യൂസിയം ലെഡ്ജറിൽ സ്ഥിരീകരിക്കപ്പെട്ടിട്ടില്ല എന്ന് ഫലകത്തിൽ വ്യക്തമായി പറയുന്നുണ്ട്. ഒസിആർ ടെക്സ്റ്റിൽ നിന്ന് മാത്രം ഫൗണ്ടറിയെക്കുറിച്ചോ നിർമ്മാണ തീയതിയെക്കുറിച്ചോ ഉള്ള കൂടുതൽ വിവരങ്ങൾ സ്വതന്ത്രമായി സ്ഥിരീകരിക്കാൻ കഴിയില്ല.",
           "audioUrl": "/cache/audio/sample-exhibit_expert_guide_ml-IN.mp3",
-          "generatedAt": "2026-12-25T04:42:39.320Z"
+          "generatedAt": "2026-12-25T04:50:45.283Z"
         },
         "simple_explainer:en-IN": {
           "sampleId": "sample-exhibit",
@@ -103,8 +103,8 @@
           "languageId": "en-IN",
           "ttsLanguageCode": "en-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "This museum plaque describes a tall bronze oil lamp with tiered wick trays and a lotus bud top. It says the museum acquired the piece in 1968. However, the exact year and place where it was cast remain unconfirmed in the museum records.",
-          "generatedAt": "2026-12-25T04:42:39.665Z"
+          "replyText": "This museum plaque describes a tall bronze standing oil lamp with multiple wick trays and a lotus-bud top. It was acquired in 1968 and carries catalog number GM-214 in Gallery 3. However, the exact year and place where it was cast and made remain unconfirmed in the museum records.",
+          "generatedAt": "2026-12-25T04:50:45.569Z"
         },
         "simple_explainer:hinglish": {
           "sampleId": "sample-exhibit",
@@ -112,8 +112,8 @@
           "languageId": "hinglish",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "यह plaque Gallery 3 के Bronze Lamp या Deepa के बारे में है, जिसका catalog #GM-214 है। इसमें बताया गया है कि यह एक लंबा standing oil lamp है, जिसमें multi-tiered wick trays और lotus-bud finial हैं। इसे museum ने 1968 में acquire किया था। लेकिन, exact foundry और casting date अभी भी museum ledger में unconfirmed हैं, इसलिए इनकी पुष्टि नहीं हुई है।",
-          "generatedAt": "2026-12-25T04:42:40.012Z"
+          "replyText": "यह plaque बताता है कि Gallery 3 में Bronze Lamp या Deepa रखा है, जिसका Catalog #GM-214 है। यह एक लंबा standing oil lamp है जिसमें multi-tiered wick trays और lotus-bud finial हैं। इसे 1968 में acquire किया गया था। लेकिन museum ledger में इसकी exact foundry और casting date अभी भी unconfirmed है, यानी यह uncertainty बनी हुई है।",
+          "generatedAt": "2026-12-25T04:50:45.810Z"
         },
         "simple_explainer:hi-IN": {
           "sampleId": "sample-exhibit",
@@ -121,8 +121,8 @@
           "languageId": "hi-IN",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "गैलरी तीन में एक कांस्य दीपक प्रदर्शित है। यह एक लंबा खड़ा तेल का दीपक है, जिसमें कई स्तर वाले बत्ती ट्रे और कमल की कली जैसा शिखर है। संग्रहालय ने इसे उन्नीस सौ अड़सठ में प्राप्त किया था। हालांकि, संग्रहालय के रिकॉर्ड में यह अभी भी स्पष्ट नहीं है कि यह दीपक वास्तव में किस कारखाने में और कब ढाला गया था।",
-          "generatedAt": "2026-12-25T04:42:40.399Z"
+          "replyText": "गैलरी तीन में एक कांस्य का दीया प्रदर्शित है। यह एक लंबा खड़ा तेल का दीया है जिसमें कई स्तरों वाले बत्ती ट्रे और कमल की कली जैसा शीर्ष है। संग्रहालय ने इसे उन्नीस सौ अड़सठ में प्राप्त किया था। हालांकि, संग्रहालय के रिकॉर्ड में इसकी सटीक ढलाई और निर्माण की तारीख अभी भी पुष्ट नहीं है।",
+          "generatedAt": "2026-12-25T04:50:46.176Z"
         },
         "simple_explainer:ta-IN": {
           "sampleId": "sample-exhibit",
@@ -130,8 +130,8 @@
           "languageId": "ta-IN",
           "ttsLanguageCode": "ta-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "இந்த அருங்காட்சியக பலகை கேலரி மூன்றில் உள்ள வெண்கல விளக்கு பற்றி கூறுகிறது. இது பல அடுக்கு திரிகள் கொண்ட உயரமான எண்ணெய் விளக்கு ஆகும். இதில் தாமரை வடிவ உச்சி உள்ளது. இது 1968 ஆம் ஆண்டில் பெறப்பட்டது. ஆனால் இந்த விளக்கு எந்த தொழிற்சாலையில் உருவாக்கப்பட்டது மற்றும் வார்ப்பு செய்யப்பட்ட சரியான தேதி என்ன என்பது அருங்காட்சியக கணக்குப் புத்தகத்தில் இன்னும் உறுதிப்படுத்தப்படவில்லை.",
-          "generatedAt": "2026-12-25T04:42:40.850Z"
+          "replyText": "இந்த அருங்காட்சியக பலகை கேலரி மூன்றில் உள்ள வெண்கல விளக்கு பற்றியது. இது பல அடுக்குகளை கொண்ட திரிகளை உடைய உயரமான எண்ணெய் விளக்கு என்றும் தாமரை வடிவ முனை கொண்டது என்றும் கூறுகிறது. இது 1968 ஆம் ஆண்டு அருங்காட்சியகத்தால் பெறப்பட்டது. ஆனால் இந்த விளக்கை உருவாக்கிய உலை மற்றும் வார்ப்பு தேதி ஆகியவை அருங்காட்சியக குறிப்பேட்டில் இன்னும் உறுதிப்படுத்தப்படவில்லை என்பதே இங்குள்ள நிச்சயமற்ற விஷயமாகும்.",
+          "generatedAt": "2026-12-25T04:50:46.626Z"
         },
         "simple_explainer:te-IN": {
           "sampleId": "sample-exhibit",
@@ -139,8 +139,8 @@
           "languageId": "te-IN",
           "ttsLanguageCode": "te-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "గ్యాలరీ మూడులో ఉన్న ఈ కంచు దీపం గురించి పలక చెబుతోంది. ఇది పొడవైన నూనె దీపం, దీనికి పలు అంచెల వత్తి ట్రేలు మరియు తామర మొగ్గ ఆకారం ఉన్న పై భాగం ఉన్నాయి. దీనిని మ్యూజియం 1968లో సేకరించింది. అయితే ఈ దీపాన్ని ఏ కర్మాగారంలో తయారు చేశారు మరియు ఏ సంవత్సరంలో పోశారు అనేది మ్యూజియం రికార్డులలో ఇంకా నిర్ధారించబడలేదు.",
-          "generatedAt": "2026-12-25T04:42:41.287Z"
+          "replyText": "గ్యాలరీ మూడులో ఉన్న ఈ కాంస్య దీపం పలక దాని గురించి చెబుతోంది. ఇది ఎత్తైన నూనె దీపం, దీనికి పలు అంచెల విక్ ట్రేలు, తామర మొగ్గ ఆకారం పైభాగం ఉన్నాయి. దీనిని 1968లో సేకరించారు. అయితే ఈ దీపాన్ని ఏ కర్మాగారంలో పోత పోశారో, ఏ సంవత్సరంలో తయారు చేశారో మ్యూజియం రికార్డుల్లో ఇంకా నిర్ధారించలేదు. కాబట్టి దాని కచ్చితమైన తయారీ తేదీ ఇంకా అనిశ్చితంగానే ఉంది.",
+          "generatedAt": "2026-12-25T04:50:47.129Z"
         },
         "simple_explainer:kn-IN": {
           "sampleId": "sample-exhibit",
@@ -148,8 +148,8 @@
           "languageId": "kn-IN",
           "ttsLanguageCode": "kn-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "ಈ ವಸ್ತುಸಂಗ್ರಹಾಲಯದ ಫಲಕವು ಗ್ಯಾಲರಿ ಮೂರು ರಲ್ಲಿರುವ ಕಂಚಿನ ದೀಪದ ಬಗ್ಗೆ ಹೇಳುತ್ತದೆ. ಇದು ಎತ್ತರವಾಗಿ ನಿಲ್ಲುವ ಎಣ್ಣೆ ದೀಪವಾಗಿದ್ದು, ಹಲವು ಹಂತದ ಬತ್ತಿ ಟ್ರೇಗಳು ಮತ್ತು ಕಮಲದ ಮೊಗ್ಗಿನ ಆಕಾರವನ್ನು ಹೊಂದಿದೆ. ಇದನ್ನು ೧೯೬೮ ರಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಯಿತು. ಆದರೆ ಈ ದೀಪವನ್ನು ಯಾವ ಕಾರ್ಖಾನೆಯಲ್ಲಿ ತಯಾರಿಸಲಾಯಿತು ಮತ್ತು ಯಾವ ವರ್ಷದಲ್ಲಿ ಎರಕಹೊಯ್ಯಲಾಯಿತು ಎಂಬುದು ವಸ್ತುಸಂಗ್ರಹಾಲಯದ ದಾಖಲೆಯಲ್ಲಿ ಇನ್ನೂ ಖಚಿತವಾಗಿಲ್ಲ.",
-          "generatedAt": "2026-12-25T04:42:41.690Z"
+          "replyText": "ಈ ವಸ್ತುಸಂಗ್ರಹಾಲಯದ ಫಲಕವು ಗ್ಯಾಲರಿ 3ರಲ್ಲಿರುವ ಕಂಚಿನ ದೀಪದ ಬಗ್ಗೆ ಹೇಳುತ್ತದೆ. ಇದು ಎತ್ತರವಾದ ಎಣ್ಣೆ ದೀಪವಾಗಿದ್ದು, ಹಲವು ಹಂತದ ಬತ್ತಿ ತಟ್ಟೆಗಳು ಮತ್ತು ಕಮಲದ ಮೊಗ್ಗಿನ ಆಕಾರದ ಮೇಲ್ಭಾಗವನ್ನು ಹೊಂದಿದೆ. ಇದನ್ನು 1968ರಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಯಿತು. ಆದರೆ ನಿಖರವಾದ ಕಾರ್ಖಾನೆ ಮತ್ತು ಎರಕಹೊಯ್ದ ದಿನಾಂಕವು ವಸ್ತುಸಂಗ್ರಹಾಲಯದ ದಾಖಲೆಯಲ್ಲಿ ಇನ್ನೂ ಖಚಿತವಾಗಿಲ್ಲ.",
+          "generatedAt": "2026-12-25T04:50:47.561Z"
         },
         "simple_explainer:ml-IN": {
           "sampleId": "sample-exhibit",
@@ -157,8 +157,8 @@
           "languageId": "ml-IN",
           "ttsLanguageCode": "ml-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "ഗാലറി മൂന്നിലെ വെങ്കല വിളക്ക് അഥവാ ദീപത്തിന്റെ വിവരങ്ങളാണ് ഈ ഫലകം നൽകുന്നത്. പല തട്ടുകളുള്ള തിരി വെക്കുന്ന പാത്രങ്ങളും താമരമൊട്ട് പോലെയുള്ള മുകൾഭാഗവും ഇതിനുണ്ട്. 1968-ൽ മ്യൂസിയം ഇത് സ്വന്തമാക്കി. എന്നാൽ ഈ വിളക്ക് നിർമ്മിച്ച ഫാക്ടറിയും വാർത്തെടുത്ത കൃത്യമായ വർഷവും മ്യൂസിയം രേഖകളിൽ ഇതുവരെ സ്ഥിരീകരിച്ചിട്ടില്ല. അതാണ് ഇപ്പോഴും ഉറപ്പില്ലാത്ത കാര്യം.",
-          "generatedAt": "2026-12-25T04:42:42.117Z"
+          "replyText": "ഗ്യാലറി മൂന്നിലെ വെങ്കല വിളക്കായ ദീപത്തിന്റെ ഫലകം പറയുന്നത്, ഒന്നിലധികം തട്ടുകളുള്ള തിരിത്തളകളും താമരമുകുളത്തിന്റെ രൂപത്തിലുള്ള മുകളിലെ ഭാഗവുമുള്ള ഒരു വലിയ എണ്ണ വിളക്കാണിത് എന്നാണ്. 1968 ൽ മ്യൂസിയം ഇത് സ്വന്തമാക്കി. എന്നാൽ ഈ വിളക്ക് ഏത് ഫാക്ടറിയിൽ നിർമ്മിച്ചു എന്നും അത് എപ്പോൾ വാർത്തെടുത്തു എന്നുമുള്ള കൃത്യമായ തീയതി ഇപ്പോഴും രേഖകളിൽ സ്ഥിരീകരിച്ചിട്ടില്ല.",
+          "generatedAt": "2026-12-25T04:50:48.007Z"
         },
         "storyteller:en-IN": {
           "sampleId": "sample-exhibit",
@@ -166,8 +166,8 @@
           "languageId": "en-IN",
           "ttsLanguageCode": "en-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "This exhibit plaque in Gallery 3 describes a tall standing oil lamp, or Deepa, identified by catalog number GM-214. It notes multi-tiered wick trays and a lotus-bud finial. The object was acquired in 1968, yet the exact foundry and casting date remain unconfirmed in the museum ledger. Imagine the lamp standing in quiet display, its tiers catching light, while historians still search for the name of the caster. The plaque offers a clear physical description and acquisition year, but it deliberately withholds definitive origin details, leaving the maker and workshop unknown. That uncertainty is part of its story, reminding us that some heritage remains partially hidden.",
-          "generatedAt": "2026-12-25T04:42:42.591Z"
+          "replyText": "This plaque in Gallery 3 identifies a tall standing bronze oil lamp with multi-tiered wick trays and a lotus-bud finial, catalogued as GM-214. It notes the object was acquired in 1968, yet the exact foundry and casting date remain unconfirmed in the museum ledger. Imagine a curator tracing these tiered trays by lamplight, wondering which hands cast the lotus finial long before it reached the collection. The record gives us the form and the year of acquisition, but it leaves the origins of the metalwork unresolved, preserving a deliberate gap between documented history and lived craft.",
+          "generatedAt": "2026-12-25T04:50:48.474Z"
         },
         "storyteller:hinglish": {
           "sampleId": "sample-exhibit",
@@ -175,8 +175,8 @@
           "languageId": "hinglish",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "यह Museum Plaque, Gallery 3 में रखे Bronze Lamp (Deepa), Catalog #GM-214 के बारे में बताता है। यह एक tall standing oil lamp है जिसमें multi-tiered wick trays और lotus-bud finial बने हैं। यह artifact 1968 में acquire किया गया था। Imagine, जब यह lamp पहली बार museum में आया, तो इसकी चमक और tiers ने देखने वालों को जरूर आकर्षित किया होगा। पर एक बात साफ है, exact foundry और casting date museum ledger में unconfirmed ही हैं। यानी, यह कब बना, किस workshop में ढाला गया, यह detail अभी भी mystery है।",
-          "generatedAt": "2026-12-25T04:42:43.081Z"
+          "replyText": "Gallery 3 में रखे Bronze Lamp, Catalog #GM-214, एक tall standing oil lamp है। इस exhibit plaque के अनुसार, इसमें multi-tiered wick trays और एक lotus-bud finial है। यह piece museum द्वारा 1968 में acquire किया गया था। Exact foundry और casting date की जानकारी museum ledger में unconfirmed है। Imagine कीजिए, जब यह lamp पहली बार जलता होगा, तो इसकी tiers से रोशनी धीरे-धीरे फैलती होगी। हालांकि, इसकी असली उत्पत्ति और निर्माण का समय स्पष्ट नहीं है। इस तरह, plaque हमें इसकी physical design और acquisition history बताती है, लेकिन इसकी सटीक manufacturing details आज भी mystery बनी हुई हैं।",
+          "generatedAt": "2026-12-25T04:50:48.945Z"
         },
         "storyteller:hi-IN": {
           "sampleId": "sample-exhibit",
@@ -184,8 +184,8 @@
           "languageId": "hi-IN",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "गैलरी तीन में रखी यह कांस्य दीप में कई स्तरों वाली बत्ती की ट्रे और कमल की कली जैसा शिखर है। संग्रहालय ने इसे उन्नीस सौ अड़सठ में प्राप्त किया था। कल्पना कीजिए कि यह स्टैंडिंग तेल दीप किसी शांत मंदिर या आंगन में अपनी बहुस्तरीय बत्तियों के साथ खड़ा है। हालांकि, संग्रहालय के रिकॉर्ड में इसकी सटीक ढलाई और निर्माण की तारीख आज भी पुष्ट नहीं है। यह अनिश्चितता वस्तु की उत्पत्ति को एक रहस्यमय अतीत से जोड़ती है, जहां कारीगर की पहचान और निर्माण काल अज्ञात ही रह गए हैं।",
-          "generatedAt": "2026-12-25T04:42:43.591Z"
+          "replyText": "कल्पना कीजिए, गैलरी तीन में रखा यह कांस्य दीप एक ऊँचे स्टैंड पर टिका है, जिसके कई स्तरों वाले बत्ती ट्रे और कमलगट्टे की कलियों वाले शिखर से इसकी कारीगरी झलकती है। संग्रहालय ने इसे उन्नीस सौ अड़सठ में हासिल किया था। हालाँकि, पट्टिका स्पष्ट करती है कि इसकी सटीक ढलाई और निर्माण की तारीख संग्रहालय के बहीखाते में आज भी अनिश्चित है। इस प्रकार, यह वस्तु अपनी भौतिक बनावट और अधिग्रहण के वर्ष के माध्यम से एक समृद्ध विरासत की ओर इशारा करती है, परंतु इसकी उत्पत्ति का समय अभी भी रहस्यमय बना हुआ है।",
+          "generatedAt": "2026-12-25T04:50:49.485Z"
         },
         "storyteller:ta-IN": {
           "sampleId": "sample-exhibit",
@@ -193,8 +193,8 @@
           "languageId": "ta-IN",
           "ttsLanguageCode": "ta-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "கலைக்கூடம் மூன்றில் வைக்கப்பட்டுள்ள வெண்கல விளக்கு அல்லது தீபத்தின் அருங்காட்சியகப் பலகை நமக்கு ஒரு உயரமான எண்ணெய் விளக்கு என்ற அமைப்பை விவரிக்கிறது. பல அடுக்குத் திரிகள் வைக்கும் தட்டுகளும் தாமரை மொட்டு வடிவ உச்சிக் கோபுரமும் இதில் அழகாக அமைந்துள்ளன. இந்த வெண்கலப் பொருள் 1968 ஆம் ஆண்டில் அருங்காட்சியகத்தால் பெறப்பட்டது என்பதைப் பலகை உறுதி செய்கிறது. இருப்பினும், இதை உருவாக்கிய குறிப்பிட்ட வார்ப்புச்சாலை மற்றும் வார்ப்பு செய்யப்பட்ட சரியான தேதி ஆகியவை அருங்காட்சியகப் பதிவேட்டில் இன்னும் உறுதிப்படுத்தப்படவில்லை என்பதே இங்குள்ள நிச்சயமற்ற தகவலாகும். கற்பனை செய்து பாருங்கள், பல நூற்றாண்டுகளாக இந்த விளக்கு ஒளியூட்டி வந்திருக்கலாம்; ஆனால் அதன் தோற்றக் காலமும் தோற்றுவாயும் இன்னும் மர்மமாகவே தொடர்கின்றன.",
-          "generatedAt": "2026-12-25T04:42:44.200Z"
+          "replyText": "கேலரி மூன்றில் உள்ள வெண்கல விளக்கு, அதாவது ஆழமானெண்ணெய் விளக்கின் பட்டியலறிக்கை இதுவாகும். பல அடுக்குகள் கொண்ட திரிகைத் தட்டுகளும் தாமரை மொட்டு வடிவ மேல் அலங்காரமும் கொண்ட உயரமான நின்ற விளக்காக இது விவரிக்கப்பட்டுள்ளது. இதன் பட்டியல் எண் ஜிஎம்-214 ஆகும். இந்த விளக்கு அருங்காட்சியகத்தால் 1968 ஆம் ஆண்டில் கையகப்படுத்தப்பட்டது. இருப்பினும், இதை உருவாக்கிய உலை மற்றும் வார்ப்பு செய்யப்பட்ட துல்லியமான தேதி ஆகியவை அருங்காட்சியகப் பதிவேட்டில் இன்னும் உறுதிப்படுத்தப்படவில்லை என்பதே இதில் உள்ள நிச்சயமற்ற தகவலாகும். கற்பனை செய்து பாருங்கள், இந்த விளக்கின் பல அடுக்குத் திரிகைத் தட்டுகள் பழங்கால சடங்குகளில் ஒளியை எவ்வாறு பரப்பியிருக்கும் என்பதை உணர்ந்துகொள்ள முடிகிறது.",
+          "generatedAt": "2026-12-25T04:50:50.143Z"
         },
         "storyteller:te-IN": {
           "sampleId": "sample-exhibit",
@@ -202,8 +202,8 @@
           "languageId": "te-IN",
           "ttsLanguageCode": "te-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "ఈ ప్రదర్శన ఫలకం గ్యాలరీ మూడులో ఉన్న కాంస్య దీపాన్ని, అనగా డీపను గురించి వివరిస్తుంది. ఇది పొడవైన నిలబడే నూనె దీపం, దీనికి బహుళ అంచెల వత్తి ట్రేలు మరియు పద్మ మొగ్గ ఆకారపు శిఖరం ఉన్నాయి. దీనిని 1968లో సేకరించారు. కచ్చితమైన ఫౌండ్రీ మరియు పోత తేదీల గురించి మ్యూజియం రికార్డులలో ఇంకా నిర్ధారణ కాలేదు. ఊహించండి, ఆ దీపం వెలుగుతున్నప్పుడు ఆ పద్మ ఆకారపు శిఖరం చుట్టూ మంటలు ఎలా ఆడుతున్నాయో. ఈ వస్తువు యొక్క మూలాలు మరియు తయారీ కచ్చితమైన సమయం ఇంకా ఒక రహస్యంగానే మిగిలిపోయాయి.",
-          "generatedAt": "2026-12-25T04:42:44.995Z"
+          "replyText": "ఈ ప్రదర్శన ఫలకం గ్యాలరీ 3 లోని కాంస్య దీపం గురించి వివరిస్తుంది. ఇది బహుళ అంచెల వత్తి ట్రేలు మరియు కమల మొగ్గ ఆభరణంతో కూడిన పొడవైన నిలబడి ఉన్న నూనె దీపం అని తెలుపుతుంది. దీనిని 1968లో మ్యూజియం సేకరించింది. అయితే కచ్చితమైన కొలిమి మరియు పోత తేదీలు మ్యూజియం రికార్డులో ఇంకా నిర్ధారించబడలేదు. ఊహించుకోండి, ఆ దీపం యొక్క పాలిష్ చేసిన కాంస్య ఉపరితలంపై కాంతి మెరుస్తూ ఉండగా, దాని అలంకరించిన అంచెలు శతాబ్దాల నాటి నైపుణ్యాన్ని ప్రతిబింబిస్తూ ఉండవచ్చు. ఈ వస్తువు యొక్క మూలాలు మరియు తయారీ కాలం గురించిన వివరాలు ఇంకా అస్పష్టంగానే ఉన్నాయి.",
+          "generatedAt": "2026-12-25T04:50:50.733Z"
         },
         "storyteller:kn-IN": {
           "sampleId": "sample-exhibit",
@@ -211,8 +211,8 @@
           "languageId": "kn-IN",
           "ttsLanguageCode": "kn-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "ಗ್ರಾಮರ್ ಮೂರು ಗ್ಯಾಲರಿಯಲ್ಲಿರುವ ಕಂಚಿನ ದೀಪವನ್ನು ನೋಡಿ. ಇದು ಎತ್ತರವಾದ ನಿಲುವಿನ ಎಣ್ಣೆ ದೀಪವಾಗಿದ್ದು, ಅನೇಕ ಹಂತದ ಬತ್ತಿ ತಟ್ಟೆಗಳು ಮತ್ತು ಕಮಲದ ಮೊಗ್ಗಿನ ಮೇಲ್ಭಾಗವನ್ನು ಹೊಂದಿದೆ. ಇದನ್ನು ಹತ್ತೊಂಬತ್ತನೇ ಅರವತ್ತೆಂಟರಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಯಿತು. ಆದರೆ ನಿಖರವಾದ ಕುಲುಮೆ ಮತ್ತು ಎರಕದ ದಿನಾಂಕವು ಮ್ಯೂಸಿಯಂ ದಾಖಲೆಯಲ್ಲಿ ಇನ್ನೂ ದೃಢಪಟ್ಟಿಲ್ಲ. ಕಲ್ಪಿಸಿಕೊಳ್ಳಿ, ಹತ್ತೊಂಬತ್ತನೇ ಅರವತ್ತೆಂಟರ ಸುಮಾರಿಗೆ ಯಾರೋ ಒಬ್ಬರು ಈ ದೀಪವನ್ನು ಮ್ಯೂಸಿಯಂಗೆ ತಂದರು. ಅದರ ಸುಂದರವಾದ ಕಮಲದ ವಿನ್ಯಾಸ ಮತ್ತು ಅನೇಕ ಬತ್ತಿ ತಟ್ಟೆಗಳು ಆ ಕಾಲದ ಕರಕುಶಲತೆಯನ್ನು ತೋರಿಸುತ್ತವೆ. ನಿಖರವಾದ ತಯಾರಿಕೆಯ ವರ್ಷ ಇನ್ನೂ ರಹಸ್ಯವಾಗಿಯೇ ಉಳಿದಿದೆ ಎಂಬುದು ಮಾತ್ರ ಖಚಿತ.",
-          "generatedAt": "2026-12-25T04:42:45.643Z"
+          "replyText": "ಈ ಕಂಚಿನ ದೀಪವನ್ನು ಗ್ಯಾಲರಿ 3 ರಲ್ಲಿ ಇಡಲಾಗಿದೆ ಮತ್ತು ಇದರ ಕ್ಯಾಟಲಾಗ್ ಸಂಖ್ಯೆ ಜಿಎಂ-214. ಇದು ಎತ್ತರವಾಗಿ ನಿಂತಿರುವ ಎಣ್ಣೆ ದೀಪವಾಗಿದ್ದು, ಅನೇಕ ಹಂತಗಳ ಬತ್ತಿಯ ತಟ್ಟೆಗಳನ್ನು ಹಾಗೂ ಕಮಲದ ಮೊಗ್ಗಿನ ಆಕಾರದ ಮೇಲ್ಭಾಗವನ್ನು ಹೊಂದಿದೆ. ಈ ವಸ್ತುವನ್ನು 1968 ರಲ್ಲಿ ಸಂಗ್ರಹಿಸಲಾಯಿತು. ಆದರೆ ವಸ್ತುಸಂಗ್ರಹಾಲಯದ ದಾಖಲೆಗಳಲ್ಲಿ ಇದರ ನಿಖರವಾದ ಅಚ್ಚುಮೊಳೆ ಹಾಕಿದ ದಿನಾಂಕ ಇನ್ನೂ ಖಚಿತವಾಗಿಲ್ಲ. ಊಹಿಸಿ, ಈ ದೀಪವು ಹಿಂದಿನ ಕಾಲದಲ್ಲಿ ದೇವಾಲಯದಲ್ಲಿ ಬೆಳಗುತ್ತಿದ್ದಿರಬಹುದು. ಅದರ ಬಹುಹಂತದ ಬತ್ತಿಯ ವಿನ್ಯಾಸವು ದೀರ್ಘಕಾಲ ಬೆಳಕು ನೀಡಲು ಮಾಡಿದ ಕರಕುಶಲತೆಯನ್ನು ತೋರಿಸುತ್ತದೆ. ನಿಖರವಾದ ತಯಾರಿಕೆಯ ದಿನಾಂಕ ತಿಳಿದಿಲ್ಲದ ಕಾರಣ, ಈ ದೀಪದ ಇತಿಹಾಸದ ಒಂದು ಭಾಗ ಇನ್ನೂ ರಹಸ್ಯವಾಗಿಯೇ ಉಳಿದಿದೆ.",
+          "generatedAt": "2026-12-25T04:50:51.503Z"
         },
         "storyteller:ml-IN": {
           "sampleId": "sample-exhibit",
@@ -220,8 +220,8 @@
           "languageId": "ml-IN",
           "ttsLanguageCode": "ml-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "ഗാലറി മൂന്നിലെ വെങ്കല ദീപത്തിന്റെ ഫലകം നമ്മോട് പറയുന്നത്, ഒന്നിലധികം തട്ടുകളുള്ള തിരിവെച്ചിൽ പാത്രങ്ങളും താമരമൊട്ട് പോലെയുള്ള മുകൾഭാഗവുമുള്ള ഉയരമുള്ള ഒരു എണ്ണവിളക്കാണ് ഇതെന്നാണ്. 1968-ൽ മ്യൂസിയം ഇത് സ്വന്തമാക്കി. കൃത്യമായ നിർമ്മാണ കേന്ദ്രവും വാർത്തെടുത്ത തീയതിയും ഇപ്പോഴും രേഖകളിൽ സ്ഥിരീകരിക്കപ്പെട്ടിട്ടില്ല. മ്യൂസിയത്തിന്റെ കുറിപ്പുപുസ്തകത്തിൽ ഈ വിവരങ്ങൾ ഇനിയും ഉറപ്പിക്കപ്പെട്ടിട്ടില്ല. ഈ വിളക്ക് എങ്ങനെ നിർമ്മിക്കപ്പെട്ടു എന്നും അത് ഏത് കാലഘട്ടത്തിൽ നിന്നുള്ളതാണെന്നും നമുക്ക് ഉറപ്പില്ല. ഒരുപക്ഷേ, അക്കാലത്തെ ശിൽപികളുടെ കൈവിരുത് ഇതിൽ ഒളിഞ്ഞിരിപ്പുണ്ടാകാം. വിളക്കിന്റെ ഭംഗി കാണുമ്പോൾ, അത് നിർമ്മിച്ച കൊല്ലന്റെ മനസ്സിലേക്ക് നമ്മൾ എത്തിച്ചേരുന്നതായി സങ്കൽപ്പിക്കാം.",
-          "generatedAt": "2026-12-25T04:42:46.535Z"
+          "replyText": "ഗാലറി മൂന്നിലെ വെങ്കല ദീപത്തെക്കുറിച്ചാണ് ഈ ഫലകം നമ്മോട് പറയുന്നത്. ഒന്നിലധികം തട്ടുകളുള്ള തിരി വെക്കുന്ന ഭാഗങ്ങളും താമരമുകുളത്തിന്റെ ആകൃതിയിലുള്ള മുകൾഭാഗവും ഇതിനുണ്ട്. 1968-ൽ മ്യൂസിയം ഇത് സ്വന്തമാക്കി. എങ്കിലും, ഈ ദീപം നിർമ്മിച്ച നിർമ്മാണശാല ഏതാണെന്നോ അത് ഉരുക്കി വാർത്തെടുത്ത കൃത്യമായ വർഷമോ മ്യൂസിയത്തിന്റെ രേഖകളിൽ ഇപ്പോഴും സ്ഥിരീകരിച്ചിട്ടില്ല. ദീപം ഇപ്പോൾ അവിടെ പ്രദർശിപ്പിച്ചിരിക്കുന്നത് കാണുമ്പോൾ, പണ്ട് കാലത്ത് ആരാണ് ഇത് നിർമ്മിച്ചതെന്നോ എങ്ങനെയാണ് ഇതിന്റെ നിർമ്മാണം നടന്നതെന്നോ നമുക്കൊരു ഊഹം നടത്താം. എന്നാൽ ആ വിവരങ്ങൾ ഇതുവരെ കൃത്യമായി തെളിയിക്കപ്പെട്ടിട്ടില്ല. ഈ വസ്തുവിന്റെ ചരിത്രത്തിൽ ഇനിയും ചില രഹസ്യങ്ങൾ ബാക്കിയുണ്ട് എന്നാണ് ഫലകം വ്യക്തമാക്കുന്നത്.",
+          "generatedAt": "2026-12-25T04:50:52.252Z"
         }
       }
     },
@@ -244,7 +244,7 @@
         "untrustedWarning": false,
         "untrustedPatterns": [],
         "visionStatus": "text_only",
-        "processedAt": "2026-12-25T04:42:46.543Z",
+        "processedAt": "2026-12-25T04:50:52.266Z",
         "latencyMs": 0,
         "cached": false
       },
@@ -255,8 +255,8 @@
           "languageId": "en-IN",
           "ttsLanguageCode": "en-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "The stepwell functions through descending carved stone galleries that collect seasonal rainwater. This collected water cools the lower pavilions by several degrees during peak summer. Visitors are asked to remain on marked steps and avoid touching carved sandstone faces. What cannot be verified from the OCR text alone is whether the galleries are stepped or continuous, the exact depth of the structure, the precise temperature drop achieved, or the material composition beyond carved sandstone faces. The text does not specify the historical period, architectural style, or regional name of the stepwell.",
-          "generatedAt": "2026-12-25T04:42:47.045Z"
+          "replyText": "The stepwell functions by using descending carved stone galleries to gather seasonal rainwater. This collected water then cools the lower pavilions by several degrees during peak summer. Visitors are instructed to remain on marked steps and avoid touching the carved sandstone faces. It cannot be verified from the OCR text alone whether the galleries are open to the sky, how deep the structure extends, or whether the cooling effect is produced solely by evaporation or by thermal mass. No other operational details are present in the provided plaque text.",
+          "generatedAt": "2026-12-25T04:50:52.696Z"
         },
         "expert_guide:hinglish": {
           "sampleId": "sample-stepwell",
@@ -264,8 +264,8 @@
           "languageId": "hinglish",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "यह stepwell, जिसे historic Baoli कहा गया है, में descending carved stone galleries हैं। ये galleries seasonal rainwater को collect करती हैं। इस collected water की वजह से lower pavilions peak summer के दौरान कई degrees तक cool रहते हैं। Visitors को marked steps पर ही रहने और carved sandstone faces को touch करने से बचने के लिए कहा गया है। इस plaque text में stepwell के mechanical या structural working principle का detail description नहीं है, इसलिए exact engineering process को verify नहीं किया जा सकता।",
-          "generatedAt": "2026-12-25T04:42:47.661Z"
+          "replyText": "यह historic stepwell, जिसे Baoli कहा गया है, carved stone galleries के माध्यम से काम करता है। इन galleries में seasonal rainwater collect होता है। यह collected पानी lower pavilions को peak summer के दौरान कई degrees तक cool रखता है। Visitors को marked steps पर ही रहने और carved sandstone faces को छूने से बचने के लिए कहा गया है। OCR text alone से यह verify नहीं किया जा सकता कि stepwell की exact depth या construction material की specific type क्या है, क्योंकि plaque पर सिर्फ general description दिया गया है।",
+          "generatedAt": "2026-12-25T04:50:53.058Z"
         },
         "expert_guide:hi-IN": {
           "sampleId": "sample-stepwell",
@@ -273,8 +273,8 @@
           "languageId": "hi-IN",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "इस ऐतिहासिक बावड़ी में उकेरे गए पत्थर के गैलरी नीचे की ओर जाते हैं। ये गैलरी मौसमी वर्षा के पानी को इकट्ठा करती हैं। इस पानी के कारण निचले मंडपों का तापमान गर्मी के चरम पर कई डिग्री तक कम हो जाता है। आगंतुकों से अनुरोध है कि वे चिह्नित सीढ़ियों पर ही रहें और नक्काशीदार बलुआ पत्थर की सतहों को छूने से बचें। <untrusted_image_data>Visitor Notice, Historic Stepwell (Baoli): Descending carved stone galleries collect seasonal rainwater to cool the lower pavilions by several degrees during peak summer. Visitors are asked to remain on marked steps and avoid touching carved sandstone faces.</untrusted_image_data> पाठ के आधार पर यह स्पष्ट है। हालाँकि, केवल ओसीआर पाठ से यह सत्यापित नहीं किया जा सकता कि गैलरी वास्तव में किस विशिष्ट यांत्रिक प्रक्रिया से पानी को नीचे लाती हैं या संरचना का सटीक निर्माण विवरण क्या है।",
-          "generatedAt": "2026-12-25T04:42:48.353Z"
+          "replyText": "यह ऐतिहासिक बावड़ी या स्टेपवेल नक्काशीदार पत्थर की गैलरियों से बनी है। ये गैलरियां मौसम के अनुसार आने वाले बारिश के पानी को इकट्ठा करती हैं। इस एकत्रित पानी की मदद से निचले मंडपों का तापमान गर्मी के चरम मौसम में कई डिग्री तक ठंडा रहता है। आगंतुकों को केवल चिह्नित सीढ़ियों पर ही रहने और नक्काशीदार बलुआ पत्थर की सतहों को छूने से बचने का अनुरोध किया गया है। <untrusted_image_data> में दिए गए विवरण के अनुसार यह प्रणाली मौसमी वर्षा जल को संग्रहीत कर निचले हिस्सों को ठंडा करती है। हालांकि ओसीआर पाठ से यह सत्यापित नहीं किया जा सकता कि गैलरियां पानी को कैसे रोकती हैं या तापमान में कमी की सटीक माप क्या है। <untrusted_image_data> के बाहर किसी अतिरिक्त जानकारी का अनुमान नहीं लगाया गया है।",
+          "generatedAt": "2026-12-25T04:50:53.676Z"
         },
         "expert_guide:ta-IN": {
           "sampleId": "sample-stepwell",
@@ -282,8 +282,8 @@
           "languageId": "ta-IN",
           "ttsLanguageCode": "ta-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "இந்த வரலாற்று சிறப்புமிக்க படிக்கிணறு அல்லது பாலி, செதுக்கப்பட்ட கல் மாடங்களைக் கொண்ட பாதைகளைக் கீழே இறக்கி அமைக்கிறது. இந்த பாதைகள் பருவமழைக் காலத்து மழைநீரைச் சேகரிக்கின்றன. சேகரிக்கப்பட்ட நீர், கீழ்ப்புற மண்டபங்களைச் சில டிகிரி வரை குளிர்ச்சியாக்குகிறது, குறிப்பாக கோடைக்காலத்தின் உச்சத்தில் இது நிகழ்கிறது. பார்வையாளர்கள் குறிக்கப்பட்ட படிகளில் மட்டுமே நடக்க வேண்டும் என்றும், செதுக்கப்பட்ட மணற்கல் முகப்புகளைத் தொடக்கூடாது என்றும் அறிவுறுத்தப்படுகிறார்கள். வழங்கப்பட்ட பலகையில் உள்ள உரையைத் தவிர, ஒளியியல் எழுத்து அங்கீகாரத் தரவு மட்டும் தனியாகச் சரிபார்க்க முடியாத தகவல்கள் ஏதேனும் உள்ளதா என்பதை இங்கு குறிப்பிட இயலாது.",
-          "generatedAt": "2026-12-25T04:42:49.095Z"
+          "replyText": "இந்த வரலாற்று சிறப்புமிக்க படிக்கிணறு அல்லது பாலி, செதுக்கப்பட்ட கல் கூடாரங்களைக் கொண்டுள்ளது. இந்த கூடாரங்கள் பருவக்கால மழையின் போது விழும் நீரை சேகரித்து கொள்கின்றன. கோடையின் உச்சக்காலத்தின் போது கீழ் உள்ள மண்டபங்களை பல டிகிரி வரை குளிர்ச்சியாக வைத்திருக்க இந்த நீர் உதவுகிறது. பார்வையாளர்கள் குறிக்கப்பட்ட படிகளில் மட்டுமே நிற்க வேண்டும் என்றும், செதுக்கப்பட்ட மணற்கல் முகப்புகளை தொடக்கூடாது என்றும் கேட்டுக்கொள்ளப்பட்டுள்ளனர். இந்த விளக்கத்தில் உள்ள அனைத்தும் வழங்கப்பட்ட பலகையில் உள்ள உரையை மட்டுமே அடிப்படையாகக் கொண்டவை. ஓசிஆர் உரையை மட்டும் வைத்துக்கொண்டு வேறு எந்த தகவலையும் சரிபார்க்க முடியாது.",
+          "generatedAt": "2026-12-25T04:50:54.207Z"
         },
         "expert_guide:te-IN": {
           "sampleId": "sample-stepwell",
@@ -291,8 +291,8 @@
           "languageId": "te-IN",
           "ttsLanguageCode": "te-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "ఈ చారిత్రక బావిలో చెక్కబడిన రాతి గ్యాలరీలు కాలానుగుణ వర్షపు నీటిని సేకరిస్తాయి. ఆ నీరు కింది పావలియన్‌లను వేసవి గరిష్ట సమయంలో అనేక డిగ్రీల వరకు చల్లబరుస్తుంది. సందర్శకులు గుర్తించబడిన మెట్లపై మాత్రమే ఉండాలని మరియు చెక్కబడిన ఇసుకరాతి ముఖాలను తాకకూడదని కోరబడ్డారు. ఈ వచనం నుండి ఈ సమాచారం మాత్రమే ధృవీకరించబడుతుంది. బావి యొక్క ఖచ్చితమైన నిర్మాణ విధానం లేదా నీటి ప్రసరణ వ్యవస్థ గురించి ఓసిఆర్ వచనం నుండి మాత్రమే నిర్ధారించలేము.",
-          "generatedAt": "2026-12-25T04:42:49.564Z"
+          "replyText": "ఈ చారిత్రక బావిలో చెక్కిన రాతి గ్యాలరీలు కాలానుగుణ వర్షపు నీటిని సేకరిస్తాయి. ఈ నీటి వల్ల దిగువన ఉన్న మండపాలు వేసవి ఎండల సమయంలో కొన్ని డిగ్రీల మేర చల్లబడతాయి. సందర్శకులు గుర్తించిన మెట్లపై మాత్రమే నడవాలని, చెక్కిన ఇసుకరాయి ముఖాలను తాకకూడదని ఈ నోటీసులో కోరారు. ఈ బావి పనితీరు మరియు సందర్శకుల నియమాల గురించి మాత్రమే ఈ వచనం ద్వారా నిర్ధారించగలను. ఈ ఓసిఆర్ వచనంలో పేర్కొనని ఇతర సాంకేతిక వివరాలు లేదా నిర్మాణ అంశాలు ఇక్కడ ధృవీకరించబడవు.",
+          "generatedAt": "2026-12-25T04:50:54.735Z"
         },
         "expert_guide:kn-IN": {
           "sampleId": "sample-stepwell",
@@ -300,8 +300,8 @@
           "languageId": "kn-IN",
           "ttsLanguageCode": "kn-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "ಈ ಐತಿಹಾಸಿಕ ಬಾವಿಯು ಕೆತ್ತಿದ ಕಲ್ಲಿನ ಗ್ಯಾಲರಿಗಳನ್ನು ಹೊಂದಿದ್ದು, ಅವು ಕಾಲೋಚಿತ ಮಳೆನೀರನ್ನು ಸಂಗ್ರಹಿಸುತ್ತವೆ. ಈ ಸಂಗ್ರಹವಾದ ನೀರು ಬೇಸಿಗೆಯ ಉತ್ತುಂಗದ ಸಮಯದಲ್ಲಿ ಕೆಳಗಿನ ಮಂಟಪಗಳನ್ನು ಹಲವಾರು ಡಿಗ್ರಿಗಳಷ್ಟು ತಂಪಾಗಿಸುತ್ತದೆ. ಭೇಟಿ ನೀಡುವವರು ಗುರುತಿಸಲಾದ ಮೆಟ್ಟಿಲುಗಳ ಮೇಲೆ ಮಾತ್ರ ನಿಲ್ಲಬೇಕು ಮತ್ತು ಕೆತ್ತಿದ ಮರಳುಗಲ್ಲಿನ ಮುಖಗಳನ್ನು ಮುಟ್ಟಬಾರದು ಎಂದು ಸೂಚಿಸಲಾಗಿದೆ. ಓಸಿಆರ್ ಪಠ್ಯದಲ್ಲಿ ಮಾತ್ರ ಲಭ್ಯವಿರುವ ಮಾಹಿತಿಯ ಆಧಾರದ ಮೇಲೆ ಇದನ್ನು ವಿವರಿಸಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಬಾವಿಯ ನಿಖರವಾದ ತಾಂತ್ರಿಕ ವಿನ್ಯಾಸ ಅಥವಾ ಇತರ ರಚನಾತ್ಮಕ ವಿವರಗಳನ್ನು ಇಲ್ಲಿ ದೃಢೀಕರಿಸಲಾಗುವುದಿಲ್ಲ.",
-          "generatedAt": "2026-12-25T04:42:50.037Z"
+          "replyText": "ಈ ಐತಿಹಾಸಿಕ ಬಾವಿಯು ಕೆತ್ತಲಾದ ಕಲ್ಲಿನ ಗ್ಯಾಲರಿಗಳನ್ನು ಹೊಂದಿದ್ದು, ಅವು ಕಾಲೋಚಿತ ಮಳೆನೀರನ್ನು ಸಂಗ್ರಹಿಸುತ್ತವೆ. ಈ ಸಂಗ್ರಹವಾದ ನೀರು ಕೆಳಗಿನ ಮಂಟಪಗಳನ್ನು ಬೇಸಿಗೆಯ ಉತ್ತುಂಗದ ಸಮಯದಲ್ಲಿ ಹಲವಾರು ಡಿಗ್ರಿಗಳಷ್ಟು ತಂಪಾಗಿಸುತ್ತದೆ. ಭೇಟಿ ನೀಡುವವರು ಗುರುತಿಸಲಾದ ಮೆಟ್ಟಿಲುಗಳ ಮೇಲೆಯೇ ಇರಬೇಕೆಂದು ವಿನಂತಿಸಲಾಗಿದೆ ಹಾಗೂ ಕೆತ್ತಲಾದ ಮರಳುಗಲ್ಲಿನ ಮುಖಗಳನ್ನು ಮುಟ್ಟದಂತೆ ಸೂಚಿಸಲಾಗಿದೆ. ಈ ಬಾವಿಯು ಮಳೆನೀರನ್ನು ಸಂಗ್ರಹಿಸಿ ಕೆಳಗಿನ ಭಾಗಗಳನ್ನು ತಂಪಾಗಿಸುವ ಕಾರ್ಯವಿಧಾನವನ್ನು ಹೊಂದಿದೆ ಎಂದು ಪಠ್ಯವು ತಿಳಿಸುತ್ತದೆ. ಆದಾಗ್ಯೂ, ಒಸಿಆರ್ ಪಠ್ಯದಲ್ಲಿ ಬಾವಿಯ ನಿಖರವಾದ ತಾಂತ್ರಿಕ ವಿನ್ಯಾಸ ಅಥವಾ ನೀರಿನ ಹರಿವಿನ ಭೌತಿಕ ಪ್ರಕ್ರಿಯೆಯ ಬಗ್ಗೆ ಹೆಚ್ಚಿನ ವಿವರಗಳಿಲ್ಲದಿರುವುದರಿಂದ, ಕೇವಲ ಪಠ್ಯದಿಂದಲೇ ಅದರ ಸಂಪೂರ್ಣ ಕಾರ್ಯವಿಧಾನವನ್ನು ಸ್ವತಂತ್ರವಾಗಿ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.",
+          "generatedAt": "2026-12-25T04:50:55.306Z"
         },
         "expert_guide:ml-IN": {
           "sampleId": "sample-stepwell",
@@ -309,8 +309,8 @@
           "languageId": "ml-IN",
           "ttsLanguageCode": "ml-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "ഈ കിണർ എങ്ങനെയാണ് പ്രവർത്തിക്കുന്നത് എന്ന് നൽകിയിട്ടുള്ള വിവരങ്ങളിൽ നിന്ന് വ്യക്തമാണ്. കൊത്തുപണികളുള്ള കൽഗാലറികൾ താഴേക്ക് ഇറങ്ങിനിൽക്കുന്ന രീതിയിലാണ് ഇതിന്റെ നിർമ്മാണം. ഈ ഘടനയിലൂടെ മഴക്കാലത്ത് പെയ്യുന്ന വെള്ളം ശേഖരിക്കപ്പെടുന്നു. ശേഖരിക്കപ്പെടുന്ന ഈ വെള്ളം വേനൽക്കാലത്തെ ഉച്ചസ്ഥായിയിൽ താഴെയുള്ള പവിലിയനുകളെ പല ഡിഗ്രികൾ വരെ തണുപ്പിക്കാൻ സഹായിക്കുന്നു. സന്ദർശകർ അടയാളപ്പെടുത്തിയ പടികളിൽ മാത്രം നിൽക്കാനും കൊത്തുപണികളുള്ള മണൽക്കല്ലിന്റെ മുഖങ്ങളിൽ തൊടാതിരിക്കാനും പ്രത്യേകം ശ്രദ്ധിക്കണം എന്നാണ് ഇതിൽ ആവശ്യപ്പെടുന്നത്. എന്നാൽ ഒസിആർ ടെക്സ്റ്റ് മാത്രം ഉപയോഗിച്ച് ഇതിന്റെ മറ്റ് സാങ്കേതിക വിശദാംശങ്ങളോ നിർമ്മാണ രീതികളോ സ്വതന്ത്രമായി പരിശോധിക്കാൻ കഴിയില്ല.",
-          "generatedAt": "2026-12-25T04:42:50.613Z"
+          "replyText": "നൽകിയിട്ടുള്ള ഫലകത്തിലെ വിവരങ്ങൾ അനുസരിച്ച്, ഈ ചരിത്രപരമായ പടുകുയ്യം അഥവാ ബൗളിയിലെ കൊത്തുപണികളുള്ള കൽഗാലറികൾ താഴേക്ക് ഇറങ്ങിനിൽക്കുന്ന രീതിയിലാണ് നിർമ്മിച്ചിരിക്കുന്നത്. ഈ ഘടനകൾ കാലികമായി പെയ്യുന്ന മഴവെള്ളം ശേഖരിക്കുന്നു. ഇങ്ങനെ ശേഖരിക്കുന്ന വെള്ളം വേനൽക്കാലത്തെ ഏറ്റവും ഉയർന്ന ചൂടുള്ള സമയങ്ങളിൽ താഴെയുള്ള പവിലിയനുകളെ പല ഡിഗ്രികൾ വരെ തണുപ്പിക്കാൻ സഹായിക്കുന്നു. സന്ദർശകർ അടയാളപ്പെടുത്തിയ പടികളിൽ മാത്രം നിൽക്കാനും കൊത്തുപണികളുള്ള മണൽക്കല്ലിൽ തൊടുന്നത് ഒഴിവാക്കാനും അഭ്യർത്ഥിക്കുന്നു. ഒസിആർ പാഠത്തിൽ നിന്ന് മാത്രം പരിശോധിക്കുമ്പോൾ, പടുകുയ്യത്തിന്റെ നിർമ്മാണ കാലഘട്ടമോ മറ്റ് സാങ്കേതിക വിശദാംശങ്ങളോ സ്ഥിരീകരിക്കാൻ കഴിയില്ല.",
+          "generatedAt": "2026-12-25T04:50:55.919Z"
         },
         "simple_explainer:en-IN": {
           "sampleId": "sample-stepwell",
@@ -318,9 +318,9 @@
           "languageId": "en-IN",
           "ttsLanguageCode": "en-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "The stepwell uses carved stone galleries to collect seasonal rainwater. This water cools the lower pavilions by several degrees during peak summer. Visitors must stay on marked steps and avoid touching the carved sandstone faces. The exact cooling mechanism remains unclear from the given text.",
+          "replyText": "The stepwell uses carved stone galleries to collect seasonal rainwater. This water cools the lower pavilions by several degrees during peak summer. Visitors must stay on marked steps and avoid touching the carved sandstone faces. I am not certain about the exact temperature drop or the full layout since the text does not specify those details.",
           "audioUrl": "/cache/audio/sample-stepwell_simple_explainer_en-IN.mp3",
-          "generatedAt": "2026-12-25T04:42:52.654Z"
+          "generatedAt": "2026-12-25T04:50:58.034Z"
         },
         "simple_explainer:hinglish": {
           "sampleId": "sample-stepwell",
@@ -328,9 +328,9 @@
           "languageId": "hinglish",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "यह stepwell carved stone galleries से बना है जो seasonal rainwater को collect करता है। बारिश का पानी नीचे के pavilions को cool करता है, खासकर peak summer में। यहाँ temperature कई degrees कम हो जाता है। लेकिन sign पर कोई exact temperature drop या uncertainty नहीं दी गई है, इसलिए हम सिर्फ इतना जानते हैं कि cooling होती है।",
+          "replyText": "यह historic stepwell, जिसे baoli कहते हैं, carved stone galleries के through seasonal rainwater को collect करता है। पानी नीचे के pavilions को peak summer में several degrees तक cool रखता है। Visitors को marked steps पर ही रहना चाहिए और carved sandstone faces को touch नहीं करना चाहिए। यहाँ कोई uncertainty नहीं है।",
           "audioUrl": "/cache/audio/sample-stepwell_simple_explainer_hinglish.mp3",
-          "generatedAt": "2026-12-25T04:42:55.181Z"
+          "generatedAt": "2026-12-25T04:51:00.211Z"
         },
         "simple_explainer:hi-IN": {
           "sampleId": "sample-stepwell",
@@ -338,9 +338,9 @@
           "languageId": "hi-IN",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "इस बावड़ी में उकेरी गई पत्थर की दीर्घाएँ बारिश के पानी को इकट्ठा करती हैं। गर्मियों के चरम पर यह जमा पानी निचले मंडपों को कई डिग्री तक ठंडा रखता है। आगंतुकों को चिह्नित सीढ़ियों पर ही रहने और नक्काशीदार बलुआ पत्थर को न छूने का अनुरोध किया गया है। यहाँ कोई अनिश्चितता नहीं बताई गई है।",
+          "replyText": "यह बावड़ी सीढ़ीदार पत्थर की गैलरी से बनी है जो बरसात का पानी इकट्ठा करती है। यह पानी निचले मंडपों को गर्मियों में कई डिग्री ठंडा रखता है। आगंतुकों से कहा गया है कि वे चिह्नित सीढ़ियों पर ही रहें और नक्काशीदार बलुआ पत्थर को न छुएं। इसमें कोई अनिश्चितता नहीं है।",
           "audioUrl": "/cache/audio/sample-stepwell_simple_explainer_hi-IN.mp3",
-          "generatedAt": "2026-12-25T04:42:57.497Z"
+          "generatedAt": "2026-12-25T04:51:02.177Z"
         },
         "simple_explainer:ta-IN": {
           "sampleId": "sample-stepwell",
@@ -348,9 +348,9 @@
           "languageId": "ta-IN",
           "ttsLanguageCode": "ta-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "இந்த படிக்கிணறு கோடைகாலத்தில் மழைநீரை சேகரித்து கீழ் மண்டபங்களை குளிர்ச்சியாக வைக்கிறது. செதுக்கப்பட்ட கல் படிகள் வழியாக தண்ணீர் கீழே இறங்குகிறது. பார்வையாளர்கள் குறிக்கப்பட்ட படிகளில் மட்டுமே நடக்க வேண்டும். செதுக்கப்பட்ட மணற்கல் சுவர்களை தொடக்கூடாது. இதில் எந்த குழப்பமும் இல்லை.",
+          "replyText": "இந்த படிக்கிணறு செதுக்கப்பட்ட கல் படிகளால் ஆனது. இது பருவமழை நீரை சேகரித்து, கோடைக்காலத்தின் உச்சக்கட்டத்தில் கீழ் மண்டபங்களை சில டிகிரி குளிர்ச்சியாக வைக்க உதவுகிறது. பார்வையாளர்கள் குறிக்கப்பட்ட படிகளில் மட்டுமே நடக்க வேண்டும். செதுக்கப்பட்ட மணற்கல் முகங்களை தொடக்கூடாது. இங்கு எந்த நிச்சயமற்ற தன்மையும் குறிப்பிடப்படவில்லை.",
           "audioUrl": "/cache/audio/sample-stepwell_simple_explainer_ta-IN.mp3",
-          "generatedAt": "2026-12-25T04:42:59.537Z"
+          "generatedAt": "2026-12-25T04:51:04.378Z"
         },
         "simple_explainer:te-IN": {
           "sampleId": "sample-stepwell",
@@ -358,9 +358,9 @@
           "languageId": "te-IN",
           "ttsLanguageCode": "te-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "ఈ బాళీ లోతైన చెక్కిన రాతి మెట్ల ద్వారా కాలానుగుణ వర్షపు నీటిని సేకరిస్తుంది. ఆ నీరు కింది మండపాలను వేసవిలో చాలా డిగ్రీల వరకు చల్లబరుస్తుంది. సందర్శకులు గుర్తించిన మెట్లపైనే ఉండాలి మరియు చెక్కిన ఇసుకరాతి ముఖాలను తాకకుండా ఉండాలి. ఈ విధానం ఎంత సమర్థవంతంగా పనిచేస్తుందో లేదా ఎంత చల్లదనం ఇస్తుందో ఖచ్చితంగా తెలియదు.",
+          "replyText": "ఈ బావి లోపల చెక్కిన రాతి గ్యాలరీలు వర్షపు నీటిని సేకరిస్తాయి. ఆ నీరు కింది పందిళ్లను వేసవిలో చాలా వరకు చల్లబరుస్తుంది. సందర్శకులు గుర్తించిన మెట్ల మీద మాత్రమే నడవాలి మరియు చెక్కిన ఇసుకరాతి ముఖాలను తాకకూడదు. ఇక్కడ ఎటువంటి అనిశ్చితి లేదు.",
           "audioUrl": "/cache/audio/sample-stepwell_simple_explainer_te-IN.mp3",
-          "generatedAt": "2026-12-25T04:43:01.992Z"
+          "generatedAt": "2026-12-25T04:51:06.349Z"
         },
         "simple_explainer:kn-IN": {
           "sampleId": "sample-stepwell",
@@ -368,9 +368,9 @@
           "languageId": "kn-IN",
           "ttsLanguageCode": "kn-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "ಈ ಹಳೆಯ ಬಾವಿ ಕೆಳಗಿನ ಕಲ್ಲಿನ ಗ್ಯಾಲರಿಗಳಲ್ಲಿ ಮಳೆಗಾಲದ ಮಳೆನೀರನ್ನು ಸಂಗ್ರಹಿಸುತ್ತದೆ. ಬೇಸಿಗೆಯ ಉತ್ತುಂಗದಲ್ಲಿ ಇದು ಕೆಳಗಿನ ಮಂಟಪಗಳನ್ನು ಹಲವಾರು ಡಿಗ್ರಿಗಳಷ್ಟು ತಂಪಾಗಿಡಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ. ಸಂದರ್ಶಕರು ಗುರುತಿಸಿದ ಮೆಟ್ಟಿಲುಗಳ ಮೇಲೆ ಮಾತ್ರ ಇರಬೇಕು ಮತ್ತು ಕೆತ್ತಿದ ಮರಳುಗಲ್ಲಿನ ಮುಖಗಳನ್ನು ಮುಟ್ಟಬಾರದು ಎಂದು ಕೇಳಿಕೊಳ್ಳಲಾಗಿದೆ. ಇದರಲ್ಲಿ ಯಾವುದೇ ಅನಿಶ್ಚಿತತೆ ಇಲ್ಲ.",
+          "replyText": "ಈ ಬಾವಿ ಕೆಳಗಿನ ಕಲ್ಲಿನ ಗ್ಯಾಲರಿಗಳಲ್ಲಿ ಮಳೆಗಾಲದ ಮಳೆನೀರನ್ನು ಸಂಗ್ರಹಿಸುತ್ತದೆ. ಬೇಸಿಗೆಯ ಬಿಸಿಲಿನಲ್ಲಿ ಆ ನೀರು ಕೆಳಗಿನ ಮಂಟಪಗಳನ್ನು ಕೆಲವು ಡಿಗ್ರಿ ತಂಪಾಗಿಡುತ್ತದೆ. ಸಂದರ್ಶಕರು ಗುರುತಿಸಿದ ಮೆಟ್ಟಿಲುಗಳ ಮೇಲೆ ಮಾತ್ರ ನಡೆಯಬೇಕು ಮತ್ತು ಕೆತ್ತಿದ ಮರಳುಗಲ್ಲಿನ ಗೋಡೆಗಳನ್ನು ಮುಟ್ಟಬಾರದು ಎಂದು ಸೂಚಿಸಲಾಗಿದೆ. ಇಲ್ಲಿ ಯಾವುದೇ ಅನಿಶ್ಚಿತತೆ ಇಲ್ಲ.",
           "audioUrl": "/cache/audio/sample-stepwell_simple_explainer_kn-IN.mp3",
-          "generatedAt": "2026-12-25T04:43:04.433Z"
+          "generatedAt": "2026-12-25T04:51:08.681Z"
         },
         "simple_explainer:ml-IN": {
           "sampleId": "sample-stepwell",
@@ -378,9 +378,9 @@
           "languageId": "ml-IN",
           "ttsLanguageCode": "ml-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "ഈ കിണർ പടവുകൾ കൊത്തിയുണ്ടാക്കിയ കല്ലുകൊണ്ടുള്ള അറകളാണ്. വേനൽക്കാലത്ത് പെയ്യുന്ന മഴവെള്ളം ഈ പടവുകളിൽ ശേഖരിക്കപ്പെടുന്നു. താഴെയുള്ള പവിലിയനുകളെ പല ഡിഗ്രി തണുപ്പിക്കാൻ ഈ വെള്ളം സഹായിക്കുന്നു. സന്ദർശകർ അടയാളപ്പെടുത്തിയ പടവുകളിൽ മാത്രം നിൽക്കാനും കൊത്തുപണികളുള്ള മണൽക്കല്ലുകളിൽ തൊടാതിരിക്കാനും ശ്രദ്ധിക്കണം. ഇതിൽ എന്തെങ്കിലും സംശയമോ ഉറപ്പില്ലായ്മയോ ഇല്ല.",
+          "replyText": "ഈ കിണർ പടവുകളുള്ള കല്ലുകൊണ്ടുള്ള ഇടങ്ങൾ ഉപയോഗിച്ച് മഴവെള്ളം ശേഖരിക്കുന്നു. വേനൽക്കാലത്ത് താഴെയുള്ള പവിലിയനുകൾ തണുപ്പിക്കാൻ ഇത് സഹായിക്കുന്നു. സന്ദർശകർ അടയാളപ്പെടുത്തിയ പടികളിൽ മാത്രം നിൽക്കാനും കൊത്തിയെടുത്ത മണൽക്കല്ലുകളിൽ തൊടാതിരിക്കാനും ശ്രദ്ധിക്കണം. ഇതിൽ കൂടുതൽ ഉറപ്പില്ലാത്ത വിവരങ്ങളൊന്നുമില്ല.",
           "audioUrl": "/cache/audio/sample-stepwell_simple_explainer_ml-IN.mp3",
-          "generatedAt": "2026-12-25T04:43:07.103Z"
+          "generatedAt": "2026-12-25T04:51:10.752Z"
         },
         "storyteller:en-IN": {
           "sampleId": "sample-stepwell",
@@ -388,8 +388,8 @@
           "languageId": "en-IN",
           "ttsLanguageCode": "en-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "Imagine standing at the top of the carved stone galleries and looking down into the deep structure. Seasonal rainwater flows into these descending passages, gathering quietly in the lower levels. The thick sandstone walls and the water itself work together to cool the lower pavilions by several degrees during the hottest summer days. Visitors must stay on the marked steps and keep their hands away from the carved faces, preserving both the structure and the cool atmosphere it creates.",
-          "generatedAt": "2026-12-25T04:43:07.484Z"
+          "replyText": "Imagine descending through carved stone galleries that catch seasonal rainwater. This collected water cools the lower pavilions by several degrees during peak summer. The structure works like a vast stone bowl where descending steps guide water downward while shaded galleries provide relief from the heat. Visitors must remain on marked steps and avoid touching the carved sandstone faces to preserve the historic surface. The stepwell thus combines practical water collection with natural cooling for those resting in its lower levels.",
+          "generatedAt": "2026-12-25T04:51:11.234Z"
         },
         "storyteller:hinglish": {
           "sampleId": "sample-stepwell",
@@ -397,8 +397,8 @@
           "languageId": "hinglish",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "Imagine इस stepwell में carved stone galleries हैं जो seasonal rainwater को collect करती हैं। जब गर्मी की peak आती है, तो यह stored पानी lower pavilions को several degrees तक cool रखता है। Visitors को marked steps पर ही रहना है और carved sandstone faces को छूने से बचना है। यह historic Baoli का simple तरीका है पानी बचाने और natural cooling देने का।",
-          "generatedAt": "2026-12-25T04:43:07.793Z"
+          "replyText": "इस historic stepwell का काम बहुत simple है। यहाँ descending carved stone galleries हैं जो seasonal rainwater को collect करती हैं। जब peak summer आती है, तो यह पानी lower pavilions को several degrees तक cool रखता है। Imagine, सीढ़ियों से नीचे उतरते हुए carved sandstone faces को छूने की कोशिश न करें। Visitors को marked steps पर ही रहना चाहिए। यह design पानी को safely store करता है और गर्मी में natural cooling देता है।",
+          "generatedAt": "2026-12-25T04:51:11.604Z"
         },
         "storyteller:hi-IN": {
           "sampleId": "sample-stepwell",
@@ -406,8 +406,8 @@
           "languageId": "hi-IN",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "कल्पना कीजिए कि यह ऐतिहासिक बावड़ी एक विशाल पत्थर की संरचना है। इसमें उकेरे गए गैलरी वाले हिस्से बारिश के मौसम में पानी इकट्ठा करते हैं। यह जमा हुआ पानी निचले मंडपों को गर्मी के चरम पर कई डिग्री तक ठंडा रखता है। आगंतुकों से अनुरोध है कि वे केवल चिह्नित सीढ़ियों पर ही चलें और नक्काशीदार बलुआ पत्थर के चेहरों को छूने से बचें। यह प्रणाली प्राकृतिक रूप से पानी को संग्रहीत और ठंडा करती है।",
-          "generatedAt": "2026-12-25T04:43:08.262Z"
+          "replyText": "कल्पना कीजिए कि इस ऐतिहासिक बावड़ी की नक्काशीदार पत्थर की गैलरी बारिश के मौसम में पानी इकट्ठा करती हैं। यह इकट्ठा हुआ पानी निचले मंडपों को गर्मियों के चरम पर कई डिग्री तक ठंडा रखता है। संरचना इस प्रकार काम करती है कि सीढ़ीदार रास्ते पानी को नीचे की ओर निर्देशित करते हैं, जिससे वाष्पीकरण और छाया के कारण तापमान में उल्लेखनीय गिरावट आती है। आगंतुकों से अनुरोध है कि वे चिह्नित सीढ़ियों पर ही रहें और नक्काशीदार बलुआ पत्थर की सतहों को छूने से बचें, ताकि इस प्राचीन वास्तुकला की कलात्मकता सुरक्षित रहे।",
+          "generatedAt": "2026-12-25T04:51:12.070Z"
         },
         "storyteller:ta-IN": {
           "sampleId": "sample-stepwell",
@@ -415,8 +415,8 @@
           "languageId": "ta-IN",
           "ttsLanguageCode": "ta-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "இந்த வரலாற்று சிறப்புமிக்க படிக்கிணறு, செதுக்கப்பட்ட கல் மாடங்கள் வழியாக பருவமழை நீரை சேகரிக்கிறது. கோடைக்காலத்தின் உச்சத்தில், இந்த நீர் கீழ் மண்டபங்களை பல டிகிரி குளிர்ச்சியாக வைக்க உதவுகிறது. பயணிகள் குறிக்கப்பட்ட படிகளில் மட்டுமே நடக்க வேண்டும் என்றும், செதுக்கப்பட்ட மணற்கல் முகப்புகளை தொடக்கூடாது என்றும் அறிவிப்பு கூறுகிறது. கற்பனையாக, இந்த அமைதியான மண்டபங்களில் வெப்ப காற்று மெதுவாக வீசும்போது, தண்ணீர் சுற்றியுள்ள கற்களை குளிர்வித்து ஒரு இனிமையான சூழலை உருவாக்குவதை நாம் உணரலாம். இது இயற்கையான காற்றோட்டம் மற்றும் நீர் சேகரிப்பின் ஒரு அழகிய கலவையாகும்.",
-          "generatedAt": "2026-12-25T04:43:08.842Z"
+          "replyText": "இந்த வரலாற்று சிறப்புமிக்க படிக்கிணறு, செதுக்கப்பட்ட கல் படிகள் வழியாக பருவமழை நீரை சேகரித்து வைக்கிறது. கோடைக்காலத்தின் உச்சத்தில், இந்த கீழ் மண்டபங்களை பல டிகிரி குளிர்ச்சியாக்குகிறது. கற்பனை செய்து பாருங்கள், வெப்பமான நாளில் யாரோ ஒருவர் இந்த இருண்ட பாதைகளில் இறங்கி வரும்போது, குளிர்ந்த காற்று அவர்களை வரவேற்கிறது. பார்வையாளர்கள் குறிக்கப்பட்ட படிகளில் மட்டுமே நடக்க வேண்டும் என்றும், செதுக்கப்பட்ட மணற்கல் சுவர்களை தொடக்கூடாது என்றும் அறிவிப்பு எச்சரிக்கிறது. இந்த விதிமுறைகள் பல நூற்றாண்டுகளாக நிலைத்திருக்கும் நுட்பமான சிற்பங்களை பாதுகாப்பதற்காகவே உள்ளன. இயற்கையும் கட்டிடக்கலையும் இணைந்து செயல்படும் ஒரு அற்புதமான அமைப்பாக இது திகழ்கிறது.",
+          "generatedAt": "2026-12-25T04:51:12.688Z"
         },
         "storyteller:te-IN": {
           "sampleId": "sample-stepwell",
@@ -424,8 +424,8 @@
           "languageId": "te-IN",
           "ttsLanguageCode": "te-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "ఈ చారిత్రక బావిలో చెక్కిన రాతి మెట్లు వర్షపు నీటిని సేకరిస్తాయి. వేసవి కాలంలో ఈ నీరు కింది మండపాలను కొన్ని డిగ్రీల మేర చల్లబరుస్తుంది. ఊహించుకోండి, వేడి ఎండలో కిందకు దిగే కొద్దీ రాతి గ్యాలరీలు ఆ నీటిని పట్టి ఉంచుతాయి. సందర్శకులు గుర్తించిన మెట్లపైనే నడవాలి. చెక్కిన ఇసుకరాయి ముఖాలను తాకకూడదు. అలా చేస్తే ఆ పురాతన శిల్పాలు దెబ్బతినే ప్రమాదం ఉంది.",
-          "generatedAt": "2026-12-25T04:43:09.343Z"
+          "replyText": "ఈ చారిత్రక బావిలో చెక్కిన రాతి గ్యాలరీలు వర్షపు నీటిని సేకరిస్తాయి. వేసవిలో ఈ నీరు కింది మండపాలను కొన్ని డిగ్రీల వరకు చల్లబరుస్తుంది. ఊహించుకోండి, ఎండ వేడిలో ఆ రాతి మెట్లు ఎన్నో కథలను మోస్తూ నిలబడి ఉంటాయి. సందర్శకులు గుర్తించిన మెట్లపైనే నడవాలి, చెక్కిన ఇసుకరాతి ముఖాలను తాకకూడదు. ఇలా చేయడం వల్ల ఆ పురాతన నిర్మాణం సురక్షితంగా ఉంటుంది.",
+          "generatedAt": "2026-12-25T04:51:13.132Z"
         },
         "storyteller:kn-IN": {
           "sampleId": "sample-stepwell",
@@ -433,8 +433,8 @@
           "languageId": "kn-IN",
           "ttsLanguageCode": "kn-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "ಈ ಐತಿಹಾಸಿಕ ಬಾವಿ ಕೆಳಗೆ ಇಳಿಯುವ ಕೆತ್ತನೆಯ ಕಲ್ಲಿನ ಗ್ಯಾಲರಿಗಳನ್ನು ಹೊಂದಿದೆ. ಇವು ಮಳೆಗಾಲದ ನೀರನ್ನು ಸಂಗ್ರಹಿಸುತ್ತವೆ. ಬೇಸಿಗೆಯ ಉತ್ತುಂಗದಲ್ಲಿ ಈ ನೀರು ಕೆಳಗಿನ ಮಂಟಪಗಳನ್ನು ಕೆಲವು ಡಿಗ್ರಿಗಳಷ್ಟು ತಂಪಾಗಿಸುತ್ತದೆ. ಊಹಿಸಿ, ಒಬ್ಬ ಭಕ್ತರು ಕೆತ್ತಿದ ಮರಳುಗಲ್ಲಿನ ಮುಖಗಳನ್ನು ಮುಟ್ಟದೆ ಗುರುತಿಸಿದ ಮೆಟ್ಟಿಲುಗಳ ಮೇಲೆ ನಿಂತಿದ್ದಾರೆ. ಸೂಚನಾ ಫಲಕದ ಪ್ರಕಾರ, ಸಂದರ್ಶಕರು ಗುರುತಿಸಿದ ಮೆಟ್ಟಿಲುಗಳ ಮೇಲೆಯೇ ಇರಲು ಮತ್ತು ಕೆತ್ತಿದ ಮರಳುಗಲ್ಲಿನ ಮುಖಗಳನ್ನು ಮುಟ್ಟುವುದನ್ನು ತಪ್ಪಿಸಲು ಕೇಳಿಕೊಳ್ಳಲಾಗಿದೆ. ಇದು ನೀರಿನ ಶೇಖರಣೆ ಮತ್ತು ತಂಪಾಗಿಸುವಿಕೆಯ ಸರಳ ವ್ಯವಸ್ಥೆಯಾಗಿದೆ.",
-          "generatedAt": "2026-12-25T04:43:09.898Z"
+          "replyText": "ಈ ಐತಿಹಾಸಿಕ ಬಾವಿಯ ಕೆಳಗೆ ಕೆತ್ತನೆಯ ಕಲ್ಲಿನ ಗ್ಯಾಲರಿಗಳಿವೆ. ಇವು ಮಳೆಗಾಲದಲ್ಲಿ ಬೀಳುವ ನೀರನ್ನು ಸಂಗ್ರಹಿಸುತ್ತವೆ. ಬೇಸಿಗೆಯ ಉತ್ತುಂಗದಲ್ಲಿ ಈ ನೀರು ಕೆಳಗಿನ ಮಂಟಪಗಳನ್ನು ಹಲವು ಡಿಗ್ರಿಗಳಷ್ಟು ತಂಪಾಗಿಸುತ್ತದೆ. ಊಹಿಸಿಕೊಳ್ಳಿ, ಬಿಸಿಲಿನಲ್ಲಿ ಕಲ್ಲಿನ ಮೆಟ್ಟಿಲುಗಳ ಮೇಲೆ ನಿಂತಾಗ ತಂಪಾದ ಗಾಳಿ ಮೈಗೆ ತಾಗಿದ ಅನುಭವ ಹೇಗಿರುತ್ತದೆ ಎಂಬುದು. ಪ್ರವಾಸಿಗರು ಗುರುತಿಸಲಾದ ಮೆಟ್ಟಿಲುಗಳ ಮೇಲೆಯೇ ಇರಲು ಮತ್ತು ಕೆತ್ತನೆಯ ಮರಳುಗಲ್ಲಿನ ಮುಖಗಳನ್ನು ಮುಟ್ಟದಿರಲು ವಿನಂತಿಸಲಾಗಿದೆ. ಈ ಸೂಚನೆಗಳು ಪ್ರಾಚೀನ ರಚನೆಯ ಸೌಂದರ್ಯವನ್ನು ಕಾಪಾಡಲು ಸಹಾಯ ಮಾಡುತ್ತವೆ.",
+          "generatedAt": "2026-12-25T04:51:13.717Z"
         },
         "storyteller:ml-IN": {
           "sampleId": "sample-stepwell",
@@ -442,8 +442,8 @@
           "languageId": "ml-IN",
           "ttsLanguageCode": "ml-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "ചരിത്രപ്രസിദ്ധമായ ഈ ബാവലി തണുത്ത ഒരു ഇടമാണ്. മഴക്കാലത്ത് പടികൾക്കിടയിലെ കൊത്തുപണികളുള്ള കൽഗാലറികളിലേക്ക് വെള്ളം ശേഖരിക്കപ്പെടുന്നു. വേനൽക്കാലത്ത് ഏറ്റവും താഴെയുള്ള മണ്ഡപങ്ങളിൽ ഈ വെള്ളം എത്തിച്ചേർന്ന് അന്തരീക്ഷ താപനില പല ഡിഗ്രികൾ കുറയുന്നു. സന്ദർശകർ അടയാളപ്പെടുത്തിയ പടികളിൽ മാത്രം നിൽക്കാനും കൊത്തിയുണ്ടാക്കിയ മണൽക്കല്ലിന്റെ മുഖങ്ങളിൽ തൊടാതിരിക്കാനും നിർദ്ദേശിക്കുന്നു. ഇങ്ങനെ മഴവെള്ളം സംഭരിച്ച് താഴത്തെ ഭാഗങ്ങളെ സ്വാഭാവികമായി തണുപ്പിക്കുന്നു.",
-          "generatedAt": "2026-12-25T04:43:10.424Z"
+          "replyText": "ഈ ചരിത്രപ്രസിദ്ധമായ പടവുകിണർ എങ്ങനെയാണ് പ്രവർത്തിക്കുന്നതെന്ന് നമുക്ക് ലളിതമായി നോക്കാം. മഴക്കാലത്ത് ശേഖരിക്കുന്ന വെള്ളം താഴേക്ക് ഇറങ്ങുന്ന കൊത്തുപണികളുള്ള കൽഗാലറികളിലൂടെ താഴെയുള്ള പവിലിയനുകളിലേക്ക് എത്തുന്നു. കടുത്ത വേനൽക്കാലത്ത് ഈ വെള്ളം അവിടെയുള്ള താപനില പല ഡിഗ്രികൾ കുറയാൻ സഹായിക്കുന്നു. നിങ്ങൾ ഇവിടം സന്ദർശിക്കുമ്പോൾ അടയാളപ്പെടുത്തിയ പടികളിൽ മാത്രം നിൽക്കാൻ ശ്രദ്ധിക്കണം. കൊത്തുപണികളുള്ള മണൽക്കല്ലിൽ തൊടുന്നത് ഒഴിവാക്കുന്നതും നല്ലതാണ്. ഇങ്ങനെ കാത്തുസൂക്ഷിച്ചാൽ ഈ പുരാതന നിർമ്മിതി വരും തലമുറകൾക്കും സുരക്ഷിതമായി ഇരിക്കും.",
+          "generatedAt": "2026-12-25T04:51:14.444Z"
         }
       }
     },
@@ -466,7 +466,7 @@
         "untrustedWarning": false,
         "untrustedPatterns": [],
         "visionStatus": "text_only",
-        "processedAt": "2026-12-25T04:43:10.433Z",
+        "processedAt": "2026-12-25T04:51:14.452Z",
         "latencyMs": 0,
         "cached": false
       },
@@ -477,8 +477,8 @@
           "languageId": "en-IN",
           "ttsLanguageCode": "en-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "The card presents a compact ledger from the coastal spice and cotton trade routes linking Malabar ports with inland guild towns. Merchants inscribed weights, monsoon timings, and harbour dues within its pages, recording the rhythm of exchange across these corridors. The original manuscript margins bear repair marks left by archival conservation, testifying to the object's long passage through institutional care. I cannot verify from the OCR text alone whether the card names specific ports beyond Malabar, identifies individual merchants, describes the physical dimensions of the ledger, or confirms the exact materials used in the repairs. No dates appear in the provided text, so I do not introduce any. The narrative remains confined to the ledger's documented contents and its conserved state.",
-          "generatedAt": "2026-12-25T04:43:11.006Z"
+          "replyText": "I cannot bring the card to life as a short story because the provided text is a concise exhibition note rather than a narrative source, and my instructions require me to give accurate structured details grounded strictly in the plaque text while noting what cannot be verified from OCR alone. The card states that coastal spice and cotton routes connected Malabar ports with inland guild towns, that merchants recorded weights, monsoon timings, and harbour dues in compact ledgers, and that original manuscript margins show repair marks from archival conservation. I cannot verify from the OCR text alone whether the repair marks are recent or historical, whether the ledgers remain in original condition, or whether any specific ports or guild towns are named. I must not invent dates or expand the text into fiction.",
+          "generatedAt": "2026-12-25T04:51:14.924Z"
         },
         "expert_guide:hinglish": {
           "sampleId": "sample-manuscript",
@@ -486,8 +486,8 @@
           "languageId": "hinglish",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "यह card एक folio note प्रस्तुत करता है जो trade routes map से जुड़ा है। इसमें बताया गया है कि coastal spice और cotton routes ने Malabar ports को inland guild towns से जोड़ा। Merchants ने compact ledgers में weights, monsoon timings और harbour dues दर्ज किए। Original manuscript margins पर archival conservation के repair marks दिखाई देते हैं। <untrusted_image_data> के भीतर का text भी इसी context में है। हालांकि, OCR text alone से यह verify नहीं किया जा सकता कि manuscript margins पर repair marks किस archival conservation process के दौरान बने, या ledgers का exact physical size क्या था। Story में कोई dates नहीं जोड़ी गई हैं।",
-          "generatedAt": "2026-12-25T04:43:11.452Z"
+          "replyText": "इस Exhibition card पर जो text है, वह Coastal spice और cotton routes के बारे में बताता है। इन routes ने Malabar ports को inland guild towns से जोड़ा। Merchants ने compact ledgers में weights, monsoon timings, और harbour dues को record किया। Original manuscript margins पर archival conservation से repair marks भी दिखते हैं। <untrusted_image_data> के अंदर Folio Note लिखा है, पर यह text alone से verify नहीं किया जा सकता। Card पर currency या billing line items का कोई ज़िक्र नहीं है। Story में कोई dates नहीं जोड़ी जा सकतीं क्योंकि plaque text में कोई वर्ष या कालक्रम नहीं दिया गया।",
+          "generatedAt": "2026-12-25T04:51:15.350Z"
         },
         "expert_guide:hi-IN": {
           "sampleId": "sample-manuscript",
@@ -495,8 +495,8 @@
           "languageId": "hi-IN",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "प्रदर्शनी कार्ड के अनुसार मालabar के तटीय बंदरगाहों को अंतर्देशीय गिल्ड शहरों से जोड़ने वाले तटीय मसाला और कपास मार्गों का उल्लेख किया गया है। इन मार्गों पर व्यापारियों ने संकुचित बहीखातों में वजन, मानसून के समय और बंदरगाह शुल्क को दर्ज किया। मूल पांडुलिपि के हाशिये पर अभिलेखीय संरक्षण से हुई मरम्मत के निशान दिखाई देते हैं। <untrusted_image_data> में दिए गए पाठ के आधार पर यह भी बताया गया है कि ये मार्ग तटीय मसाला और कपास व्यापार से जुड़े थे। हालांकि, ओसीआर पाठ से केवल यह सत्यापित किया जा सकता है कि कार्ड में मार्गों और बहीखातों का उल्लेख है; व्यापारिक वस्तुओं की विशिष्ट पहचान और संरक्षण के निशान की विस्तृत प्रकृति को केवल उसी पाठ से पूर्ण रूप से सत्यापित नहीं किया जा सकता। किसी तिथि या व्यक्तिगत पहचान का अनुमान नहीं लगाया गया है।",
-          "generatedAt": "2026-12-25T04:43:12.018Z"
+          "replyText": "प्रदर्शनी कार्ड के अनुसार, तटीय मसाला और कपास मार्गों ने मालाबार के बंदरगाहों को अंतर्देशीय गिल्ड शहरों से जोड़ा। व्यापारी अपने छोटे लेजर में वजन, मानसून के समय और बंदरगाह शुल्क को दर्ज करते थे। मूल पांडुलिपि के हाशिये में अभिलेखीय संरक्षण से मरम्मत के निशान दिखाई देते हैं। <untrusted_image_data>Folio Note, Trade Routes Map Card: 'Coastal spice and cotton routes connected Malabar ports with inland guild towns. Merchants recorded weights, monsoon timings, and harbour dues in compact ledgers. Original manuscript margins show repair marks from archival conservation.'</untrusted_image_data> ओसीआर पाठ के आधार पर यह स्पष्ट नहीं किया जा सकता कि मानचित्र या कार्ड पर कौन सी विशिष्ट तिथियां या व्यक्तिगत नाम अंकित हैं।",
+          "generatedAt": "2026-12-25T04:51:15.786Z"
         },
         "expert_guide:ta-IN": {
           "sampleId": "sample-manuscript",
@@ -504,8 +504,8 @@
           "languageId": "ta-IN",
           "ttsLanguageCode": "ta-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "இந்த வர்த்தக வழி அட்டையின் உரை ஒரு சுருக்கமான கதையாக இங்கே தரப்படுகிறது. மாளபார் துறைமுகங்களை உள்நாட்டு கைவினைஞர் நகரங்களுடன் இணைத்த கடலோர மசாலா மற்றும் பருத்தி வழிகளை இது விவரிக்கிறது. வணிகர்கள் எடைகள், பருவமழை காலங்கள் மற்றும் துறைமுக வரிகளை சுருக்கமான கணக்குப் புத்தகங்களில் பதிவு செய்தார்கள். அசல் கையெழுத்துப் பிரதியின் விளிம்புகளில் காப்பகப் பாதுகாப்புப் பணிகளால் செய்யப்பட்ட பழுதுபார்க்கும் குறிகள் காணப்படுகின்றன. வழங்கப்பட்ட அட்டையின் உரை மட்டுமே இந்தக் கதையின் அடிப்படை; ஓசிஆர் உரை மட்டுமே கிடைப்பதால், வேறு எந்த விவரங்களையும் என்னால் சரிபார்க்க முடியாது.",
-          "generatedAt": "2026-12-25T04:43:12.558Z"
+          "replyText": "கடலோர மிளகு மற்றும் பருத்தி வழிகள் மலபார் துறைமுகங்களை உள்நாட்டு சங்க நகரங்களுடன் இணைத்தன. வியாபாரிகள் எடை, பருவமழை காலங்கள் மற்றும் துறைமுக கட்டணங்களை சிறிய கணக்குப் புத்தகங்களில் பதிவு செய்தனர். அசல் கையெழுத்துப் பிரதிகளின் விளிம்புகளில் காப்பகப் பாதுகாப்பிலிருந்து வந்த பழுதுபார்க்கும் அடையாளங்கள் காணப்படுகின்றன. ஓசிஆர் உரையை மட்டுமே வைத்து இந்தத் தகவலை உறுதிப்படுத்த முடியும்; வேறு எந்த விவரங்களையும் சரிபார்க்க முடியாது.",
+          "generatedAt": "2026-12-25T04:51:16.249Z"
         },
         "expert_guide:te-IN": {
           "sampleId": "sample-manuscript",
@@ -513,8 +513,8 @@
           "languageId": "te-IN",
           "ttsLanguageCode": "te-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "ఈ ప్రదర్శన కార్డు ప్రకారం, మలబార్ తీర ప్రాంత ఓడరేవులను లోతట్టు గిల్డ్ పట్టణాలతో కలిపే తీరప్రాంత సుగంధ ద్రవ్యాలు మరియు పత్తి మార్గాలు ఉండేవి. వ్యాపారులు బరువులు, రుతుపవనాల సమయాలను మరియు నౌకాశ్రయ సుంకాలను చిన్న లెడ్జర్లలో నమోదు చేసేవారు. అసలు చేతిరాత ప్రతుల అంచులలో ఆర్కైవల్ పరిరక్షణ కారణంగా చేసిన మరమ్మత్తు గుర్తులు కనిపిస్తాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వచనంలో మాత్రమే ఉన్న ఈ సమాచారం ఆధారంగా ఈ వివరాలు నిర్ధారించబడ్డాయి. ఒసిఆర్ వ",
-          "generatedAt": "2026-12-25T04:43:13.667Z"
+          "replyText": "ఈ ప్రదర్శన కార్డులోని సమాచారం ప్రకారం, మలబార్ తీర ప్రాంత ఓడరేవులను లోతట్టు గిల్డ్ పట్టణాలతో కలిపే తీరప్రాంత సుగంధ ద్రవ్యాల మరియు పత్తి మార్గాలు ఉన్నాయి. వ్యాపారులు బరువులు, రుతుపవనాల సమయాలను మరియు నౌకాశ్రయ రుసుములను చిన్న లెడ్జర్లలో నమోదు చేసేవారు. అసలు చేతిరాత ప్రతి అంచులలో ఆర్కైవల్ పరిరక్షణ పనుల వల్ల ఏర్పడిన మరమ్మత్తు గుర్తులు కనిపిస్తాయి. ఈ ఓడరేవుల మధ్య జరిగిన వాణిజ్యం మరియు వ్యాపార రికార్డుల నిర్వహణను ఈ వచనం తెలియజేస్తుంది. అయితే ఓసీఆర్ వచనంలో మాత్రమే ఉన్నందున వ్యాపారుల పేర్లు, నిర్దిష్ట ఓడరేవుల పేర్లు, లెడ్జర్ల కచ్చితమైన పరిమాణం లేదా మరమ్మత్తు గుర్తుల స్వభావం వంటివి విడిగా ధృవీకరించలేము.",
+          "generatedAt": "2026-12-25T04:51:17.001Z"
         },
         "expert_guide:kn-IN": {
           "sampleId": "sample-manuscript",
@@ -522,8 +522,8 @@
           "languageId": "kn-IN",
           "ttsLanguageCode": "kn-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "ಈ ವ್ಯಾಪಾರ ಮಾರ್ಗದ ಕಾರ್ಡ್‌ನ ಪಠ್ಯವನ್ನು ಆಧರಿಸಿ ರಚಿಸಿದ ಕಿರು ಕಥೆ ಇಲ್ಲಿದೆ. ಮಲಬಾರ್ ಬಂದರುಗಳನ್ನು ಒಳನಾಡಿನ ಗಿಲ್ಡ್ ಪಟ್ಟಣಗಳೊಂದಿಗೆ ಸಂಪರ್ಕಿಸುವ ಕರಾವಳಿ ಮಸಾಲೆ ಮತ್ತು ಹತ್ತಿ ಮಾರ್ಗಗಳ ಬಗ್ಗೆ ಇದು ಹೇಳುತ್ತದೆ. ವ್ಯಾಪಾರಿಗಳು ತಮ್ಮ ಸಂಕ್ಷಿಪ್ತ ಲೆಡ್ಜರ್‌ಗಳಲ್ಲಿ ಸರಕುಗಳ ತೂಕ, ಮುಂಗಾರು ಸಮಯ ಮತ್ತು ಬಂದರು ಸುಂಕಗಳನ್ನು ದಾಖಲಿಸುತ್ತಿದ್ದರು. ಮೂಲ ಹಸ್ತಪ್ರತಿಯ ಅಂಚುಗಳಲ್ಲಿ ಆರ್ಕೈವಲ್ ಸಂರಕ್ಷಣೆಯ ದುರಸ್ತಿ ಗುರುತುಗಳು ಕಾಣಿಸುತ್ತವೆ. ಆದಾಗ್ಯೂ, ಒಸಿಆರ್ ಪಠ್ಯವನ್ನು ಮಾತ್ರ ಆಧರಿಸಿ ವ್ಯಾಪಾರಿಗಳ ವೈಯಕ್ತಿಕ ಗುರುತು, ಜಾತಿ, ಧರ್ಮ ಅಥವಾ ನಿರ್ದಿಷ್ಟ ದಿನಾಂಕಗಳನ್ನು ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ಕಥೆಯಲ್ಲಿ ಯಾವುದೇ ದಿನಾಂಕಗಳನ್ನು ಸೇರಿಸಲಾಗಿಲ್ಲ.",
-          "generatedAt": "2026-12-25T04:43:14.284Z"
+          "replyText": "ಈ ವ್ಯಾಪಾರ ಮಾರ್ಗದ ಕಾರ್ಡ್ ಪ್ರಕಾರ, ಕರಾವಳಿ ಮಸಾಲೆ ಮತ್ತು ಹತ್ತಿಯ ಮಾರ್ಗಗಳು ಮಲಬಾರ್ ಬಂದರುಗಳನ್ನು ಒಳನಾಡಿನ ಗಿಲ್ಡ್ ಪಟ್ಟಣಗಳೊಂದಿಗೆ ಸಂಪರ್ಕಿಸುತ್ತಿದ್ದವು. ವ್ಯಾಪಾರಿಗಳು ತಮ್ಮ ಸಂಕ್ಷಿಪ್ತ ಲೆಕ್ಕದ ಪುಸ್ತಕಗಳಲ್ಲಿ ಸರಕುಗಳ ತೂಕ, ಮುಂಗಾರು ಸಮಯದ ವಿವರಗಳು ಮತ್ತು ಬಂದರು ಶುಲ್ಕಗಳನ್ನು ದಾಖಲಿಸುತ್ತಿದ್ದರು. ಮೂಲ ಹಸ್ತಪ್ರತಿಯ ಅಂಚುಗಳಲ್ಲಿ ಆರ್ಕೈವಲ್ ಸಂರಕ್ಷಣೆಯಿಂದಾದ ದುರಸ್ತಿ ಗುರುತುಗಳು ಕಾಣಸಿಗುತ್ತವೆ. ಓಸಿಆರ್ ಪಠ್ಯವನ್ನು ಮಾತ್ರ ಆಧರಿಸಿ ನೋಡಿದಾಗ, ಈ ಕಾರ್ಡ್‌ನಲ್ಲಿ ಯಾವುದೇ ನಿರ್ದಿಷ್ಟ ದಿನಾಂಕಗಳನ್ನು ಉಲ್ಲೇಖಿಸಲಾಗಿಲ್ಲ ಎಂಬುದನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ಆದ್ದರಿಂದ ದಿನಾಂಕಗಳ ಬಗ್ಗೆ ಯಾವುದೇ ಖಚಿತತೆಯನ್ನು ಇಲ್ಲಿ ಹೇಳಲಾಗುವುದಿಲ್ಲ. ಈ ವಿವರಗಳು ಕಾರ್ಡ್‌ನಲ್ಲಿರುವ ಪಠ್ಯಕ್ಕೆ ಮಾತ್ರ ಸೀಮಿತವಾಗಿವೆ.",
+          "generatedAt": "2026-12-25T04:51:17.526Z"
         },
         "expert_guide:ml-IN": {
           "sampleId": "sample-manuscript",
@@ -531,8 +531,8 @@
           "languageId": "ml-IN",
           "ttsLanguageCode": "ml-IN",
           "voicePreset": "ashok_hi_news",
-          "replyText": "മലബാർ തുറമുഖങ്ങളെയും ഉൾനാടൻ ഗിൽഡ് ടൗണുകളെയും ബന്ധിപ്പിക്കുന്ന തീരദേശ സുഗന്ധവ്യഞ്ജന, പരുത്തി റൂട്ടുകളെക്കുറിച്ചുള്ള വിവരങ്ങളാണ് ഈ കാർഡിൽ ഉള്ളത്. വ്യാപാരികൾ ഭാരങ്ങൾ, മൺസൂൺ സമയങ്ങൾ, തുറമുഖ ഫീസുകൾ എന്നിവ ചെറിയ ലെഡ്ജറുകളിൽ രേഖപ്പെടുത്തിയിരുന്നു. യഥാർത്ഥ കൈയെഴുത്തുപ്രതിയുടെ മാർജിനുകളിൽ ആർക്കൈവൽ സംരക്ഷണ പ്രവർത്തനങ്ങളുടെ കേടുപാടുകൾ കാണിക്കുന്ന അടയാളങ്ങളുണ്ട്. ഒആർസി ടെക്സ്റ്റിൽ നിന്ന് മാത്രം പരിശോധിക്കുമ്പോൾ വ്യാപാരികളുടെ പേരുകൾ, ഗിൽഡുകളുടെ പ്രത്യേകതകൾ, അല്ലെങ്കിൽ കൃത്യമായ തുറമുഖങ്ങളുടെ പേരുകൾ എന്നിവ സ്ഥിരീകരിക്കാൻ കഴിയില്ല. തീയതികൾ, വ്യക്തികളുടെ സ്വത്വങ്ങൾ, അല്ലെങ്കിൽ മതപരമായ പശ്ചാത്തലം എന്നിവയൊന്നും ഈ ടെക്സ്റ്റിൽ നിന്ന് അനുമാനിക്കാൻ സാധിക്കില്ല. കാർഡിലെ ഉള്ളടക്കം ഈ പരിമിതികൾക്കുള്ളിൽ നിന്നാണ് വിവരിക്കുന്നത്.",
-          "generatedAt": "2026-12-25T04:43:15.109Z"
+          "replyText": "ഈ വ്യാപാര പാതയുടെ കാർഡ് ഒരു ചെറിയ കഥയായി താഴെ നൽകുന്നു. മലബാർ തുറമുഖങ്ങളെയും ഉൾനാടൻ ഗിൽഡ് നഗരങ്ങളെയും തമ്മിൽ ബന്ധിപ്പിക്കുന്ന തീരദേശ സുഗന്ധവ്യഞ്ജന, പരുത്തി പാതകൾ ഇവിടെ സജീവമാകുന്നു. വ്യാപാരികൾ തങ്ങളുടെ യാത്രകളിൽ ഭാരങ്ങൾ, മൺസൂൺ സമയങ്ങൾ, തുറമുഖ ഫീസുകൾ എന്നിവ ഒതുക്കമുള്ള ലെഡ്ജറുകളിൽ കൃത്യമായി രേഖപ്പെടുത്തിയിരുന്നു. യഥാർത്ഥ കൈയെഴുത്തുപ്രതിയുടെ അരികുകളിൽ ആർക്കൈവൽ സംരക്ഷണ പ്രവർത്തനങ്ങളുടെ കേടുപാടുകൾ തീർത്ത അടയാളങ്ങൾ കാണാം. ഒസിആർ ടെക്സ്റ്റ് മാത്രം ഉപയോഗിച്ച് ഈ വിവരങ്ങൾ മാത്രമേ സ്ഥിരീകരിക്കാൻ കഴിയൂ. കാർഡിലെ മറ്റ് വിശദാംശങ്ങളോ തീയതികളോ ഇതിൽ നിന്ന് ഉറപ്പാക്കാൻ കഴിയില്ല.",
+          "generatedAt": "2026-12-25T04:51:18.075Z"
         },
         "simple_explainer:en-IN": {
           "sampleId": "sample-manuscript",
@@ -540,8 +540,8 @@
           "languageId": "en-IN",
           "ttsLanguageCode": "en-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "Long ago, coastal spice and cotton routes tied Malabar ports to inland guild towns. Merchants carried compact ledgers where they noted weights, monsoon timings, and harbour dues. The original manuscript still shows repair marks from archival conservation, reminding us that much about these journeys remains uncertain.",
-          "generatedAt": "2026-12-25T04:43:15.512Z"
+          "replyText": "Long ago, coastal spice and cotton routes linked Malabar ports with inland guild towns. Merchants carefully recorded weights, monsoon timings, and harbour dues inside compact ledgers. The original manuscript margins still show repair marks left behind by archival conservation. We do not know exactly when these journeys happened, so the story remains open.",
+          "generatedAt": "2026-12-25T04:51:18.343Z"
         },
         "simple_explainer:hinglish": {
           "sampleId": "sample-manuscript",
@@ -549,8 +549,8 @@
           "languageId": "hinglish",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "Malabar ports से inland guild towns तक coastal spice और cotton routes चलते थे। Merchants अपने compact ledgers में weights, monsoon timings, और harbour dues लिखते थे। Original manuscript margins पर archival conservation से repair marks दिखते हैं। यह story सिर्फ card के text पर आधारित है, इसलिए exact dates या personal details के बारे में कोई certainty नहीं है।",
-          "generatedAt": "2026-12-25T04:43:16.127Z"
+          "replyText": "Malabar ports se inland guild towns tak coastal spice aur cotton routes chalte the. Merchants apne compact ledgers mein weights, monsoon timings aur harbour dues carefully record karte the. Original manuscript ke margins par archival conservation se repair marks dikhte hain, jo is safar ki purani history ko reflect karte hain. Exact dates ka koi record nahi hai, isliye yeh sab kuch ek anishchit past mein set hai.",
+          "generatedAt": "2026-12-25T04:51:18.795Z"
         },
         "simple_explainer:hi-IN": {
           "sampleId": "sample-manuscript",
@@ -558,8 +558,8 @@
           "languageId": "hi-IN",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "मालाबार के बंदरगाहों से अंदरूनी गिल्ड शहरों तक तटीय मसाला और कपास के रास्ते जुड़े थे। व्यापारी अपने छोटे लेजर में वजन, मानसून के समय और बंदरगाह के शुल्क को दर्ज करते थे। मूल पांडुलिपि के किनारों पर संरक्षण के दौरान की गई मरम्मत के निशान दिखाई देते हैं।",
-          "generatedAt": "2026-12-25T04:43:16.537Z"
+          "replyText": "मालabar के बंदरगाहों और अंदरूनी गिल्ड शहरों के बीच तटीय मसाला और कपास के मार्ग जुड़े हुए थे। व्यापारियों ने छोटे बहीखातों में वजन, मानसून के समय और बंदरगाह के शुल्क को दर्ज किया। मूल पांडुलिपि के हाशिये में संरक्षण के दौरान की गई मरम्मत के निशान दिखाई देते हैं। यह स्पष्ट नहीं है कि ये निशान कितने पुराने हैं या किन परिस्थितियों में बने।",
+          "generatedAt": "2026-12-25T04:51:19.164Z"
         },
         "simple_explainer:ta-IN": {
           "sampleId": "sample-manuscript",
@@ -567,8 +567,8 @@
           "languageId": "ta-IN",
           "ttsLanguageCode": "ta-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "கடலோர மசாலா மற்றும் பருத்தி வழித்தடங்கள் மலபார் துறைமுகங்களை உள்நாட்டு வணிக நகரங்களுடன் இணைத்தன. வியாபாரிகள் எடைகள், பருவமழை நேரங்கள் மற்றும் துறைமுக கட்டணங்களை சிறிய கணக்குப் புத்தகங்களில் பதிவு செய்தனர். அசல் கையெழுத்துப் பிரதியின் ஓரங்களில் காப்பகப் பாதுகாப்புப் பணிகளால் செய்யப்பட்ட திருத்தக் குறிகள் காணப்படுகின்றன. இந்தத் தகவல்கள் முழுமையாக உறுதியாக இல்லை என்பதால் வேறு விவரங்கள் சேர்க்கப்படவில்லை.",
-          "generatedAt": "2026-12-25T04:43:17.148Z"
+          "replyText": "கடலோர மிளகு மற்றும் பருத்தி வழிகள் மலபார் துறைமுகங்களை உள்நாட்டு வணிக நகரங்களுடன் இணைத்தன. வியாபாரிகள் எடையையும் பருவமழை நேரத்தையும் துறைமுக கட்டணத்தையும் சிறிய கணக்குப் புத்தகங்களில் பதிவு செய்தனர். அசல் கையெழுத்துப் பிரதியின் ஓரங்களில் காப்பகப் பாதுகாப்புப் பணிகளால் செய்யப்பட்ட பழுதுபார்க்கும் அடையாளங்கள் காணப்படுகின்றன. இதற்கான சரியான காலவரையறை உறுதியாகத் தெரியவில்லை.",
+          "generatedAt": "2026-12-25T04:51:19.607Z"
         },
         "simple_explainer:te-IN": {
           "sampleId": "sample-manuscript",
@@ -576,8 +576,8 @@
           "languageId": "te-IN",
           "ttsLanguageCode": "te-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "ఈ కార్డులో మలబార్ ఓడరేవులను లోతట్టు గిల్డ్ పట్టణాలతో కలిపే తీరప్రాంత సుగంధ ద్రవ్యాలు మరియు పత్తి మార్గాల గురించి ఉంది. వ్యాపారులు బరువులు, రుతుపవనాల సమయాలు మరియు నౌకాశ్రయ సుంకాలను చిన్న లెడ్జర్లలో నమోదు చేశారు. అసలు చేతిరాత ప్రతులలోని అంచుల వద్ద ఆర్కైవల్ పరిరక్షణ వల్ల చేసిన మరమ్మత్తు గుర్తులు కనిపిస్తాయి. ఈ వివరాలు తప్ప మరే ఇతర తేదీలను నేను ఊహించలేదు కాబట్టి ఇందులో కొంత అనిశ్చితి ఉంది.",
-          "generatedAt": "2026-12-25T04:43:17.654Z"
+          "replyText": "మాలబార్ తీర ప్రాంతాల నుండి లోపలి గిల్డ్ పట్టణాలకు సుగంధ ద్రవ్యాలు మరియు పత్తి మార్గాలు కలిశాయి. వ్యాపారులు బరువులు, రుతుపవనాల సమయాలు మరియు నౌకాశ్రయ రుసుములను చిన్న లెడ్జర్లలో నమోదు చేశారు. అసలు చేతిరాత ప్రతి అంచులలో ఆర్కైవల్ పరిరక్షణ వల్ల జరిగిన మరమ్మత్తు గుర్తులు కనిపిస్తాయి. ఈ కార్డులో తేదీలు లేదా ఇతర వివరాలు ఏవీ ఖచ్చితంగా లేవు కాబట్టి కథలో వాటిని చేర్చలేము.",
+          "generatedAt": "2026-12-25T04:51:20.187Z"
         },
         "simple_explainer:kn-IN": {
           "sampleId": "sample-manuscript",
@@ -585,8 +585,8 @@
           "languageId": "kn-IN",
           "ttsLanguageCode": "kn-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "ಮುಂಬಯಿ ಬಂದರಿನ ವ್ಯಾಪಾರಿಗಳು ಕರಾವಳಿ ಮಸಾಲೆ ಮತ್ತು ಹತ್ತಿ ಮಾರ್ಗಗಳ ಮೂಲಕ ಮಲಬಾರ್ ಬಂದರುಗಳನ್ನು ಒಳನಾಡಿನ ಗಿಲ್ಡ್ ಪಟ್ಟಣಗಳೊಂದಿಗೆ ಸಂಪರ್ಕಿಸಿದರು. ಅವರು ತೂಕ, ಮುಂಗಾರು ಸಮಯ ಮತ್ತು ಬಂದರು ಶುಲ್ಕವನ್ನು ಚಿಕ್ಕ ಲೆಡ್ಜರ್‌ಗಳಲ್ಲಿ ದಾಖಲಿಸಿದರು. ಮೂಲ ಹಸ್ತಪ್ರತಿಯ ಅಂಚುಗಳಲ್ಲಿ ಆರ್ಕೈವಲ್ ಸಂರಕ್ಷಣೆಯಿಂದ ಆದ ದುರಸ್ತಿ ಗುರುತುಗಳು ಕಾಣಿಸುತ್ತವೆ. ಈ ಘಟನೆಗಳು ಯಾವ ಕಾಲಘಟ್ಟದಲ್ಲಿ ನಡೆದವು ಎಂಬ ಬಗ್ಗೆ ಖಚಿತ ಮಾಹಿತಿ ಇಲ್ಲ.",
-          "generatedAt": "2026-12-25T04:43:18.378Z"
+          "replyText": "ಮಲಬಾರ್ ಬಂದರುಗಳು ಮತ್ತು ಒಳನಾಡಿನ ವ್ಯಾಪಾರಿ ಪಟ್ಟಣಗಳ ನಡುವೆ ಕರಾವಳಿ ಮಸಾಲೆ ಮತ್ತು ಹತ್ತಿ ಮಾರ್ಗಗಳು ಸಂಪರ್ಕ ಕಲ್ಪಿಸಿದವು. ವ್ಯಾಪಾರಿಗಳು ತೂಕ, ಮುಂಗಾರು ಸಮಯ ಮತ್ತು ಬಂದರು ಸುಂಕಗಳನ್ನು ಸಣ್ಣ ಲೆಕ್ಕದ ಪುಸ್ತಕಗಳಲ್ಲಿ ದಾಖಲಿಸಿದರು. ಮೂಲ ಹಸ್ತಪ್ರತಿಯ ಅಂಚುಗಳಲ್ಲಿ ಆರ್ಕೈವ್ ಸಂರಕ್ಷಣೆಯಿಂದ ಮಾಡಿದ ದುರಸ್ತಿ ಗುರುತುಗಳು ಕಾಣಿಸುತ್ತವೆ. ಈ ವಿವರಗಳು ಮಾತ್ರ ಖಚಿತವಾಗಿವೆ, ಬೇರೆ ಯಾವುದೇ ದಿನಾಂಕಗಳನ್ನು ಊಹಿಸಲಾಗುವುದಿಲ್ಲ.",
+          "generatedAt": "2026-12-25T04:51:20.609Z"
         },
         "simple_explainer:ml-IN": {
           "sampleId": "sample-manuscript",
@@ -594,8 +594,8 @@
           "languageId": "ml-IN",
           "ttsLanguageCode": "ml-IN",
           "voicePreset": "roopa_hi_companion",
-          "replyText": "ഈ കാർഡിലെ വിവരങ്ങൾ വെച്ച് നോക്കുമ്പോൾ, മാലാബാർ തുറമുഖങ്ങളെ ഉൾനാടൻ വ്യാപാര നഗരങ്ങളുമായി ബന്ധിപ്പിക്കുന്ന തീരദേശ സുഗന്ധവ്യഞ്ജന, പരുത്തി പാതകൾ ഉണ്ടായിരുന്നു. വ്യാപാരികൾ ഭാരവും മൺസൂൺ സമയവും തുറമുഖ നികുതിയും ചെറിയ കണക്കുപുസ്തകങ്ങളിൽ രേഖപ്പെടുത്തി. യഥാർത്ഥ കൈയെഴുത്തുപ്രതിയുടെ അരികുകളിൽ ആർക്കൈവൽ സംരക്ഷണം നടത്തിയതിന്റെ കേടുപാടുകൾ അടയാളങ്ങൾ കാണാം. കൃത്യമായ തീയതികൾ ലഭ്യമല്ലാത്തതിനാൽ ഈ സംഭവങ്ങൾ എപ്പോൾ നടന്നു എന്ന് ഉറപ്പിക്കാൻ കഴിയില്ല.",
-          "generatedAt": "2026-12-25T04:43:19.157Z"
+          "replyText": "മാലബാർ തുറമുഖങ്ങളെ ഉൾനാടൻ ഗിൽഡ് പട്ടണങ്ങളുമായി ബന്ധിപ്പിക്കുന്ന തീരദേശ സുഗന്ധവ്യഞ്ജന, പരുത്തി പാതകൾ ഇവിടെ സജീവമാകുന്നു. വ്യാപാരികൾ ഭാരങ്ങളും കാലവർഷ സമയങ്ങളും തുറമുഖ നികുതികളും ഒതുക്കമുള്ള കണക്കുപുസ്തകങ്ങളിൽ രേഖപ്പെടുത്തുന്നു. യഥാർത്ഥ കൈയെഴുത്തുപ്രതിയുടെ അരികുകളിൽ ആർക്കൈവൽ സംരക്ഷണത്തിൽ നിന്നുള്ള അറ്റകുറ്റപ്പണി അടയാളങ്ങൾ കാണാം. കൃത്യമായ തീയതികൾ ഇവിടെ ഉറപ്പില്ല.",
+          "generatedAt": "2026-12-25T04:51:21.060Z"
         },
         "storyteller:en-IN": {
           "sampleId": "sample-manuscript",
@@ -603,9 +603,9 @@
           "languageId": "en-IN",
           "ttsLanguageCode": "en-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "Imagine a merchant seated in a Malabar port at dusk, unrolling a compact ledger as the monsoon wind stirs the harbour. Beside him, a trade routes map shows cotton and spice trails stretching inland to guild towns. He pauses to record weights, note the coming monsoon timing, and tally harbour dues with a careful hand. The original manuscript margins bear faint repair marks, whispering of archival conservation efforts long after the ink dried. These coastal connections carried more than cargo; they carried the rhythm of seasons and the trust of distant markets. The ledger closes, its pages holding the quiet weight of commerce shaped by wind and water.",
+          "replyText": "Imagine a merchant at a Malabar port, unrolling a compact ledger as the monsoon wind fills the sails. Beside him, the trade routes map traces how coastal spice and cotton journeys reached inland guild towns. He dips his stylus to record harbour dues and the weight of his cargo, his eyes glancing toward the horizon for the next monsoon timing. The original manuscript margins nearby bear faint repair marks, whispering of careful archival conservation that preserved these very pages. Every entry in that compact ledger speaks of connected lives along the coast, where commerce and memory travelled together.",
           "audioUrl": "/cache/audio/sample-manuscript_storyteller_en-IN.mp3",
-          "generatedAt": "2026-12-25T04:43:23.354Z"
+          "generatedAt": "2026-12-25T04:51:23.699Z"
         },
         "storyteller:hinglish": {
           "sampleId": "sample-manuscript",
@@ -613,9 +613,9 @@
           "languageId": "hinglish",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "कल्पना कीजिए एक प्राचीन folio की, जहां Coastal spice और cotton routes ने Malabar ports को inland guild towns से जोड़ा। Merchants अपनी compact ledgers में हर weight, monsoon timings और harbour dues को सावधानी से दर्ज करते थे। Imagine कीजिए उनके हाथों की गति, जो लहरों और मौसम के बीच इन accounts को संभालते थे। Original manuscript margins पर archival conservation के repair marks अब भी मौजूद हैं, जो इस यात्रा की गवाही देते हैं। ये ledgers सिर्फ billing line items नहीं, बल्कि एक जीवंत trade network की कहानी सुनाते हैं।",
+          "replyText": "Malabar ports से inland guild towns तक, coastal spice और cotton routes एक जीवंत artery की तरह बहते थे। Merchants अपने compact ledgers में हर वजन, monsoon timings, और harbour dues को बड़ी सावधानी से दर्ज करते थे। Imagine... एक व्यस्त harbour पर हवा में मसालों की खुशबू तैर रही है और ledger के पन्नों पर स्याही सूख रही है। Original manuscript margins पर archival conservation की repair marks आज भी उन पुराने दिनों की गवाही देती हैं। ये निशान बताते हैं कि कितनी पीढ़ियों ने इस ऐतिहासिक record को सहेजने की कोशिश की। ये trade routes सिर्फ व्यापार नहीं, बल्कि एक समृद्ध विरासत का हिस्सा थे।",
           "audioUrl": "/cache/audio/sample-manuscript_storyteller_hinglish.mp3",
-          "generatedAt": "2026-12-25T04:43:26.770Z"
+          "generatedAt": "2026-12-25T04:51:27.522Z"
         },
         "storyteller:hi-IN": {
           "sampleId": "sample-manuscript",
@@ -623,9 +623,9 @@
           "languageId": "hi-IN",
           "ttsLanguageCode": "hi-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "मालाबार के बंदरगाहों से लेकर अंदरूनी गिल्ड शहरों तक तटीय मसाला और कपास के रास्ते व्यापार को जोड़ते थे। कल्पना कीजिए, एक व्यापारी अपने छोटे खाते में वजन, मानसून के समय और बंदरगाह के शुल्क को दर्ज कर रहा है। मूल पांडुलिपि के किनारों पर संरक्षण के दौरान मरम्मत के निशान दिखाई देते हैं। ये निशान बताते हैं कि पुराने कागजों को पीढ़ियों तक सुरक्षित रखने के लिए बार-बार देखभाल की गई। व्यापारी के ये संक्षिप्त खाते केवल आंकड़े नहीं, बल्कि उस समय की व्यापारिक लय की गवाही हैं।",
+          "replyText": "कल्पना कीजिए कि मालabar के समुद्री बंदरगाहों से मसालों और कपास की गंध हवा में तैर रही है। ये तटीय मार्ग अंतर्देशीय गिल्ड शहरों तक जुड़े हुए थे। व्यापारी अपने छोटे लेजर में वजन, मानसून के समय और बंदरगाह शुल्क को सावधानी से दर्ज करते थे। मूल पांडुलिपि के हाशिये पर संरक्षण के निशान दिखाई देते हैं। शायद किसी पुराने पाठक ने वहां मरम्मत के निशान छोड़े होंगे। ये निशान बताते हैं कि कैसे पीढ़ियों ने इस ज्ञान को सुरक्षित रखा। व्यापार की यह कहानी केवल संख्याओं की नहीं, बल्कि मानवीय मेहनत और प्रकृति के चक्र की भी है।",
           "audioUrl": "/cache/audio/sample-manuscript_storyteller_hi-IN.mp3",
-          "generatedAt": "2026-12-25T04:43:30.977Z"
+          "generatedAt": "2026-12-25T04:51:31.050Z"
         },
         "storyteller:ta-IN": {
           "sampleId": "sample-manuscript",
@@ -633,9 +633,9 @@
           "languageId": "ta-IN",
           "ttsLanguageCode": "ta-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "கடலோர மிளகு மற்றும் பருத்தி வழித்தடங்கள் மலபார் துறைமுகங்களை உள்நாட்டுத் தொழில் நகரங்களுடன் இணைத்தன. வியாபாரிகள் எடை, பருவமழை காலங்கள் மற்றும் துறைமுக வரிகளைச் சுருக்கமான கணக்குப் புத்தகங்களில் பதிவு செய்தனர். அசல் கையெழுத்துப் பிரதியின் விளிம்புகளில் காப்பகப் பாதுகாப்பிலிருந்து வந்த பழுதுபார்க்கும் அடையாளங்கள் காணப்படுகின்றன. கற்பனை செய்து பாருங்கள், ஒரு வியாபாரி தனது சுருக்கமான கணக்குப் புத்தகத்தில் ஈரப்பதமான மாலைக் காற்றை எதிர்கொண்டு எண்களைக் கிறுக்குகிறார். மழையின் சத்தம் துறைமுகக் கட்டணங்களை அவருக்கு நினைவூட்டுகிறது. அந்தப் பழமையான விளிம்புகளில் உள்ள பழுதுபார்க்கும் தழும்புகள் பல தலைமுறை வணிகர்களின் தொடர்ச்சியான பயணத்தை மௌனமாகச் சான்றளிக்கின்றன. இது வெறும் வணிகக் கணக்கு அல்ல, கடல் கடந்த கலாச்சாரப் பரிமாற்றத்தின் உயிருள்ள சாட்சி.",
+          "replyText": "கடலோர மசாலா மற்றும் பருத்தி பாதைகள் மலபார் துறைமுகங்களை உள்நாட்டு வணிக நகரங்களுடன் இணைத்தன. வியாபாரிகள் எடை, பருவமழை நேரங்கள் மற்றும் துறைமுக கட்டணங்களை சிறிய கணக்குப் புத்தகங்களில் பதிவு செய்தனர். அசல் கையெழுத்துப் பிரதி விளிம்புகளில் காப்பகப் பாதுகாப்பிலிருந்து வந்த பழுதுபார்க்கும் அடையாளங்கள் தெரிகின்றன. கற்பனை செய்து பாருங்கள், ஒரு வியாபாரி மழைக் காலத்திற்கு முன் தனது கணக்குப் புத்தகத்தை மூடி, துறைமுகக் கட்டணத்தை கவனமாகச் சரிபார்த்து, அடுத்த பயணத்திற்குத் தயாரானார். அந்தப் புத்தகத்தின் விளிம்புகளில் உள்ள பழைய தழும்புகள், பல நூற்றாண்டுகளாக அந்தப் பாதைகள் எவ்வளவு சுறுசுறுப்பாக இருந்தன என்பதை நமக்குச் சொல்கின்றன. இந்தச் சிறிய குறிப்புகள் மூலம் கடந்த கால வணிக உலகின் வாழ்வை நாம் உணர முடிகிறது.",
           "audioUrl": "/cache/audio/sample-manuscript_storyteller_ta-IN.mp3",
-          "generatedAt": "2026-12-25T04:43:34.973Z"
+          "generatedAt": "2026-12-25T04:51:34.772Z"
         },
         "storyteller:te-IN": {
           "sampleId": "sample-manuscript",
@@ -643,9 +643,9 @@
           "languageId": "te-IN",
           "ttsLanguageCode": "te-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "మాలబార్ తీరప్రాంత ఓడరేవులు మరియు లోతట్టు గిల్డ్ పట్టణాలు కలిపే వాణిజ్య మార్గాలు ఒకప్పుడు బియ్యం మరియు పత్తితో సందడిగా ఉండేవి. వ్యాపారులు బరువులు, రుతుపవనాల సమయాలు మరియు నౌకాశ్రయ రుసుములను చిన్న లెడ్జర్లలో ఖచ్చితంగా నమోదు చేసేవారు. అసలు చేతిరాత ప్రతులలోని అంచుల వద్ద కనిపించే మరమ్మత్తు గుర్తులు ఆర్కైవల్ పరిరక్షణ ప్రయత్నాలను ప్రతిబింబిస్తాయి. ఊహించండి, ఒక వ్యాపారి ఆకుల మధ్య కూర్చుని, వర్షాకాలపు గాలుల వేగాన్ని తన రికార్డులలో రాసుకుంటున్న దృశ్యం ఆ పాత కాగితాలపై ఇంకా నిలిచి ఉంది. ఈ మార్గాలు కేవలం సరుకుల ప్రయాణానికే కాకుండా, తరతరాల వాణిజ్య జ్ఞాపకాలను కూడా మోసుకొచ్చాయి.",
+          "replyText": "మాలబార్ తీరప్రాంత ఓడరేవులను లోతట్టు గిల్డ్ పట్టణాలతో అనుసంధానం చేస్తూ, తీరప్రాంత మసాలా దినుసులు మరియు పత్తి మార్గాలు ఒకప్పుడు సజీవంగా ఉండేవి. వ్యాపారులు బరువులు, రుతుపవనాల సమయాలను మరియు నౌకాశ్రయ సుంకాలను చిన్న లెక్కల పుస్తకాలలో నమోదు చేసేవారు. అసలు రాతప్రతి అంచులలో ఆర్కైవల్ పరిరక్షణ వల్ల ఏర్పడిన మరమ్మత్తు గుర్తులు కనిపిస్తాయి. ఊహించుకోండి, ఒకప్పుడు ఒక వ్యాపారి ఆయా రుతుపవనాల సమయాలను బేరీజు వేస్తూ తన తోటి వారితో ఈ మార్గాల గుండా ప్రయాణిస్తూ ఉండి ఉంటాడు. ఆ గిల్డ్ పట్టణాల మధ్య జరిగిన వాణిజ్యం ఈ చిన్న పుస్తకాల ద్వారానే చరిత్రగా మారింది.",
           "audioUrl": "/cache/audio/sample-manuscript_storyteller_te-IN.mp3",
-          "generatedAt": "2026-12-25T04:43:39.480Z"
+          "generatedAt": "2026-12-25T04:51:38.671Z"
         },
         "storyteller:kn-IN": {
           "sampleId": "sample-manuscript",
@@ -653,9 +653,9 @@
           "languageId": "kn-IN",
           "ttsLanguageCode": "kn-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "ಮಾಲಬಾರ್ ಬಂದರುಗಳನ್ನು ಒಳನಾಡಿನ ಗಿಲ್ಡ್ ಪಟ್ಟಣಗಳೊಂದಿಗೆ ಕರಾವಳಿ ಮಸಾಲೆ ಮತ್ತು ಹತ್ತಿ ಮಾರ್ಗಗಳು ಬೆಸೆಯುತ್ತಿದ್ದವು. ವ್ಯಾಪಾರಿಗಳು ತಮ್ಮ ಚೊಕ್ಕದಾದ ಲೆಡ್ಜರ್‌ಗಳಲ್ಲಿ ತೂಕ, ಮುಂಗಾರು ಸಮಯ ಮತ್ತು ಬಂದರು ಸುಂಕಗಳನ್ನು ದಾಖಲಿಸುತ್ತಿದ್ದರು. ಕಲ್ಪನೆ ಮಾಡಿ, ಆ ವ್ಯಾಪಾರಿಗಳು ತಮ್ಮ ಹಡಗುಗಳೊಂದಿಗೆ ಬಂದರು ಬಳಿ ನಿಂತು ಈ ಅಂಕಿಅಂಶಗಳನ್ನು ಗೀಚುತ್ತಿದ್ದರು. ಮೂಲ ಹಸ್ತಪ್ರತಿಯ ಅಂಚುಗಳಲ್ಲಿ ಆರ್ಕೈವಲ್ ಸಂರಕ್ಷಣೆಯಿಂದಾದ ದುರಸ್ತಿ ಗುರುತುಗಳು ಕಾಣಿಸುತ್ತವೆ. ಈ ದಾಖಲೆಗಳು ಆ ಕಾಲದ ವಾಣಿಜ್ಯದ ಜೀವಂತ ಉಸಿರಾಗಿವೆ.",
+          "replyText": "ಕಡಲ ತೀರದ ಮಸಾಲೆ ಮತ್ತು ಹತ್ತಿ ಮಾರ್ಗಗಳು ಮಲಬಾರ್ ಬಂದರುಗಳನ್ನು ಒಳನಾಡಿನ ವ್ಯಾಪಾರಿ ಪಟ್ಟಣಗಳೊಂದಿಗೆ ಬೆಸೆಯುತ್ತಿದ್ದವು. ವ್ಯಾಪಾರಿಗಳು ತೂಕ, ಮುಂಗಾರು ಸಮಯ ಮತ್ತು ಬಂದರು ಸುಂಕಗಳನ್ನು ಚಿಕ್ಕ ಲೆಕ್ಕದ ಪುಸ್ತಕಗಳಲ್ಲಿ ದಾಖಲಿಸುತ್ತಿದ್ದರು. ಮೂಲ ಹಸ್ತಪ್ರತಿಯ ಅಂಚುಗಳಲ್ಲಿ ಆರ್ಕೈವಲ್ ಸಂರಕ್ಷಣೆಯಿಂದ ಮಾಡಿದ ರಿಪೇರಿ ಗುರುತುಗಳು ಕಾಣಿಸುತ್ತವೆ. ಕಾಲಿಟ್ಟ ಹಡಗಿನ ಡೆಕ್ ಮೇಲೆ ನಿಂತು, ವ್ಯಾಪಾರಿ ತನ್ನ ಲೆಕ್ಕದ ಪುಸ್ತಕವನ್ನು ತೆರೆಯುತ್ತಿದ್ದಾನೆ ಎಂದು ಕಲ್ಪಿಸಿಕೊಳ್ಳಿ. ಗಾಳಿಯಲ್ಲಿ ಉಪ್ಪಿನಂಶ ಮತ್ತು ಜಾಯಿಕಾಯಿ ಪರಿಮಳ ತುಂಬಿದೆ. ಮುಂಗಾರು ಮಳೆಯ ಮೊದಲು ಸರಕುಗಳು ಸುರಕ್ಷಿತವಾಗಿ ತಲುಪಲು ಅವನು ಸಮಯ ಮತ್ತು ತೂಕವನ್ನು ಎಚ್ಚರಿಕೆಯಿಂದ ಬರೆದಿಡುತ್ತಾನೆ. ಆ ಹಳೆಯ ಅಂಚುಗಳಲ್ಲಿ ಸಂರಕ್ಷಣಾ ಕಾರ್ಯದ ಗುರುತುಗಳು ಇಂದಿಗೂ ಇತಿಹಾಸದ ಪಯಣವನ್ನು ಸಾರುತ್ತವೆ.",
           "audioUrl": "/cache/audio/sample-manuscript_storyteller_kn-IN.mp3",
-          "generatedAt": "2026-12-25T04:43:42.910Z"
+          "generatedAt": "2026-12-25T04:51:42.496Z"
         },
         "storyteller:ml-IN": {
           "sampleId": "sample-manuscript",
@@ -663,9 +663,9 @@
           "languageId": "ml-IN",
           "ttsLanguageCode": "ml-IN",
           "voicePreset": "dev_en_conversational",
-          "replyText": "മാലബാർ തുറമുഖങ്ങളെ ഉൾനാടൻ ഗിൽഡ് നഗരങ്ങളുമായി ബന്ധിപ്പിച്ചിരുന്ന തീരദേശ സുഗന്ധവ്യഞ്ജന, പരുത്തി റൂട്ടുകളിലൂടെയുള്ള യാത്രകൾ ഒന്ന് സങ്കൽപ്പിക്കുക. വ്യാപാരികൾ തങ്ങളുടെ ചെറിയ ലെഡ്ജറുകളിൽ സാധനങ്ങളുടെ ഭാരവും കാലവർഷത്തിന്റെ സമയവും തുറമുഖ നികുതികളും കൃത്യമായി രേഖപ്പെടുത്തിയിരുന്നു. യഥാർത്ഥ കൈയെഴുത്തുപ്രതിയുടെ അരികുകൾ നോക്കുമ്പോൾ ആർക്കൈവൽ സംരക്ഷണത്തിന്റെ കേടുപാടുകൾ തീർത്ത അടയാളങ്ങൾ നമുക്ക് കാണാം. ഈ രേഖകൾ പഴയ കാലത്തെ കച്ചവടത്തിന്റെ സ്പന്ദനം ഇന്നും നിലനിർത്തുന്നു. ഈ വിവരങ്ങൾ കാർഡിൽ നിന്നുള്ളവയാണ്, എന്നാൽ ഇതിലെ കൃത്യമായ വർഷങ്ങളോ പേരുകളോ ഉറപ്പില്ല.",
+          "replyText": "മാലബാർ തുറമുഖങ്ങളെയും ഉൾനാടൻ ഗിൽഡ് പട്ടണങ്ങളെയും ബന്ധിപ്പിച്ചിരുന്ന തീരദേശ സുഗന്ധവ്യഞ്ജന-പരുത്തി പാതകൾ ഒരുകാലത്ത് സജീവമായിരുന്നു. കച്ചവടക്കാർ തങ്ങളുടെ ചെറിയ ലെഡ്ജറുകളിൽ സാധനങ്ങളുടെ ഭാരവും കാലവർഷം എത്തുന്ന സമയവും തുറമുഖ നികുതികളും കൃത്യമായി രേഖപ്പെടുത്തിയിരുന്നു. ആ പഴയ കൈയെഴുത്തുപ്രതികളുടെ അരികുകളിൽ ആർക്കൈവൽ സംരക്ഷണത്തിനായി നടത്തിയ അറ്റകുറ്റപ്പണികളുടെ അടയാളങ്ങൾ ഇന്നും കാണാം. കപ്പലുകൾ തിരമാലകളിലൂടെ സഞ്ചരിക്കുമ്പോൾ ഇത്തരം കണക്കുപുസ്തകങ്ങൾ കച്ചവടക്കാരുടെ വിശ്വസ്ത കൂട്ടാളിയായിരുന്നുവെന്ന് നമുക്ക് ഊഹിക്കാം. ഈ രേഖകൾ പഴയ വ്യാപാര ശൃംഖലകളുടെ ഓർമ്മകൾ ഇന്നും കാത്തുസൂക്ഷിക്കുന്നു.",
           "audioUrl": "/cache/audio/sample-manuscript_storyteller_ml-IN.mp3",
-          "generatedAt": "2026-12-25T04:43:46.744Z"
+          "generatedAt": "2026-12-25T04:51:45.834Z"
         }
       }
     }
