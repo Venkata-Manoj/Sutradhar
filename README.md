@@ -51,15 +51,15 @@ Note: Set `DEMO_PASSCODE` in `.env.local` before sharing a temporary URL so anon
 | **Sarvam Vision** | `POST /doc-ai/v1/job/parse` (create/poll/results) | On-demand OCR/document parsing on new/changed uploads (SHA-256 cached per session) |
 | **Sarvam Prism** | `POST /v2/systemone` (`sarvam-prism`) | Optional automatic routing (priority 4 only) and async non-blocking post-turn evaluation |
 | **Sarvam 105B** | `POST /v2/chat/completions` (`sarvam-105b-conversations`) | One primary SSE streaming generation call per turn with full cross-persona context |
-| **Sarvam's Latest TTS model** | `POST /text-to-speech/stream` | Sentence-chunked (`<= 480` chars) HTTP audio synthesis with FIFO concurrency lock |
+| **Bulbul (`bulbul:v4-pro`)** | `POST /text-to-speech/stream` | Sentence-chunked (`<= 480` chars) HTTP audio synthesis with FIFO concurrency lock |
 
 ---
 
 ## Versioned Persona Configuration (`config/personas.ts`, `lib/personas-meta.ts`)
 
-All three personas are defined as versioned configuration (`v1.0.0`) with allowlisted design tokens (`accentColor`, `accentBg`, `accentBorder`, `accentText`, `fontScale`, `spacingDensity`, `contrastMode`), system instructions, constraints, few-shot examples, verified voice presets for Sarvam's Latest TTS model, and Prism evaluation rubrics. Models cannot inject arbitrary CSS, HTML, component code, or override the server's chosen persona or voice.
+All three personas are defined as versioned configuration (`v1.0.0`) with allowlisted design tokens (`accentColor`, `accentBg`, `accentBorder`, `accentText`, `fontScale`, `spacingDensity`, `contrastMode`), system instructions, constraints, few-shot examples, verified Bulbul (`bulbul:v4-pro`) voice presets, and Prism evaluation rubrics. Models cannot inject arbitrary CSS, HTML, component code, or override the server's chosen persona or voice.
 
-| Persona | ID | Voice (Sarvam's Latest TTS model) | Allowlisted Theme |
+| Persona | ID | Voice (Bulbul `bulbul:v4-pro`) | Allowlisted Theme |
 | --- | --- | --- | --- |
 | **Expert Guide** | `expert_guide` | `ashok_hi_news` | Blue · normal scale · tight · high contrast |
 | **Simple Explainer** | `simple_explainer` | `roopa_hi_companion` | Emerald · comfortable · relaxed · high contrast |
@@ -76,7 +76,7 @@ All three personas are defined as versioned configuration (`v1.0.0`) with allowl
 
 ## Verified Languages (`lib/languages.ts`)
 
-Only configured languages live-verified on Sarvam's Latest TTS model (`HTTP 200`, `x-tts-warnings: none`) across all 3 persona speakers are exposed in the UI:
+Only configured languages live-verified on Bulbul (`bulbul:v4-pro`, `HTTP 200`, `x-tts-warnings: none`) across all 3 persona speakers are exposed in the UI:
 
 - `en-IN`: English
 - `hinglish`: Hinglish (Devanagari Hindi + English nouns, `hi-IN` TTS)

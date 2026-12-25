@@ -23,6 +23,8 @@ export interface TracePanelProps {
   visionUncertainty: string[];
   stats: TurnLatencyStats | null;
   ttsStatus: string;
+  sttLatencyMs?: number | null;
+  translateLatencyMs?: number | null;
   evaluation: EvaluationResult | null;
 }
 
@@ -48,6 +50,8 @@ export function TracePanel({
   visionUncertainty,
   stats,
   ttsStatus,
+  sttLatencyMs,
+  translateLatencyMs,
   evaluation,
 }: TracePanelProps) {
   const [open, setOpen] = useState(false);
@@ -176,6 +180,32 @@ export function TracePanel({
                   <dd>{stats?.totalMs !== undefined ? `${stats.totalMs} ms` : "N/A"}</dd>
                 </div>
               </dl>
+            </div>
+          </div>
+
+          <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[#fcfbf9] px-3 py-2 text-[11px]">
+            <p className="mb-1.5 font-semibold text-[var(--ink-secondary)]">
+              Sarvam Products Active
+            </p>
+            <div className="flex flex-wrap gap-1.5 font-mono-data text-[10px]">
+              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+                Document AI ({visualContextUsed ? visionStatus : "standby"})
+              </span>
+              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+                Prism ({evaluation?.status === "completed" ? `${evaluation.latencyMs}ms` : routing?.source === "prism_auto" ? "routed" : "standby"})
+              </span>
+              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+                Sarvam 105B ({modelName || "sarvam-105b-conversations"})
+              </span>
+              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+                Bulbul (bulbul:v4-pro · {ttsStatus})
+              </span>
+              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+                Saaras (saaras:v4 · {typeof sttLatencyMs === "number" ? `${sttLatencyMs}ms` : "standby"})
+              </span>
+              <span className="rounded-full border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[var(--ink-primary)]">
+                Mayura (mayura:v1 · {typeof translateLatencyMs === "number" ? `${translateLatencyMs}ms` : "standby"})
+              </span>
             </div>
           </div>
 

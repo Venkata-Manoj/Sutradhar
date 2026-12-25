@@ -43,11 +43,11 @@ const PIPELINE_STAGES = [
     Icon: SparkReasonIcon,
   },
   {
-    name: "Sarvam's Latest TTS model + Eval",
+    name: "Bulbul (bulbul:v4-pro) + Eval",
     role: "Ordered Audio & Check",
     detail:
       "Plays sentence chunks in order and changes voices only between replies. Falls back to text on errors. Prism evaluation runs asynchronously.",
-    metric: "/api/tts /api/evaluate",
+    metric: "bulbul:v4-pro /api/evaluate",
     Icon: VolumeIcon,
   },
 ];
@@ -66,7 +66,7 @@ const ARCHITECTURE_LAYERS = [
     layer: "Versioned Personas",
     tech: "config/personas.ts (v1.0.0)",
     responsibility:
-      "Three versioned configs store instructions, constraints, style examples, voices for Sarvam's Latest TTS model, allowlisted theme tokens, and Prism rubrics.",
+      "Three versioned configs store instructions, constraints, style examples, Bulbul (bulbul:v4-pro) voices, allowlisted theme tokens, and Prism rubrics.",
   },
   {
     layer: "Priority Routing",
@@ -267,8 +267,8 @@ export default function HomePage() {
               Three versioned personas
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]">
-              Stored as config (v1.0.0) with allowlisted colors, typography scale, voice presets for
-              Sarvam&apos;s Latest TTS model, and Prism evaluation rubrics. Models cannot inject CSS or UI code.
+              Stored as config (v1.0.0) with allowlisted colors, typography scale, Bulbul
+              (bulbul:v4-pro) voice presets, and Prism evaluation rubrics. Models cannot inject CSS or UI code.
             </p>
           </div>
 
@@ -388,7 +388,7 @@ export default function HomePage() {
             <Link href="/ai-ethics" className="hover:text-[var(--ink-primary)] hover:underline">
               AI Ethics &amp; Limitations
             </Link>
-            <span>Sarvam Vision, Prism, 105B, and Sarvam&apos;s Latest TTS model</span>
+            <span>Document AI, Prism, Sarvam 105B, Bulbul v4 Pro, Saaras v4, Mayura v1</span>
           </div>
         </div>
       </footer>

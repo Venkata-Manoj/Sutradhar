@@ -45,9 +45,10 @@ export default function PrivacyPage() {
             signatures (PNG, JPEG, WebP, or PDF), hashed with SHA-256 to avoid duplicate processing,
             and sent from our server to Sarvam Vision Document AI for text extraction. When you ask
             a question, your message, extracted text, and recent conversation turns are sent to
-            Sarvam 105B. If voice output is enabled, the reply text is sent to Sarvam&apos;s Latest
-            TTS model to produce audio. Asynchronous quality checks send the turn text and active
-            persona rubric to Sarvam Prism.
+            Sarvam 105B. If you use voice input, your recording is sent to Saaras for transcription.
+            If you translate extracted text, it is sent to Mayura. If voice output is enabled, the
+            reply text is sent to Bulbul (bulbul:v4-pro) to produce audio. Asynchronous quality
+            checks send the turn text and active persona rubric to Sarvam Prism.
           </p>
         </section>
 

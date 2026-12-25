@@ -1,4 +1,4 @@
-const MAX_TTS_CHARS = 480; // Hard API cap on Sarvam's Latest TTS model is 500 chars incl. tags; leave safety margin
+const MAX_TTS_CHARS = 480; // Hard Bulbul (bulbul:v4-pro) API cap is 500 chars incl. tags; leave safety margin
 
 const VALID_EMOTION_TAGS = new Set([
   "happy",
@@ -15,7 +15,7 @@ const VALID_SOUND_TAGS = new Set(["LAUGH", "CRY", "SIGH", "COUGH"]);
 
 /**
  * Removes unsupported markup (Markdown, HTML, SSML, unknown bracket/angle tags)
- * so Sarvam's latest TTS model does not read stray formatting aloud.
+ * so Bulbul (bulbul:v4-pro) does not read stray formatting aloud.
  * Preserves only the 12 documented English emotion/sound tags.
  */
 export function sanitizeTextForTts(raw: string): string {

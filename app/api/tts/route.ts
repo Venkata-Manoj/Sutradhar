@@ -21,7 +21,7 @@ interface TtsLockState {
   depth: number;
 }
 
-// Bounded FIFO lock to respect subscription concurrency limits on Sarvam's Latest TTS model
+// Bounded FIFO lock to respect subscription concurrency limits on Bulbul (bulbul:v4-pro)
 const globalForTtsLock = globalThis as unknown as { __omniTtsLock?: TtsLockState };
 const lockState: TtsLockState = globalForTtsLock.__omniTtsLock ?? {
   queue: Promise.resolve(),

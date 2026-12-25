@@ -72,7 +72,7 @@ async function run() {
   console.log(`[105B]  status=${chatRes.status} latency=${chatMs}ms body=${chatText.slice(0, 300)}`);
   if (!chatRes.ok) allOk = false;
 
-  // 3. Sarvam's Latest TTS model
+  // 3. Bulbul (bulbul:v4-pro)
   const ttsStart = Date.now();
   const ttsController = new AbortController();
   const ttsTimer = setTimeout(() => ttsController.abort(), 90000);

@@ -7,7 +7,7 @@ import type {
 } from "@/lib/types";
 
 export interface VoicePreset {
-  /** Verified speaker ID compatible with Sarvam's Latest TTS model. */
+  /** Verified speaker ID compatible with Bulbul (bulbul:v4-pro). */
   speaker: string;
   languageCode: string;
   pace?: number;
@@ -51,7 +51,7 @@ export const PERSONA_CONFIGS: Record<PersonaId, PersonaConfig> = {
     chatModel: "sarvam-105b-conversations",
     temperature: 0.25,
     maxTokens: 420,
-    ttsModelLabel: "Sarvam's Latest TTS model",
+    ttsModelLabel: "Bulbul (bulbul:v4-pro)",
     voicePreset: {
       speaker: "ashok_hi_news",
       languageCode: "en-IN",
@@ -98,7 +98,7 @@ export const PERSONA_CONFIGS: Record<PersonaId, PersonaConfig> = {
     chatModel: "sarvam-105b-conversations",
     temperature: 0.35,
     maxTokens: 280,
-    ttsModelLabel: "Sarvam's Latest TTS model",
+    ttsModelLabel: "Bulbul (bulbul:v4-pro)",
     voicePreset: {
       speaker: "roopa_hi_companion",
       languageCode: "en-IN",
@@ -145,7 +145,7 @@ export const PERSONA_CONFIGS: Record<PersonaId, PersonaConfig> = {
     chatModel: "sarvam-105b-conversations",
     temperature: 0.68,
     maxTokens: 380,
-    ttsModelLabel: "Sarvam's Latest TTS model",
+    ttsModelLabel: "Bulbul (bulbul:v4-pro)",
     voicePreset: {
       speaker: "dev_en_conversational",
       languageCode: "en-IN",

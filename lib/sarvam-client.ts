@@ -388,7 +388,7 @@ export async function callChatCompletionStream(params: {
 }
 
 // ---------------------------------------------------------------------------
-// Sarvam's Latest TTS model: HTTP Stream (POST /text-to-speech/stream)
+// Bulbul (bulbul:v4-pro): HTTP Stream (POST /text-to-speech/stream)
 // ---------------------------------------------------------------------------
 
 export async function callLatestTtsStream(params: {
@@ -412,7 +412,6 @@ export async function callLatestTtsStream(params: {
   if (typeof params.pitch === "number") body.pitch = params.pitch;
   if (typeof params.loudness === "number") body.loudness = params.loudness;
 
-  // Per docs: timeout above 60s (90s recommended) for Sarvam's latest TTS model
   const res = await sarvamFetch(
     "/text-to-speech/stream",
     {
@@ -424,8 +423,142 @@ export async function callLatestTtsStream(params: {
   );
 
   if (!res.ok) {
-    throw new Error(`Sarvam's Latest TTS model failed (HTTP ${res.status}).`);
+    throw new Error(`Bulbul TTS (bulbul:v4-pro) failed (HTTP ${res.status}).`);
   }
 
   return res;
+}
+
+// ---------------------------------------------------------------------------
+// Saaras (saaras:v4): Speech-to-Text (POST /speech-to-text)
+// ---------------------------------------------------------------------------
+
+export async function callSaarasStt(params: {
+  file: Blob;
+  fileName: string;
+  languageCode?: string;
+  mode?: "transcribe" | "translate" | "verbatim" | "translit" | "codemix";
+  signal?: AbortSignal;
+}): Promise<{ transcript: string; languageCode?: string; latencyMs: number }> {
+  const start = Date.now();
+  const form = new FormData();
+  form.append("file", params.file, params.fileName);
+  form.append("model", "saaras:v4");
+  if (params.languageCode && params.languageCode !== "unknown") {
+    form.append("language_code", params.languageCode);
+  } else {
+    form.append("language_code", "unknown");
+  }
+  form.append("mode", params.mode ?? "transcribe");
+
+  const res = await sarvamFetch(
+    "/speech-to-text",
+    { method: "POST", body: form },
+    { retries: 1, timeoutMs: 30_000, signal: params.signal }
+  );
+
+  if (!res.ok) {
+    throw new Error(`Saaras STT (saaras:v4) failed (HTTP ${res.status}).`);
+  }
+
+  const data = (await res.json()) as {
+    transcript?: string;
+    language_code?: string;
+  };
+  return {
+    transcript: (data.transcript || "").trim(),
+    languageCode: data.language_code,
+    latencyMs: Date.now() - start,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Mayura (mayura:v1): Text Translation (POST /translate)
+// Max 1,000 characters per request; chunks longer text safely on sentences.
+// ---------------------------------------------------------------------------
+
+function chunkForMayura(text: string, maxChars = 900): string[] {
+  const clean = text.trim();
+  if (!clean) return [];
+  if (clean.length <= maxChars) return [clean];
+
+  const sentences = clean.split(/(?<=[.!?।\n])\s+/);
+  const chunks: string[] = [];
+  let current = "";
+  for (const s of sentences) {
+    if (!s) continue;
+    if (s.length > maxChars) {
+      if (current) {
+        chunks.push(current);
+        current = "";
+      }
+      for (let i = 0; i < s.length; i += maxChars) {
+        chunks.push(s.slice(i, i + maxChars));
+      }
+      continue;
+    }
+    const candidate = current ? `${current} ${s}` : s;
+    if (candidate.length <= maxChars) {
+      current = candidate;
+    } else {
+      chunks.push(current);
+      current = s;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+export async function callMayuraTranslate(params: {
+  text: string;
+  sourceLanguageCode?: string;
+  targetLanguageCode: string;
+  mode?: "formal" | "modern-colloquial" | "classic-colloquial" | "code-mixed";
+  signal?: AbortSignal;
+}): Promise<{ translatedText: string; sourceLanguageCode?: string; latencyMs: number }> {
+  const start = Date.now();
+  const chunks = chunkForMayura(params.text, 900);
+  if (chunks.length === 0) {
+    return { translatedText: "", latencyMs: 0 };
+  }
+
+  const out: string[] = [];
+  let detectedSource: string | undefined;
+
+  for (const chunk of chunks) {
+    const res = await sarvamFetch(
+      "/translate",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input: chunk,
+          source_language_code: params.sourceLanguageCode || "auto",
+          target_language_code: params.targetLanguageCode,
+          model: "mayura:v1",
+          mode: params.mode ?? "formal",
+        }),
+      },
+      { retries: 1, timeoutMs: 20_000, signal: params.signal }
+    );
+
+    if (!res.ok) {
+      throw new Error(`Mayura Translate (mayura:v1) failed (HTTP ${res.status}).`);
+    }
+
+    const data = (await res.json()) as {
+      translated_text?: string;
+      source_language_code?: string;
+    };
+    if (!detectedSource && data.source_language_code) {
+      detectedSource = data.source_language_code;
+    }
+    out.push((data.translated_text || "").trim());
+  }
+
+  return {
+    translatedText: out.filter(Boolean).join(" ").trim(),
+    sourceLanguageCode: detectedSource,
+    latencyMs: Date.now() - start,
+  };
 }

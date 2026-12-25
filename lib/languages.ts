@@ -2,11 +2,11 @@ export interface OutputLanguageOption {
   id: string;
   label: string;
   nativeLabel: string;
-  /** BCP-47 code sent to Sarvam's Latest TTS model. */
+  /** BCP-47 code sent to Bulbul (bulbul:v4-pro). */
   ttsLanguageCode: string;
   /** Strong instruction appended to the system prompt when explicitly selected. */
   promptInstruction: string;
-  /** Verified live with Sarvam's Latest TTS model during this upgrade. */
+  /** Verified live with Bulbul (bulbul:v4-pro) during this upgrade. */
   verified: boolean;
   /** Keywords to detect explicit user language requests in text. */
   requestAliases: string[];
@@ -14,7 +14,7 @@ export interface OutputLanguageOption {
 
 /**
  * Only configured and live-verified languages are exposed in the UI selector.
- * Verified via POST /text-to-speech/stream (Sarvam's Latest TTS model, warn=none).
+ * Verified via POST /text-to-speech/stream (bulbul:v4-pro, warn=none).
  */
 export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
   {

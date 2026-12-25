@@ -59,7 +59,7 @@ const NODES: StageNode[] = [
   {
     id: "voice",
     label: "Voice",
-    title: "Sarvam's Latest TTS model (Speech)",
+    title: "Bulbul (bulbul:v4-pro)",
     stat: "7 languages",
     detail: "Plays ordered chunks in English, Hinglish, Hindi, Tamil, Telugu, Kannada, and Malayalam.",
     color: "#C94A17",
@@ -82,7 +82,7 @@ export function InteractiveGateway() {
         fill="none"
         className="h-auto w-full select-none"
         role="img"
-        aria-label="Interactive pipeline diagram across Sarvam Vision, Prism, 105B, and Sarvam's Latest TTS model"
+        aria-label="Interactive pipeline diagram across Document AI, Prism, Sarvam 105B, and Bulbul v4 Pro"
       >
         <defs>
           <linearGradient

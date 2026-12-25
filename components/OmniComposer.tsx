@@ -8,6 +8,7 @@ import {
   FileDocIcon,
   GlobeIcon,
   LockIcon,
+  MicIcon,
   PauseIcon,
   PlayIcon,
   ReplayIcon,
@@ -19,6 +20,7 @@ import {
 } from "./Icons";
 import { MessageList, type MessageItem } from "./MessageList";
 import { TracePanel } from "./TracePanel";
+import { WhatIReadPanel } from "./WhatIReadPanel";
 import {
   AudioPlaybackController,
   type AudioPlaybackStatus,
@@ -195,6 +197,13 @@ export function OmniComposer() {
   const [needsUnlock, setNeedsUnlock] = useState(false);
   const [passcodeInput, setPasscodeInput] = useState("");
   const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [sttStatus, setSttStatus] = useState<"idle" | "recording" | "transcribing">("idle");
+  const [sttLatencyMs, setSttLatencyMs] = useState<number | null>(null);
+  const [translateLatencyMs, setTranslateLatencyMs] = useState<number | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const sttCancelledRef = useRef(false);
+  const sttChunksRef = useRef<BlobPart[]>([]);
 
   useEffect(() => {
     let savedId = "";
@@ -984,7 +993,7 @@ export function OmniComposer() {
       // 1. Trigger asynchronous Prism evaluation OUTSIDE the blocking path
       runAsyncEvaluation(donePayload, displayQuery);
 
-      // 2. Start Sarvam's Latest TTS model playback strictly at the completed response boundary
+      // 2. Start Bulbul (bulbul:v4-pro) playback strictly at the completed response boundary
       if (voiceEnabled && donePayload.replyText) {
         const chunks = chunkTextForTts(donePayload.replyText);
         void audioControllerRef.current?.start({
@@ -1047,6 +1056,115 @@ export function OmniComposer() {
   const activePersonaMeta = PERSONAS_BY_ID[selectedPersona];
   const isBusy = stage !== "idle";
   const selectedLangOption = getOutputLanguage(outputLanguageId);
+
+  function cleanupRecorder() {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+    mediaRecorderRef.current = null;
+    sttChunksRef.current = [];
+  }
+
+  function cancelRecording() {
+    sttCancelledRef.current = true;
+    const rec = mediaRecorderRef.current;
+    if (rec && rec.state !== "inactive") {
+      rec.stop();
+    } else {
+      cleanupRecorder();
+    }
+    setSttStatus("idle");
+  }
+
+  async function toggleMicRecording() {
+    setError(null);
+    if (sttStatus === "recording") {
+      const rec = mediaRecorderRef.current;
+      if (rec && rec.state !== "inactive") rec.stop();
+      return;
+    }
+    if (sttStatus === "transcribing") return;
+
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setError("Voice recording is not supported in this browser.");
+      return;
+    }
+
+    try {
+      audioControllerRef.current?.cancel("cancelled");
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      sttChunksRef.current = [];
+      sttCancelledRef.current = false;
+
+      const mimeType =
+        typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : "";
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (evt) => {
+        if (evt.data && evt.data.size > 0) sttChunksRef.current.push(evt.data);
+      };
+
+      recorder.onstop = () => {
+        const chunks = [...sttChunksRef.current];
+        const cancelled = sttCancelledRef.current;
+        const usedMime = recorder.mimeType || "audio/webm";
+        cleanupRecorder();
+        if (cancelled || chunks.length === 0) {
+          setSttStatus("idle");
+          return;
+        }
+
+        setSttStatus("transcribing");
+        void (async () => {
+          try {
+            const blob = new Blob(chunks, { type: usedMime });
+            const form = new FormData();
+            form.append("file", blob, "question.webm");
+            const langOpt = getOutputLanguage(outputLanguageId);
+            form.append("languageCode", langOpt.ttsLanguageCode);
+            form.append("mode", outputLanguageId === "hinglish" ? "codemix" : "transcribe");
+
+            const res = await fetch("/api/stt", { method: "POST", body: form });
+            if (res.status === 401) {
+              setNeedsUnlock(true);
+              throw new Error("Enter the demo access passcode to use voice input.");
+            }
+            const data = (await res.json()) as {
+              transcript?: string;
+              latencyMs?: number;
+              error?: string;
+            };
+            if (!res.ok) throw new Error(data.error || "Transcription failed.");
+            if (typeof data.latencyMs === "number") setSttLatencyMs(data.latencyMs);
+            if (data.transcript) {
+              setQuestion((prev) => (prev.trim() ? `${prev.trim()} ${data.transcript}` : data.transcript || ""));
+              textareaRef.current?.focus({ preventScroll: true });
+            } else {
+              setWarning("Saaras heard no clear speech. Try speaking closer to the mic.");
+            }
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Voice transcription failed.");
+          } finally {
+            setSttStatus("idle");
+          }
+        })();
+      };
+
+      recorder.start();
+      setSttStatus("recording");
+    } catch {
+      cleanupRecorder();
+      setSttStatus("idle");
+      setError("Microphone access was denied or unavailable.");
+    }
+  }
 
   async function handleUnlockSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -1445,11 +1563,48 @@ export function OmniComposer() {
             })}
           </div>
 
-          {/* Conversation Prompt Input */}
+          {/* Conversation Prompt Input + Saaras Voice Input */}
           <div>
-            <label htmlFor="guide-question" className="block text-sm font-medium text-[var(--ink-primary)]">
-              Ask a question or switch style mid-conversation
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="guide-question" className="block text-sm font-medium text-[var(--ink-primary)]">
+                Ask a question or switch style mid-conversation
+              </label>
+              <div className="flex items-center gap-1.5">
+                {sttStatus === "recording" && (
+                  <button
+                    type="button"
+                    onClick={cancelRecording}
+                    className="min-h-[36px] cursor-pointer rounded-full border border-[var(--border-strong)] bg-white px-3 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  >
+                    Cancel
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void toggleMicRecording()}
+                  disabled={sttStatus === "transcribing" || isBusy}
+                  aria-label={
+                    sttStatus === "recording"
+                      ? "Stop recording question"
+                      : "Record question with Saaras voice input"
+                  }
+                  className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-55 ${
+                    sttStatus === "recording"
+                      ? "border-rose-600 bg-rose-600 text-white"
+                      : "border-[var(--border-strong)] bg-white text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]"
+                  }`}
+                >
+                  <MicIcon className="h-3.5 w-3.5" />
+                  <span>
+                    {sttStatus === "recording"
+                      ? "Recording... Stop"
+                      : sttStatus === "transcribing"
+                        ? "Transcribing..."
+                        : "Voice input"}
+                  </span>
+                </button>
+              </div>
+            </div>
             <textarea
               ref={textareaRef}
               id="guide-question"
@@ -1614,6 +1769,14 @@ export function OmniComposer() {
         endRef={messagesEndRef}
       />
 
+      {/* Collapsible "What I read" Panel with Mayura Translation */}
+      <WhatIReadPanel
+        visualContext={visualContext}
+        outputLanguageId={outputLanguageId}
+        onTranslated={(ms) => setTranslateLatencyMs(ms)}
+        onUnauthorized={() => setNeedsUnlock(true)}
+      />
+
       {/* Collapsible Developer / Trace Panel */}
       <TracePanel
         interactionId={activeMeta?.interactionId}
@@ -1629,6 +1792,8 @@ export function OmniComposer() {
         visionUncertainty={visualContext?.uncertainty ?? []}
         stats={lastStats}
         ttsStatus={ttsStatus}
+        sttLatencyMs={sttLatencyMs}
+        translateLatencyMs={translateLatencyMs}
         evaluation={lastEval}
       />
     </div>
