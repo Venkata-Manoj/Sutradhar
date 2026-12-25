@@ -1,7 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { OUTPUT_LANGUAGE_COUNT } from "@/lib/languages";
 import { ChevronDownIcon } from "./Icons";
+
+function slugifyFaq(q: string): string {
+  return "faq-" + q.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
+}
 
 const FAQS = [
   {
@@ -26,7 +31,7 @@ const FAQS = [
   },
   {
     q: "Which languages are supported?",
-    a: "English, Hinglish, Hindi, Tamil, Telugu, Kannada, and Malayalam. All seven were tested live on Bulbul (bulbul:v4-pro) with zero warnings. Voices for Tamil, Telugu, Kannada, and Malayalam are currently cross-lingual speakers.",
+    a: `All ${OUTPUT_LANGUAGE_COUNT} modes: English, Hinglish, Hindi, Bengali, Marathi, Gujarati, Punjabi, Odia, Tamil, Telugu, Kannada, and Malayalam. All are supported across Sarvam 105B, Bulbul, Mayura, and Saaras per docs.sarvam.ai. The original 7 also have instant pre-cached sample answers.`,
   },
   {
     q: "What happens if audio fails or I am in a quiet museum?",
@@ -45,6 +50,23 @@ const FAQS = [
 export function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
+  useEffect(() => {
+    const syncHash = () => {
+      const hash = window.location.hash.replace(/^#/, "");
+      if (!hash.startsWith("faq-")) return;
+      const idx = FAQS.findIndex((item) => slugifyFaq(item.q) === hash);
+      if (idx >= 0) {
+        setOpenIndex(idx);
+        window.setTimeout(() => {
+          document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 60);
+      }
+    };
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
+
   return (
     <section id="faq" className="below-fold mx-auto max-w-6xl px-4 pb-10 sm:px-8 sm:pb-14">
       <div className="paper-card rounded-[16px] border border-[var(--border-hairline)] px-5 py-6 sm:px-6 sm:py-8">
@@ -58,8 +80,9 @@ export function FaqAccordion() {
         <div className="mt-6 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
           {FAQS.map((item, idx) => {
             const isOpen = openIndex === idx;
+            const slug = slugifyFaq(item.q);
             return (
-              <div key={item.q}>
+              <div key={item.q} id={slug}>
                 <button
                   type="button"
                   onClick={() => setOpenIndex(isOpen ? null : idx)}

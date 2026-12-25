@@ -14,7 +14,7 @@ import type {
 export interface MessageItem {
   id: string;
   interactionId: string;
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "divider";
   text: string;
   personaId: PersonaId;
   personaLabel: string;
@@ -26,6 +26,11 @@ export interface MessageItem {
   routing?: RoutingDecision;
   visualContextUsed?: boolean;
   visionStatus?: VisionStatus;
+  sourceId?: string;
+  sourceTitle?: string;
+  sourceThumbUrl?: string | null;
+  sourceOcrText?: string;
+  cachedAudioUrl?: string;
   stats?: TurnLatencyStats;
   evaluation?: EvaluationResult | null;
 }
@@ -53,6 +58,9 @@ export function MessageList({
   canHighlightSource,
   onCopy,
   onSpeak,
+  onShare,
+  onDownloadAudio,
+  downloadingId,
   onQuickSwitch,
   onHighlightSentence,
   endRef,
@@ -68,8 +76,11 @@ export function MessageList({
   canHighlightSource: boolean;
   onCopy: (id: string, text: string) => void;
   onSpeak: (item: MessageItem) => void;
+  onShare?: (item: MessageItem) => void;
+  onDownloadAudio?: (item: MessageItem) => void;
+  downloadingId?: string | null;
   onQuickSwitch: (prompt: string) => void;
-  onHighlightSentence?: (sentence: string) => void;
+  onHighlightSentence?: (sentence: string, item?: MessageItem) => void;
   endRef: React.RefObject<HTMLDivElement | null>;
 }) {
   if (messages.length === 0 && !streamingText && !isGenerating && !isIngesting) return null;
@@ -91,15 +102,53 @@ export function MessageList({
         </div>
       )}
 
-      {messages.map((msg) =>
-        msg.role === "user" ? (
-          <div
-            key={msg.id}
-            className="ml-auto max-w-[78ch] rounded-[14px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-4 py-3 text-sm text-[var(--ink-primary)]"
-          >
-            <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
-          </div>
-        ) : (
+      {messages.map((msg) => {
+        if (msg.role === "divider") {
+          return (
+            <div
+              key={msg.id}
+              className="flex items-center gap-3 py-1 text-xs text-[var(--ink-muted)]"
+              role="separator"
+            >
+              <span className="h-px flex-1 bg-[var(--border-hairline)]" />
+              <div className="inline-flex max-w-[85%] items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-rail)] px-3 py-1">
+                {msg.sourceThumbUrl && (
+                  <img
+                    src={msg.sourceThumbUrl}
+                    alt={msg.sourceTitle || "Source thumbnail"}
+                    width={20}
+                    height={20}
+                    className="h-5 w-5 rounded object-cover"
+                  />
+                )}
+                <span className="truncate font-medium text-[var(--ink-secondary)]">
+                  New source: {msg.sourceTitle || msg.text}
+                </span>
+              </div>
+              <span className="h-px flex-1 bg-[var(--border-hairline)]" />
+            </div>
+          );
+        }
+
+        if (msg.role === "user") {
+          return (
+            <div
+              key={msg.id}
+              className="ml-auto max-w-[78ch] rounded-[14px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-4 py-3 text-sm text-[var(--ink-primary)]"
+            >
+              <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+            </div>
+          );
+        }
+
+        const pMeta = PERSONAS_BY_ID[msg.personaId];
+        const canTapSentence = Boolean(msg.sourceOcrText?.trim() || canHighlightSource);
+        const shareSnippet = `${msg.personaLabel} (${msg.languageLabel}): ${msg.text.slice(0, 240)}${msg.text.length > 240 ? "…" : ""}`;
+        const siteUrl =
+          typeof window !== "undefined" ? window.location.origin : "https://sutradhar-alpha.vercel.app";
+        const waHref = `https://wa.me/?text=${encodeURIComponent(`${shareSnippet}\n\n${siteUrl}`)}`;
+
+        return (
           <article
             key={msg.id}
             className="paper-card persona-response-surface rounded-[16px] border transition-colors duration-200"
@@ -109,33 +158,33 @@ export function MessageList({
             style={{ borderColor: msg.theme.accentBorder }}
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <span data-persona={msg.personaId} className="persona-text font-semibold">
                   {msg.personaLabel}
                 </span>
-                {PERSONAS_BY_ID[msg.personaId]?.nativeName && (
-                  <span lang="hi" className="text-[11px] text-[var(--ink-muted)]">
-                    {PERSONAS_BY_ID[msg.personaId]?.nativeName}
-                  </span>
+                {pMeta?.nativeName && (
+                  <>
+                    <span className="text-[var(--ink-muted)]" aria-hidden="true">·</span>
+                    <span lang="hi" className="text-[11px] text-[var(--ink-muted)]">
+                      {pMeta.nativeName}
+                    </span>
+                  </>
                 )}
+                <span className="text-[var(--ink-muted)]" aria-hidden="true">·</span>
                 <span className="text-[11px] text-[var(--ink-muted)]">
-                  {msg.languageLabel} ·{" "}
-                  {PERSONAS_BY_ID[msg.personaId]?.voiceDisplayName ?? "Voice"}
+                  {msg.languageLabel}
                 </span>
-                {msg.routing && (
-                  <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] text-[var(--ink-secondary)]">
-                    {msg.routing.source === "user_lock"
-                      ? "Manual"
-                      : msg.routing.source === "explicit_request"
-                        ? "Requested"
-                        : msg.routing.source === "prism_auto"
-                          ? "Auto"
-                          : "Default"}
-                  </span>
+                {pMeta?.voiceDisplayName && (
+                  <>
+                    <span className="text-[var(--ink-muted)]" aria-hidden="true">·</span>
+                    <span className="text-[11px] text-[var(--ink-muted)]">
+                      {pMeta.voiceDisplayName}
+                    </span>
+                  </>
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => onCopy(msg.id, msg.text)}
@@ -162,13 +211,13 @@ export function MessageList({
               </div>
             </div>
 
-            {canHighlightSource && onHighlightSentence ? (
+            {canTapSentence && onHighlightSentence ? (
               <div className="max-w-[70ch] space-y-1">
                 {splitIntoSentences(msg.text).map((sentence, idx) => (
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => onHighlightSentence(sentence)}
+                    onClick={() => onHighlightSentence(sentence, msg)}
                     title="Tap to highlight the matching line in What I read"
                     className="mr-1 inline cursor-pointer rounded px-0.5 text-left transition-colors hover:bg-[var(--kumkum-soft)] focus:bg-[var(--kumkum-soft)]"
                   >
@@ -182,9 +231,40 @@ export function MessageList({
             ) : (
               <p className="max-w-[70ch] whitespace-pre-wrap">{msg.text}</p>
             )}
+
+            {/* Share a story & Download audio row */}
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-2.5">
+              {onShare && (
+                <button
+                  type="button"
+                  onClick={() => onShare(msg)}
+                  className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                >
+                  Share story
+                </button>
+              )}
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[32px] items-center rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-3 text-[11px] font-medium text-[var(--leaf-text)] hover:opacity-90"
+              >
+                WhatsApp
+              </a>
+              {onDownloadAudio && (
+                <button
+                  type="button"
+                  disabled={downloadingId === msg.id}
+                  onClick={() => onDownloadAudio(msg)}
+                  className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] disabled:opacity-55"
+                >
+                  {downloadingId === msg.id ? "Preparing MP3…" : "Download audio"}
+                </button>
+              )}
+            </div>
           </article>
-        )
-      )}
+        );
+      })}
 
       {isGenerating && !streamingText && (
         <article
@@ -230,7 +310,7 @@ export function MessageList({
             }
             className="persona-text mb-2 text-xs font-semibold"
           >
-            {activeLabel} (narrating…)
+            {activeLabel} · narrating…
           </p>
           <p className="max-w-[70ch] whitespace-pre-wrap">
             {streamingText}
@@ -244,7 +324,7 @@ export function MessageList({
 
       <div ref={endRef} />
 
-      {messages.length > 0 && !isBusy && (
+      {messages.some((m) => m.role === "assistant") && !isBusy && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <span className="text-xs text-[var(--ink-muted)]">Quick switch:</span>
           {QUICK_SWITCH_PROMPTS.map((prompt) => (

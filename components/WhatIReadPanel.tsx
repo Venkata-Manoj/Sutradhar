@@ -34,6 +34,8 @@ export function findBestMatchingLineIndex(ocrText: string, sentence: string): nu
 export function WhatIReadPanel({
   visualContext,
   outputLanguageId,
+  ocrLanguageCode,
+  resetKey,
   highlightedLineIndex,
   forceOpenKey,
   onClearHighlight,
@@ -42,6 +44,8 @@ export function WhatIReadPanel({
 }: {
   visualContext: VisualContext | null;
   outputLanguageId: string;
+  ocrLanguageCode?: string;
+  resetKey?: string;
   highlightedLineIndex?: number | null;
   forceOpenKey?: number;
   onClearHighlight?: () => void;
@@ -54,6 +58,13 @@ export function WhatIReadPanel({
   const [error, setError] = useState<string | null>(null);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const lineRef = useRef<HTMLDivElement | null>(null);
+
+  // Reset per-source translation UI when a new source loads
+  useEffect(() => {
+    setShowTranslation(false);
+    setError(null);
+    setLoading(false);
+  }, [resetKey]);
 
   useEffect(() => {
     if (forceOpenKey && forceOpenKey > 0) {
@@ -70,11 +81,14 @@ export function WhatIReadPanel({
   const langOption = getOutputLanguage(outputLanguageId);
   const cacheKey = `${visualContext.imageHash}:${outputLanguageId}`;
   const currentTranslation = translations[cacheKey];
+  const sourceCode = visualContext.language || ocrLanguageCode || "en-IN";
+  const sameLanguage =
+    outputLanguageId !== "hinglish" && sourceCode === langOption.ttsLanguageCode;
 
   async function toggleTranslation(nextChecked: boolean) {
     setShowTranslation(nextChecked);
     setError(null);
-    if (!nextChecked || !visualContext) return;
+    if (!nextChecked || !visualContext || sameLanguage) return;
     if (translations[cacheKey]) return;
 
     setLoading(true);
@@ -124,10 +138,11 @@ export function WhatIReadPanel({
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-semibold text-[var(--ink-primary)]">What I read</span>
           <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
-            {visualContext.ocrText.length} chars · {visualContext.visionStatus}
+            {lines.filter((l) => l.trim()).length}{" "}
+            {lines.filter((l) => l.trim()).length === 1 ? "line" : "lines"}
           </span>
           {typeof highlightedLineIndex === "number" && highlightedLineIndex >= 0 && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-900">
+            <span className="rounded-full bg-[var(--kumkum-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--kumkum-text)]">
               Line {highlightedLineIndex + 1} highlighted
             </span>
           )}
@@ -142,15 +157,21 @@ export function WhatIReadPanel({
       {open && (
         <div className="space-y-3 border-t border-[var(--border-hairline)] px-4 py-4 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
-              <input
-                type="checkbox"
-                checked={showTranslation}
-                onChange={(e) => void toggleTranslation(e.target.checked)}
-                className="h-4 w-4 accent-[var(--sarvam-blue)]"
-              />
-              <span>Show original + translation ({langOption.label} via Mayura)</span>
-            </label>
+            {sameLanguage ? (
+              <p className="text-xs font-medium text-[var(--ink-secondary)]">
+                Already in {langOption.label}
+              </p>
+            ) : (
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
+                <input
+                  type="checkbox"
+                  checked={showTranslation}
+                  onChange={(e) => void toggleTranslation(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--sarvam-blue)]"
+                />
+                <span>Show original + translation ({langOption.label} via Mayura)</span>
+              </label>
+            )}
             <div className="flex items-center gap-2">
               {typeof highlightedLineIndex === "number" && highlightedLineIndex >= 0 && (
                 <button
@@ -161,7 +182,7 @@ export function WhatIReadPanel({
                   Clear highlight
                 </button>
               )}
-              {showTranslation && !loading && !currentTranslation && (
+              {!sameLanguage && showTranslation && !loading && !currentTranslation && (
                 <button
                   type="button"
                   onClick={() => void toggleTranslation(true)}
@@ -174,14 +195,14 @@ export function WhatIReadPanel({
           </div>
 
           {error && (
-            <p className="rounded-[8px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <p className="rounded-[8px] border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-3 py-2 text-xs text-[var(--kumkum-text)]">
               {error}
             </p>
           )}
 
           <div
             className={`grid gap-3 ${
-              showTranslation ? "md:grid-cols-2" : "grid-cols-1"
+              !sameLanguage && showTranslation ? "md:grid-cols-2" : "grid-cols-1"
             }`}
           >
             <div className="rounded-[10px] bg-[var(--surface-subtle)]/70 p-3">
@@ -197,7 +218,7 @@ export function WhatIReadPanel({
                       ref={isHighlighted ? lineRef : undefined}
                       className={`rounded px-2 py-1 whitespace-pre-wrap break-words transition-colors ${
                         isHighlighted
-                          ? "bg-amber-100 font-medium text-amber-950 ring-1 ring-amber-300"
+                          ? "bg-[var(--kumkum-soft)] font-medium text-[var(--kumkum-text)] ring-1 ring-[var(--kumkum-border)]"
                           : "text-[var(--ink-primary)]"
                       }`}
                     >
@@ -208,7 +229,7 @@ export function WhatIReadPanel({
               </div>
             </div>
 
-            {showTranslation && (
+            {!sameLanguage && showTranslation && (
               <div className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3">
                 <p className="mb-1.5 text-[11px] font-semibold text-[var(--ink-secondary)]">
                   Mayura translation ({langOption.label})
