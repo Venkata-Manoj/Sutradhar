@@ -24,6 +24,14 @@ import { CameraCaptureModal } from "./CameraCaptureModal";
 import { ExhibitQrModal } from "./ExhibitQrModal";
 import { FullPageDropOverlay } from "./FullPageDropOverlay";
 import { MessageList, type MessageItem } from "./MessageList";
+import { PdfChapterPicker, type PreparedChapterPage } from "./PdfChapterPicker";
+import { TalkModeButton } from "./TalkModeButton";
+import {
+  buildChapterCombinedText,
+  extractPageCitations,
+  jumpToPageMarkerLine,
+  MAX_CHAPTER_CHARS,
+} from "@/lib/pdf-chapter";
 import { ReadingTrail } from "./ReadingTrail";
 import { TracePanel } from "./TracePanel";
 import { WhatIReadPanel, findBestMatchingLineIndex } from "./WhatIReadPanel";
@@ -236,6 +244,16 @@ export function OmniComposer() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [sourceResetKey, setSourceResetKey] = useState("init");
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
+  const [pdfPickerOpen, setPdfPickerOpen] = useState(false);
+  const [chapterProgress, setChapterProgress] = useState<string | null>(null);
+  const [chapterMeta, setChapterMeta] = useState<{
+    pageRange: string;
+    pageNumbers: number[];
+    fileName: string;
+  } | null>(null);
+  const [explainPageNum, setExplainPageNum] = useState<number>(1);
+  const [talkRelistenTrigger, setTalkRelistenTrigger] = useState(0);
   const progressStartRef = useRef<number | null>(null);
   const userInteractedRef = useRef(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -471,6 +489,9 @@ export function OmniComposer() {
         setTtsStatus(state.status);
         setTtsProgress({ current: state.currentSequence, total: state.totalChunks });
         setCanReplay(controller.canReplay());
+        if (state.status === "done") {
+          setTalkRelistenTrigger((n) => n + 1);
+        }
         if (state.speaker) setActiveSpeaker(state.speaker);
         if (typeof state.firstAudioMs === "number") {
           setTtsFirstAudioMs(state.firstAudioMs);
@@ -547,6 +568,7 @@ export function OmniComposer() {
   async function clearContextOnly() {
     clearFile();
     setVisualContext(null);
+    setChapterMeta(null);
     pendingSampleResetRef.current = false;
     const sid = sessionIdRef.current;
     if (sid) {
@@ -565,6 +587,7 @@ export function OmniComposer() {
     audioControllerRef.current?.cancel("idle");
     clearFile();
     setVisualContext(null);
+    setChapterMeta(null);
     setMessages([]);
     setStreamingText("");
     setActiveMeta(null);
@@ -600,6 +623,14 @@ export function OmniComposer() {
       return;
     }
 
+    // In Book Page mode, open the lazy PDF chapter picker so users choose up to 10 pages
+    const isPdf = raw.type === "application/pdf" || /\.pdf$/i.test(raw.name);
+    if (isPdf && guideMode === "book") {
+      setPendingPdfFile(raw);
+      setPdfPickerOpen(true);
+      return;
+    }
+
     const processed = await compressImageIfNeeded(raw);
     const hash = await computeFileHash(processed);
 
@@ -616,6 +647,7 @@ export function OmniComposer() {
     setCompareResults([]);
     setQuizQuestions([]);
     setQuizError(null);
+    setChapterMeta(null);
     setCanRetry(false);
 
     if (processed.type.startsWith("image/")) {
@@ -679,6 +711,7 @@ export function OmniComposer() {
     setCompareResults([]);
     setQuizQuestions([]);
     setQuizError(null);
+    setChapterMeta(null);
     setHighlightedLineIndex(null);
     setStreamingText("");
     setActiveMeta(null);
@@ -923,9 +956,17 @@ export function OmniComposer() {
   async function submitTurn(
     rawQuery: string,
     isRetry = false,
-    options: { forceAutoRoute?: boolean; overrideCtx?: VisualContext } = {}
+    options: {
+      forceAutoRoute?: boolean;
+      overrideCtx?: VisualContext;
+      overrideLanguageId?: string;
+    } = {}
   ) {
     userInteractedRef.current = true;
+    const effectiveLangId = options.overrideLanguageId ?? outputLanguageId;
+    if (options.overrideLanguageId && !languageLocked) {
+      setOutputLanguageId(options.overrideLanguageId);
+    }
     const trimmed = rawQuery.trim();
     if (!trimmed && !selectedFile && !visualContext) {
       setError("Upload an image/PDF, pick a sample, or ask a question first.");
@@ -1151,7 +1192,7 @@ export function OmniComposer() {
           personaLocked,
           languageLocked,
           autoRoutingEnabled,
-          outputLanguageId,
+          outputLanguageId: effectiveLangId,
           guideMode,
           isFirstTurnWithImage,
         }),
@@ -1600,7 +1641,12 @@ export function OmniComposer() {
     }
   }
 
-  async function handleStartQuiz(options?: { savedPageText?: string; hash?: string; languageId?: string }) {
+  async function handleStartQuiz(options?: {
+    savedPageText?: string;
+    hash?: string;
+    languageId?: string;
+    questionCount?: 3 | 5;
+  }) {
     const targetHash = options?.hash ?? visualContext?.imageHash ?? null;
     const targetLang = options?.languageId ?? outputLanguageId;
     lastQuizOptionsRef.current = options;
@@ -1618,6 +1664,7 @@ export function OmniComposer() {
           languageId: targetLang,
           activeSourceHash: targetHash ?? undefined,
           sampleId: options?.savedPageText ? undefined : (activeSampleId ?? undefined),
+          questionCount: options?.questionCount,
           savedPageText: options?.savedPageText,
         }),
       });
@@ -1657,9 +1704,122 @@ export function OmniComposer() {
     });
   }
 
+  async function handleChapterConfirm(pages: PreparedChapterPage[], fileName: string) {
+    setError(null);
+    setWarning(null);
+    setStage("ingesting");
+    setApiStatus("ingesting");
+    const collected: Array<{ pageNumber: number; text: string }> = [];
+    let currentSessionId = sessionIdRef.current;
+
+    try {
+      for (let i = 0; i < pages.length; i++) {
+        const p = pages[i];
+        setChapterProgress(
+          `Reading page ${i + 1} of ${pages.length}${p.needsOcr ? " (OCR)" : " (text layer)"}`
+        );
+
+        if (!p.needsOcr) {
+          collected.push({ pageNumber: p.pageNumber, text: p.textLayer });
+          continue;
+        }
+        if (!p.imageBlob) continue;
+
+        // Send one scanned page JPEG at a time to stay safely under Vercel 4.5 MB body limit
+        const form = new FormData();
+        form.append("file", p.imageBlob, `${fileName}-p${p.pageNumber}.jpg`);
+        form.append("language", ocrLanguage);
+        if (currentSessionId) form.append("sessionId", currentSessionId);
+
+        const res = await fetch("/api/ingest", { method: "POST", body: form });
+        const json = (await res.json()) as IngestResponse & { error?: string };
+        if (!res.ok) throw new Error(json.error || `OCR failed on page ${p.pageNumber}.`);
+        currentSessionId = json.sessionId;
+        persistSessionId(json.sessionId);
+        collected.push({ pageNumber: p.pageNumber, text: json.extractedText || "" });
+      }
+
+      const built = buildChapterCombinedText(collected);
+      if (built.overLimit) {
+        setError(
+          `Selected chapter has ${built.combined.length.toLocaleString()} characters (limit is ${MAX_CHAPTER_CHARS.toLocaleString()}). Please pick fewer pages.`
+        );
+        setStage("idle");
+        setApiStatus("error");
+        setChapterProgress(null);
+        return;
+      }
+      if (!built.combined.trim()) {
+        setError("Couldn't find any text on the selected PDF pages.");
+        setStage("idle");
+        setApiStatus("error");
+        setChapterProgress(null);
+        return;
+      }
+
+      // Store combined chapter text as ONE source cached by SHA-256 hash
+      const saveRes = await fetch("/api/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: currentSessionId || undefined,
+          text: built.combined,
+          fileName: `${fileName} (${built.pageRange})`,
+          sourceType: "pdf",
+          language: ocrLanguage,
+        }),
+      });
+      const saveJson = (await saveRes.json()) as IngestResponse & { error?: string };
+      if (!saveRes.ok) throw new Error(saveJson.error || "Could not save chapter.");
+
+      persistSessionId(saveJson.sessionId);
+      setVisualContext(saveJson.visualContext);
+      setActiveSampleId(null);
+      setSourceResetKey(`chapter_${saveJson.imageHash}_${Date.now()}`);
+      setHighlightedLineIndex(null);
+      setCompareResults([]);
+      setQuizQuestions([]);
+      setQuizError(null);
+      const nums = collected.map((c) => c.pageNumber);
+      setChapterMeta({ pageRange: built.pageRange, pageNumbers: nums, fileName });
+      setExplainPageNum(nums[0] || 1);
+      lastProcessedFileHashRef.current = saveJson.imageHash;
+
+      saveToTrail({
+        id: `rt_${saveJson.imageHash.slice(0, 12)}`,
+        imageHash: saveJson.imageHash,
+        titleGuess: `${fileName} (${built.pageRange})`,
+        pageRange: built.pageRange,
+        ocrText: built.combined.slice(0, 4_000),
+        languageId: outputLanguageId,
+        createdAt: new Date().toISOString(),
+      });
+
+      setStage("idle");
+      setApiStatus("ok");
+      setWarning(`Loaded ${built.pageCount} pages (${built.pageRange}) as one chapter source.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not process PDF chapter.");
+      setStage("idle");
+      setApiStatus("error");
+    } finally {
+      setChapterProgress(null);
+    }
+  }
+
   function handleHighlightSentence(sentence: string, item?: MessageItem) {
     const sourceText = item?.sourceOcrText || visualContext?.ocrText;
     if (!sourceText) return;
+    // If tapping a chapter quiz source line with [p.N] or (p.N), jump right to that page marker
+    const citedPages = extractPageCitations(sentence);
+    if (citedPages.length > 0 && /\[p\.\d+\]/.test(sourceText)) {
+      const markerIdx = jumpToPageMarkerLine(sourceText, citedPages[0]);
+      if (markerIdx >= 0 && (!item?.sourceId || item.sourceId === visualContext?.imageHash)) {
+        setHighlightedLineIndex(markerIdx);
+        setWhatIReadOpenKey((k) => k + 1);
+        return;
+      }
+    }
     if (item?.sourceOcrText && item.sourceId && item.sourceId !== visualContext?.imageHash) {
       // Keep old answers' sentence chips tappable against their own source
       const match = findBestMatchingLineIndex(item.sourceOcrText, sentence);
@@ -1941,15 +2101,13 @@ export function OmniComposer() {
               <span>{voiceEnabled ? "Voice on" : "Text only"}</span>
             </button>
 
-            {(messages.length > 0 || visualContext) && (
-              <button
-                type="button"
-                onClick={resetConversation}
-                className="min-h-[36px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] sm:min-h-[32px]"
-              >
-                New session
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={resetConversation}
+              className="min-h-[36px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] sm:min-h-[32px]"
+            >
+              New chat
+            </button>
           </div>
         </div>
 
@@ -2385,6 +2543,7 @@ export function OmniComposer() {
                   </svg>
                 )}
                 <span className="ml-auto font-mono-data text-[var(--ink-muted)]">
+                  {chapterProgress ? `${chapterProgress} · ` : ""}
                   {elapsedSec}s
                   {stage === "ingesting" && elapsedSec >= 20
                     ? " · Long documents take up to 45s"
@@ -2451,17 +2610,69 @@ export function OmniComposer() {
                 />
               )}
 
-              {/* Book Page mode: show "Quiz me on this page" whenever OCR text is loaded */}
+              {/* Book Page & PDF Chapter actions whenever OCR text is loaded */}
               {guideMode === "book" && visualContext?.ocrText?.trim() && (
-                <div className="pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => void handleStartQuiz()}
+                    onClick={() =>
+                      void handleStartQuiz(
+                        chapterMeta ? { questionCount: 5 } : undefined
+                      )
+                    }
                     disabled={quizLoading}
                     className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
                   >
-                    {quizLoading ? "Building 3 questions…" : "Quiz me on this page"}
+                    {quizLoading
+                      ? "Building questions…"
+                      : chapterMeta
+                        ? "Quiz me on this chapter"
+                        : "Quiz me on this page"}
                   </button>
+
+                  {chapterMeta && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void submitTurn(
+                            "Give a concise chapter summary in at most 5 bullets: key ideas, characters or key terms, citing page numbers like (p.N). Use only the chapter text."
+                          )
+                        }
+                        className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-3.5 text-xs font-medium disabled:opacity-55"
+                      >
+                        Chapter summary
+                      </button>
+
+                      <div className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-1">
+                        <select
+                          aria-label="Choose chapter page to explain"
+                          value={explainPageNum}
+                          onChange={(e) => setExplainPageNum(Number(e.target.value))}
+                          className="cursor-pointer bg-transparent px-2 text-xs font-medium text-[var(--ink-primary)]"
+                        >
+                          {chapterMeta.pageNumbers.map((num) => (
+                            <option key={num} value={num}>
+                              p.{num}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void submitTurn(
+                              `Explain page ${explainPageNum} (marked [p.${explainPageNum}]) clearly using only the text on that page.`
+                            )
+                          }
+                          className="cursor-pointer rounded-full bg-[var(--neel-soft)] px-3 py-1 text-xs font-medium text-[var(--neel-text)]"
+                        >
+                          Explain page {explainPageNum}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -2512,8 +2723,29 @@ export function OmniComposer() {
               )}
             </div>
 
-            {/* Composer & Action Bar */}
+            {/* Composer & Hands-Free Talk Action Bar */}
             <div className="space-y-3 border-t border-[var(--border-hairline)] bg-[var(--surface-canvas)]/60 p-4 sm:px-6">
+              <TalkModeButton
+                isThinking={stage === "ingesting" || stage === "generating"}
+                isSpeaking={ttsStatus === "playing" || ttsStatus === "synthesizing"}
+                languageLocked={languageLocked}
+                relistenTrigger={talkRelistenTrigger}
+                onBargeIn={() => audioControllerRef.current?.cancel("cancelled")}
+                onStopAll={() => {
+                  requestSeqRef.current += 1;
+                  requestAbortRef.current?.abort();
+                  audioControllerRef.current?.cancel("cancelled");
+                  setStage("idle");
+                }}
+                onTranscriptSubmit={(transcript, detectedLangId) => {
+                  setQuestion(transcript);
+                  void submitTurn(transcript, false, {
+                    overrideLanguageId: detectedLangId,
+                  });
+                }}
+                onUnauthorized={() => setNeedsUnlock(true)}
+              />
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="guide-question"
@@ -2782,6 +3014,13 @@ export function OmniComposer() {
         open={cameraModalOpen}
         onClose={() => setCameraModalOpen(false)}
         onCapture={(file) => void handleFileSelected(file)}
+      />
+
+      <PdfChapterPicker
+        file={pendingPdfFile}
+        open={pdfPickerOpen}
+        onClose={() => setPdfPickerOpen(false)}
+        onConfirm={(pages, name) => void handleChapterConfirm(pages, name)}
       />
 
       <ExhibitQrModal

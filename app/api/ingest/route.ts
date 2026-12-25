@@ -121,6 +121,8 @@ export async function POST(request: Request) {
         if (cached) {
           const reused = { ...cached, cached: true, latencyMs: Date.now() - start };
           setVisualContext(session.sessionId, reused);
+          await saveGlobalOcrCacheAsync(reused);
+          await persistSessionAsync(session);
           const payload: IngestResponse = {
             sessionId: session.sessionId,
             sourceType: reused.sourceType,
@@ -250,7 +252,7 @@ export async function POST(request: Request) {
       }
 
       if (typeof rawText === "string" && rawText.trim()) {
-        const cleaned = rawText.trim().slice(0, 20_000);
+        const cleaned = rawText.trim().slice(0, 40_000);
         const imageHash = sha256Hex(cleaned);
         const visualContext = structureVisionOutput({
           imageHash,
@@ -260,6 +262,8 @@ export async function POST(request: Request) {
           visionStatus: "text_only",
         });
         setVisualContext(session.sessionId, visualContext);
+        await saveGlobalOcrCacheAsync(visualContext);
+        await persistSessionAsync(session);
         const payload: IngestResponse = {
           sessionId: session.sessionId,
           sourceType: "text",
@@ -284,6 +288,9 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => null)) as {
       text?: string;
       sessionId?: string;
+      fileName?: string;
+      sourceType?: "text" | "pdf";
+      language?: string;
     } | null;
 
     const text = body?.text?.trim();
@@ -294,17 +301,32 @@ export async function POST(request: Request) {
       );
     }
 
-    const clipped = text.slice(0, 20_000);
+    if (text.length > 40_000) {
+      return NextResponse.json(
+        {
+          error: "Combined text exceeds the 40,000 character chapter limit. Please pick fewer pages.",
+          correlationId,
+        },
+        { status: 413, headers: { "x-correlation-id": correlationId } }
+      );
+    }
+
+    const clipped = text;
+    if (body?.sessionId) await loadSessionAsync(body.sessionId);
     const session = getOrCreateSession(body?.sessionId);
     const imageHash = sha256Hex(clipped);
     const visualContext = structureVisionOutput({
       imageHash,
-      sourceType: "text",
+      fileName: body?.fileName,
+      sourceType: body?.sourceType === "pdf" ? "pdf" : "text",
       rawOcrText: clipped,
+      language: body?.language,
       latencyMs: Date.now() - start,
-      visionStatus: "text_only",
+      visionStatus: body?.sourceType === "pdf" ? "ok" : "text_only",
     });
     setVisualContext(session.sessionId, visualContext);
+    await saveGlobalOcrCacheAsync(visualContext);
+    await persistSessionAsync(session);
 
     const payload: IngestResponse = {
       sessionId: session.sessionId,
