@@ -68,3 +68,34 @@ export function resolveQuizSource(input: QuizSourceInput): ResolvedQuizSource | 
   // Do NOT silently fall back to session.activeVisualContext without an explicit source ID
   return null;
 }
+
+export interface ShufflableQuizQuestion {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  sourceLine: string;
+}
+
+/**
+ * Fisher-Yates shuffle for multiple-choice options that safely remaps
+ * correctIndex so the right answer stays attached to its text.
+ */
+export function shuffleQuizOptions<T extends ShufflableQuizQuestion>(
+  q: T,
+  rng: () => number = Math.random
+): T {
+  const indexed = q.options.map((text, origIndex) => ({
+    text,
+    isCorrect: origIndex === q.correctIndex,
+  }));
+  for (let i = indexed.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+  }
+  const newCorrect = indexed.findIndex((item) => item.isCorrect);
+  return {
+    ...q,
+    options: indexed.map((item) => item.text),
+    correctIndex: newCorrect >= 0 ? newCorrect : 0,
+  };
+}

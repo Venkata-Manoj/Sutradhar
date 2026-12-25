@@ -60,6 +60,7 @@ export function MessageList({
   onSpeak,
   onShare,
   onDownloadAudio,
+  onQuizMe,
   downloadingId,
   onQuickSwitch,
   onHighlightSentence,
@@ -78,12 +79,14 @@ export function MessageList({
   onSpeak: (item: MessageItem) => void;
   onShare?: (item: MessageItem) => void;
   onDownloadAudio?: (item: MessageItem) => void;
+  onQuizMe?: () => void;
   downloadingId?: string | null;
   onQuickSwitch: (prompt: string) => void;
   onHighlightSentence?: (sentence: string, item?: MessageItem) => void;
   endRef: React.RefObject<HTMLDivElement | null>;
 }) {
   if (messages.length === 0 && !streamingText && !isGenerating && !isIngesting) return null;
+  const lastAssistantId = [...messages].reverse().find((m) => m.role === "assistant")?.id;
 
   return (
     <div className="space-y-4">
@@ -96,8 +99,8 @@ export function MessageList({
             Reading the inscription…
           </p>
           <div className="space-y-2">
-            <div className="h-3 w-3/4 animate-pulse rounded bg-[var(--surface-subtle)]" />
-            <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--surface-subtle)]" />
+            <div className="skeleton-shimmer h-3 w-3/4 rounded" />
+            <div className="skeleton-shimmer h-3 w-1/2 rounded" />
           </div>
         </div>
       )}
@@ -261,6 +264,15 @@ export function MessageList({
                   {downloadingId === msg.id ? "Preparing MP3…" : "Download audio"}
                 </button>
               )}
+              {onQuizMe && msg.id === lastAssistantId && (
+                <button
+                  type="button"
+                  onClick={onQuizMe}
+                  className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--neel-border)] bg-[var(--neel-soft)] px-3 text-[11px] font-medium text-[var(--neel-text)] hover:opacity-90"
+                >
+                  Quiz me
+                </button>
+              )}
             </div>
           </article>
         );
@@ -285,9 +297,9 @@ export function MessageList({
             Gathering the threads…
           </p>
           <div className="space-y-2.5">
-            <div className="h-3.5 w-11/12 animate-pulse rounded bg-[var(--surface-subtle)]" />
-            <div className="h-3.5 w-4/5 animate-pulse rounded bg-[var(--surface-subtle)]" />
-            <div className="h-3.5 w-3/5 animate-pulse rounded bg-[var(--surface-subtle)]" />
+            <div className="skeleton-shimmer h-3.5 w-11/12 rounded" />
+            <div className="skeleton-shimmer h-3.5 w-4/5 rounded" />
+            <div className="skeleton-shimmer h-3.5 w-3/5 rounded" />
           </div>
         </article>
       )}
@@ -312,7 +324,7 @@ export function MessageList({
           >
             {activeLabel} · narrating…
           </p>
-          <p className="max-w-[70ch] whitespace-pre-wrap">
+            <p className="max-w-[70ch] whitespace-pre-wrap stream-fade-up">
             {streamingText}
             <span
               className="streaming-caret"

@@ -22,6 +22,7 @@ import {
 import { BookQuizCard, type QuizQuestionItem } from "./BookQuizCard";
 import { CameraCaptureModal } from "./CameraCaptureModal";
 import { ExhibitQrModal } from "./ExhibitQrModal";
+import { FullPageDropOverlay } from "./FullPageDropOverlay";
 import { MessageList, type MessageItem } from "./MessageList";
 import { ReadingTrail } from "./ReadingTrail";
 import { TracePanel } from "./TracePanel";
@@ -29,6 +30,7 @@ import { WhatIReadPanel, findBestMatchingLineIndex } from "./WhatIReadPanel";
 import {
   guessPageTitle,
   READING_TRAIL_KEY,
+  recordQuizScoreInTrail,
   upsertTrailEntry,
   type ReadingTrailEntry,
 } from "@/lib/reading-trail";
@@ -222,7 +224,9 @@ export function OmniComposer() {
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestionItem[]>([]);
   const [quizLoading, setQuizLoading] = useState(false);
   const [quizError, setQuizError] = useState<string | null>(null);
+  const [quizRunId, setQuizRunId] = useState(0);
   const [activeQuizHash, setActiveQuizHash] = useState<string | null>(null);
+  const lastQuizOptionsRef = useRef<{ savedPageText?: string; hash?: string; languageId?: string } | undefined>(undefined);
   const [readingTrail, setReadingTrail] = useState<ReadingTrailEntry[]>([]);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -1556,6 +1560,8 @@ export function OmniComposer() {
   async function handleStartQuiz(options?: { savedPageText?: string; hash?: string; languageId?: string }) {
     const targetHash = options?.hash ?? visualContext?.imageHash ?? null;
     const targetLang = options?.languageId ?? outputLanguageId;
+    lastQuizOptionsRef.current = options;
+    setQuizRunId((id) => id + 1);
     setActiveQuizHash(targetHash);
     setQuizError(null);
     setQuizQuestions([]);
@@ -1590,27 +1596,14 @@ export function OmniComposer() {
     const hash = activeQuizHash || visualContext?.imageHash;
     if (!hash) return;
     setReadingTrail((prev) => {
-      const exists = prev.some((e) => e.imageHash === hash);
-      const nowIso = new Date().toISOString();
-      const next = exists
-        ? prev.map((e) =>
-            e.imageHash === hash
-              ? { ...e, quizScore: { score, total }, lastReviewedAt: nowIso }
-              : e
-          )
-        : upsertTrailEntry(prev, {
-            id: `rt_${hash.slice(0, 12)}`,
-            imageHash: hash,
-            titleGuess: guessPageTitle(
-              visualContext?.ocrText || "",
-              visualContext?.fileName || "Book page"
-            ),
-            ocrText: (visualContext?.ocrText || "").slice(0, 4_000),
-            languageId: outputLanguageId,
-            createdAt: nowIso,
-            lastReviewedAt: nowIso,
-            quizScore: { score, total },
-          });
+      const next = recordQuizScoreInTrail(prev, {
+        imageHash: hash,
+        titleGuess: visualContext?.fileName || "Book page",
+        ocrText: visualContext?.ocrText || "",
+        languageId: outputLanguageId,
+        score,
+        total,
+      });
       try {
         window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
         window.dispatchEvent(new CustomEvent("sutradhar:trail-updated"));
@@ -1775,6 +1768,10 @@ export function OmniComposer() {
   return (
     <div className="space-y-5">
       <audio ref={audioRef} playsInline className="hidden" />
+      <FullPageDropOverlay
+        onFileAccepted={(file) => void handleFileSelected(file)}
+        onInvalidFile={(msg) => setError(msg)}
+      />
 
       {needsUnlock && (
         <form
@@ -1956,13 +1953,18 @@ export function OmniComposer() {
               >
                 <div className="flex items-center gap-3">
                   {filePreviewUrl ? (
-                    <img
-                      src={filePreviewUrl}
-                      alt={selectedFile?.name || "Uploaded exhibit preview"}
-                      width={52}
-                      height={52}
-                      className="h-13 w-13 shrink-0 rounded-[8px] border border-[var(--border-hairline)] object-cover"
-                    />
+                    <div className="thumb-fly-in relative h-13 w-13 shrink-0 overflow-hidden rounded-[8px] border border-[var(--border-hairline)]">
+                      <img
+                        src={filePreviewUrl}
+                        alt={selectedFile?.name || "Uploaded exhibit preview"}
+                        width={52}
+                        height={52}
+                        className="h-full w-full object-cover"
+                      />
+                      {stage === "ingesting" && (
+                        <span aria-hidden="true" className="ocr-scan-line" />
+                      )}
+                    </div>
                   ) : (
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
                       {selectedFile ? (
@@ -2292,17 +2294,26 @@ export function OmniComposer() {
                 className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)]/45 px-4 py-2 text-[11px] sm:px-6"
               >
                 {[
-                  { id: "upload", label: "Uploading", active: stage === "ingesting" && elapsedSec < 2 },
-                  { id: "ocr", label: "Reading text (Document AI)", active: stage === "ingesting" && elapsedSec >= 2 },
-                  { id: "think", label: "Thinking (Sarvam 105B)", active: stage === "generating" },
-                  { id: "voice", label: "Preparing voice (Bulbul)", active: stage === "idle" && ttsStatus === "synthesizing" },
+                  { id: "upload", label: "Uploading", done: stage !== "ingesting" || elapsedSec >= 2, active: stage === "ingesting" && elapsedSec < 2 },
+                  { id: "ocr", label: "Reading text (Document AI)", done: stage === "generating" || (stage === "idle" && ttsStatus === "synthesizing"), active: stage === "ingesting" && elapsedSec >= 2 },
+                  { id: "think", label: "Thinking (Sarvam 105B)", done: stage === "idle" && ttsStatus === "synthesizing", active: stage === "generating" },
+                  { id: "voice", label: "Preparing voice (Bulbul)", done: false, active: stage === "idle" && ttsStatus === "synthesizing" },
                 ].map((step, i, arr) => (
                   <span key={step.id} className="inline-flex items-center gap-1.5">
+                    {step.done ? (
+                      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-[var(--leaf-text)]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="m3 8.5 3.2 3.2L13 4.5" className="check-draw-path" />
+                      </svg>
+                    ) : step.active ? (
+                      <span className="animate-live-dot h-2 w-2 rounded-full bg-[var(--sarvam-blue)]" aria-hidden="true" />
+                    ) : null}
                     <span
                       className={
                         step.active
                           ? "font-semibold text-[var(--sarvam-blue)]"
-                          : "text-[var(--ink-muted)]"
+                          : step.done
+                            ? "text-[var(--ink-secondary)]"
+                            : "text-[var(--ink-muted)]"
                       }
                     >
                       {step.label}
@@ -2314,6 +2325,20 @@ export function OmniComposer() {
                     )}
                   </span>
                 ))}
+                {stage === "generating" && (
+                  <svg viewBox="0 0 64 14" className="h-3.5 w-14 shrink-0" aria-hidden="true">
+                    <path
+                      d="M6 7 C18 1, 24 13, 32 7 C40 1, 46 13, 58 7"
+                      fill="none"
+                      stroke="#4250d5"
+                      strokeWidth="1.6"
+                      className="thread-weave-path"
+                    />
+                    <circle cx="6" cy="7" r="2.8" fill="#4250d5" />
+                    <circle cx="32" cy="7" r="2.8" fill="#496d21" />
+                    <circle cx="58" cy="7" r="2.8" fill="#e96c2f" />
+                  </svg>
+                )}
                 <span className="ml-auto font-mono-data text-[var(--ink-muted)]">
                   {elapsedSec}s
                   {stage === "ingesting" && elapsedSec >= 20
@@ -2369,6 +2394,11 @@ export function OmniComposer() {
                   onSpeak={handleSpeakMessage}
                   onShare={(item) => void handleShareMessage(item)}
                   onDownloadAudio={(item) => void handleDownloadAudio(item)}
+                  onQuizMe={
+                    guideMode === "plaque" && visualContext?.ocrText?.trim()
+                      ? () => void handleStartQuiz()
+                      : undefined
+                  }
                   downloadingId={downloadingId}
                   onQuickSwitch={(prompt) => void submitTurn(prompt, false, { forceAutoRoute: true })}
                   onHighlightSentence={handleHighlightSentence}
@@ -2376,21 +2406,35 @@ export function OmniComposer() {
                 />
               )}
 
-              {guideMode === "book" &&
-                messages.some((m) => m.role === "assistant") &&
-                visualContext?.ocrText?.trim() &&
-                !isBusy && (
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={() => void handleStartQuiz()}
-                      disabled={quizLoading}
-                      className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
-                    >
-                      {quizLoading ? "Building 3 questions..." : "Quiz me on this page"}
-                    </button>
-                  </div>
-                )}
+              {/* Book Page mode: show "Quiz me on this page" whenever OCR text is loaded */}
+              {guideMode === "book" && visualContext?.ocrText?.trim() && (
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleStartQuiz()}
+                    disabled={quizLoading}
+                    className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
+                  >
+                    {quizLoading ? "Building 3 questions…" : "Quiz me on this page"}
+                  </button>
+                </div>
+              )}
+
+              {/* Render quiz card directly below the quiz trigger inside the guide column */}
+              <BookQuizCard
+                key={quizRunId}
+                questions={quizQuestions}
+                loading={quizLoading}
+                error={quizError}
+                onClose={() => {
+                  setQuizQuestions([]);
+                  setQuizError(null);
+                }}
+                onRetry={() => void handleStartQuiz(lastQuizOptionsRef.current)}
+                onNewQuestions={() => void handleStartQuiz(lastQuizOptionsRef.current)}
+                onHighlightSourceLine={(line) => handleHighlightSentence(line)}
+                onComplete={handleQuizComplete}
+              />
 
               {warning && (
                 <div className="rounded-[10px] border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-4 py-2.5 text-xs text-[var(--turmeric-deep)]">
@@ -2650,9 +2694,9 @@ export function OmniComposer() {
                     <p className="text-sm leading-relaxed text-[var(--ink-primary)]">{res.text}</p>
                   ) : (
                     <div className="space-y-2 py-1" aria-label={`Loading ${pMeta.displayName}`}>
-                      <div className="h-3 w-11/12 animate-pulse rounded bg-[var(--surface-panel)]/80" />
-                      <div className="h-3 w-4/5 animate-pulse rounded bg-[var(--surface-panel)]/80" />
-                      <div className="h-3 w-3/5 animate-pulse rounded bg-[var(--surface-panel)]/80" />
+                      <div className="skeleton-shimmer h-3 w-11/12 rounded" />
+                      <div className="skeleton-shimmer h-3 w-4/5 rounded" />
+                      <div className="skeleton-shimmer h-3 w-3/5 rounded" />
                     </div>
                   )}
                 </div>
@@ -2661,17 +2705,6 @@ export function OmniComposer() {
           </div>
         </section>
       )}
-
-      <BookQuizCard
-        questions={quizQuestions}
-        loading={quizLoading}
-        error={quizError}
-        onClose={() => {
-          setQuizQuestions([]);
-          setQuizError(null);
-        }}
-        onComplete={handleQuizComplete}
-      />
 
       {/* Reading Trail (Book Page mode, localStorage only, no DB/login) */}
       {guideMode === "book" && (

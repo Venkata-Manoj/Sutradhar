@@ -85,3 +85,44 @@ export function upsertTrailEntry(
     : incoming;
   return [merged, ...filtered].slice(0, MAX_TRAIL_ENTRIES);
 }
+
+/**
+ * Records a completed quiz score in the Reading Trail, creating an entry if
+ * the source (e.g. a pre-cached sample or newly scanned page) was not saved yet.
+ */
+export function recordQuizScoreInTrail(
+  entries: ReadingTrailEntry[],
+  params: {
+    imageHash: string;
+    titleGuess?: string;
+    ocrText: string;
+    languageId: string;
+    score: number;
+    total: number;
+    nowIso?: string;
+  }
+): ReadingTrailEntry[] {
+  const nowIso = params.nowIso ?? new Date().toISOString();
+  const exists = entries.some((e) => e.imageHash === params.imageHash);
+  if (exists) {
+    return entries.map((e) =>
+      e.imageHash === params.imageHash
+        ? {
+            ...e,
+            quizScore: { score: params.score, total: params.total },
+            lastReviewedAt: nowIso,
+          }
+        : e
+    );
+  }
+  return upsertTrailEntry(entries, {
+    id: `rt_${params.imageHash.slice(0, 12)}`,
+    imageHash: params.imageHash,
+    titleGuess: guessPageTitle(params.ocrText, params.titleGuess || "Scanned page"),
+    ocrText: params.ocrText.slice(0, 4_000),
+    languageId: params.languageId,
+    createdAt: nowIso,
+    lastReviewedAt: nowIso,
+    quizScore: { score: params.score, total: params.total },
+  });
+}

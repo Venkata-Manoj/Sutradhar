@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface QuizQuestionItem {
   question: string;
@@ -14,24 +14,60 @@ export function BookQuizCard({
   loading,
   error,
   onClose,
+  onRetry,
+  onNewQuestions,
+  onHighlightSourceLine,
   onComplete,
 }: {
   questions: QuizQuestionItem[];
   loading: boolean;
   error: string | null;
   onClose: () => void;
+  onRetry?: () => void;
+  onNewQuestions?: () => void;
+  onHighlightSourceLine?: (sourceLine: string) => void;
   onComplete: (score: number, total: number) => void;
 }) {
   const [selected, setSelected] = useState<Record<number, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [displayScore, setDisplayScore] = useState(0);
+  const cardRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
-  if (!loading && !error && questions.length === 0) return null;
+  useEffect(() => {
+    if (loading) {
+      cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      headingRef.current?.focus({ preventScroll: true });
+    }
+  }, [loading]);
 
   const total = questions.length;
   const answeredCount = Object.keys(selected).length;
   const score = submitted
     ? questions.reduce((acc, q, i) => acc + (selected[i] === q.correctIndex ? 1 : 0), 0)
     : 0;
+
+  useEffect(() => {
+    if (!submitted) {
+      setDisplayScore(0);
+      return;
+    }
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || score === 0) {
+      setDisplayScore(score);
+      return;
+    }
+    let current = 0;
+    const stepMs = Math.max(90, Math.floor(320 / score));
+    const timer = window.setInterval(() => {
+      current += 1;
+      setDisplayScore(current);
+      if (current >= score) window.clearInterval(timer);
+    }, stepMs);
+    return () => window.clearInterval(timer);
+  }, [submitted, score]);
+
+  if (!loading && !error && questions.length === 0) return null;
 
   function handleCheck() {
     setSubmitted(true);
@@ -44,17 +80,25 @@ export function BookQuizCard({
 
   return (
     <section
+      ref={cardRef}
       aria-label="Sutradhar recall quiz"
-      className="paper-card space-y-4 rounded-[16px] border border-[var(--border-strong)] p-5"
+      className="paper-card animate-stage-enter space-y-4 rounded-[16px] border border-[var(--border-strong)] p-4 sm:p-5"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold text-[var(--ink-primary)]">
-            Sutradhar Recall Quiz (from this page only)
+          <h3
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-base font-semibold text-[var(--ink-primary)] focus:outline-none"
+          >
+            Recall Quiz · from this source only
           </h3>
           {submitted && (
-            <p className="text-xs font-medium text-[var(--leaf-text)]">
-              Score: {score} / {total}
+            <p
+              aria-live="polite"
+              className="mt-0.5 text-xs font-semibold text-[var(--leaf-text)]"
+            >
+              Score: {displayScore} / {total}
             </p>
           )}
         </div>
@@ -69,16 +113,29 @@ export function BookQuizCard({
 
       {loading && (
         <div className="space-y-3" aria-label="Generating quiz questions">
-          <div className="h-4 w-4/5 animate-pulse rounded bg-[var(--surface-subtle)]" />
-          <div className="h-10 w-full animate-pulse rounded bg-[var(--surface-subtle)]" />
-          <div className="h-10 w-full animate-pulse rounded bg-[var(--surface-subtle)]" />
+          <div className="skeleton-shimmer h-4 w-4/5 rounded" />
+          <div className="skeleton-shimmer h-10 w-full rounded-[10px]" />
+          <div className="skeleton-shimmer h-10 w-full rounded-[10px]" />
+          <div className="skeleton-shimmer h-10 w-full rounded-[10px]" />
         </div>
       )}
 
       {error && (
-        <p className="rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--error-border)] bg-[var(--error-soft)] px-3.5 py-2.5 text-xs text-[var(--error-text)]"
+        >
+          <span>{error}</span>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="cursor-pointer rounded-full border border-[var(--error-accent)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--error-text)]"
+            >
+              Retry
+            </button>
+          )}
+        </div>
       )}
 
       {!loading &&
@@ -101,11 +158,14 @@ export function BookQuizCard({
                   let cls =
                     "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]";
                   if (submitted && rightOpt) {
-                    cls = "border-[var(--leaf)] bg-[var(--leaf-soft)] text-[var(--leaf-text)] font-medium";
+                    cls =
+                      "quiz-opt-correct border-[var(--leaf)] bg-[var(--leaf-soft)] text-[var(--leaf-text)] font-medium";
                   } else if (submitted && chosen && !rightOpt) {
-                    cls = "border-[var(--kumkum)] bg-[var(--kumkum-soft)] text-[var(--kumkum-text)]";
+                    cls =
+                      "quiz-opt-wrong border-[var(--error-accent)] bg-[var(--error-soft)] text-[var(--error-text)]";
                   } else if (chosen) {
-                    cls = "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)]";
+                    cls =
+                      "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)] font-medium";
                   }
                   return (
                     <button
@@ -113,7 +173,8 @@ export function BookQuizCard({
                       type="button"
                       disabled={submitted}
                       onClick={() => setSelected((prev) => ({ ...prev, [qi]: oi }))}
-                      className={`min-h-[40px] w-full cursor-pointer rounded-[10px] border px-3 py-2 text-left text-xs transition-colors disabled:cursor-default ${cls}`}
+                      style={{ animationDelay: `${oi * 55}ms` }}
+                      className={`quiz-option-enter min-h-[42px] w-full cursor-pointer rounded-[10px] border px-3 py-2 text-left text-xs transition-colors disabled:cursor-default ${cls}`}
                     >
                       {opt}
                     </button>
@@ -122,16 +183,27 @@ export function BookQuizCard({
               </div>
 
               {submitted && (
-                <div className="pt-1 text-xs text-[var(--ink-secondary)]">
-                  <p className={isCorrect ? "font-medium text-[var(--leaf-text)]" : "font-medium text-[var(--kumkum-text)]"}>
+                <div className="space-y-1.5 pt-1 text-xs text-[var(--ink-secondary)]">
+                  <p
+                    className={
+                      isCorrect
+                        ? "font-medium text-[var(--leaf-text)]"
+                        : "font-medium text-[var(--error-text)]"
+                    }
+                  >
                     {isCorrect
                       ? "Correct."
                       : `Correct answer: ${q.options[q.correctIndex] || ""}`}
                   </p>
                   {q.sourceLine && (
-                    <p className="mt-1 rounded bg-[var(--surface-subtle)] px-2 py-1 text-[11px] text-[var(--ink-secondary)]">
+                    <button
+                      type="button"
+                      onClick={() => onHighlightSourceLine?.(q.sourceLine)}
+                      title="Highlight this line in What I read"
+                      className="block w-full cursor-pointer rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-left text-[11px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--sarvam-blue)] hover:text-[var(--ink-primary)]"
+                    >
                       Source line: &ldquo;{q.sourceLine}&rdquo;
-                    </p>
+                    </button>
                   )}
                 </div>
               )}
@@ -139,15 +211,29 @@ export function BookQuizCard({
           );
         })}
 
-      {!loading && !error && questions.length > 0 && !submitted && (
-        <button
-          type="button"
-          disabled={answeredCount < total}
-          onClick={handleCheck}
-          className="btn-sutra-primary min-h-[44px] cursor-pointer rounded-full px-5 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Check answers ({answeredCount}/{total})
-        </button>
+      {!loading && !error && questions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {!submitted ? (
+            <button
+              type="button"
+              disabled={answeredCount < total}
+              onClick={handleCheck}
+              className="btn-sutra-primary min-h-[44px] cursor-pointer rounded-full px-5 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Check answers ({answeredCount}/{total})
+            </button>
+          ) : (
+            onNewQuestions && (
+              <button
+                type="button"
+                onClick={onNewQuestions}
+                className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-4 py-2 text-xs font-medium"
+              >
+                New questions
+              </button>
+            )
+          )}
+        </div>
       )}
     </section>
   );

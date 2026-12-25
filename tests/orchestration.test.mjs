@@ -484,12 +484,13 @@ import {
   validateFileMagicBytes,
   verifyPasscodeValue,
 } from "../lib/security.ts";
-import { resolveQuizSource } from "../lib/quiz-source.ts";
+import { resolveQuizSource, shuffleQuizOptions } from "../lib/quiz-source.ts";
 import { cacheAnswerKey, lookupCachedSampleAnswer } from "../lib/sample-cache.ts";
 import {
   computeDayStreak,
   guessPageTitle,
   isOlderThanOneDay,
+  recordQuizScoreInTrail,
   upsertTrailEntry,
 } from "../lib/reading-trail.ts";
 import {
@@ -819,5 +820,51 @@ test("reading trail: title guess, age check, upsert dedup, and day streak", () =
   assert.equal(updated.length, 3);
   assert.equal(updated[0].id, "1");
   assert.deepEqual(updated[0].quizScore, { score: 3, total: 3 });
+});
+
+test("quiz shuffle: Fisher-Yates remaps correctIndex accurately", () => {
+  const base = {
+    question: "When was the Deepa acquired?",
+    options: ["1968", "1952", "1974"],
+    correctIndex: 0,
+    sourceLine: "Acquired 1968.",
+  };
+  let movedAtLeastOnce = false;
+  for (let i = 0; i < 20; i++) {
+    const shuffled = shuffleQuizOptions(base);
+    assert.equal(shuffled.options.length, 3);
+    assert.equal(shuffled.options[shuffled.correctIndex], "1968");
+    if (shuffled.correctIndex !== 0) movedAtLeastOnce = true;
+  }
+  assert.equal(movedAtLeastOnce, true);
+});
+
+test("reading trail: recordQuizScoreInTrail saves sample quiz score and updates streak immediately", () => {
+  const nowIso = "2026-12-25T10:00:00Z";
+  const next = recordQuizScoreInTrail([], {
+    imageHash: "sample_sample-exhibit",
+    titleGuess: "Temple Lamp Plaque",
+    ocrText: "Gallery 3, Bronze Lamp (Deepa), Acquired 1968.",
+    languageId: "en-IN",
+    score: 2,
+    total: 3,
+    nowIso,
+  });
+  assert.equal(next.length, 1);
+  assert.equal(next[0].imageHash, "sample_sample-exhibit");
+  assert.deepEqual(next[0].quizScore, { score: 2, total: 3 });
+  assert.equal(computeDayStreak(next, Date.parse(nowIso)), 1);
+
+  const rescored = recordQuizScoreInTrail(next, {
+    imageHash: "sample_sample-exhibit",
+    ocrText: "Gallery 3, Bronze Lamp (Deepa), Acquired 1968.",
+    languageId: "en-IN",
+    score: 3,
+    total: 3,
+    nowIso: "2026-12-26T10:00:00Z",
+  });
+  assert.equal(rescored.length, 1);
+  assert.deepEqual(rescored[0].quizScore, { score: 3, total: 3 });
+  assert.equal(computeDayStreak(rescored, Date.parse("2026-12-26T12:00:00Z")), 2);
 });
 

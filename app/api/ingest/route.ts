@@ -164,7 +164,7 @@ export async function POST(request: Request) {
             visionStatus: statusOverride,
           });
           setVisualContext(session.sessionId, visualContext);
-          void persistSessionAsync(session);
+          await persistSessionAsync(session);
 
           const resHeaders: Record<string, string> = { "x-correlation-id": correlationId };
           if (statusOverride === "partial_ok") {
@@ -219,7 +219,7 @@ export async function POST(request: Request) {
             latencyMs: Date.now() - start,
           });
           setVisualContext(session.sessionId, fallbackCtx);
-          void persistSessionAsync(session);
+          await persistSessionAsync(session);
 
           const payload: IngestResponse = {
             sessionId: session.sessionId,
