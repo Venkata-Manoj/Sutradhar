@@ -17,13 +17,19 @@ export const READING_TRAIL_KEY = "omni_reading_trail_v1";
 const MAX_TRAIL_ENTRIES = 25;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
+export function isPageMarkerLine(line: string): boolean {
+  return /^\[p\.?\s*\d{1,4}\]$/i.test(line.trim());
+}
+
 export function guessPageTitle(ocrText: string, fallback = "Scanned page"): string {
   const firstLine = ocrText
     .split(/\r?\n/)
     .map((l) => l.replace(/^#+\s*/, "").trim())
-    .find((l) => l.length >= 3);
+    .find((l) => l.length >= 3 && !isPageMarkerLine(l));
   if (!firstLine) return fallback;
-  return firstLine.length > 60 ? `${firstLine.slice(0, 57).trim()}...` : firstLine;
+  const cleaned = firstLine.replace(/^\[p\.?\s*\d{1,4}\]\s*/i, "").trim();
+  if (!cleaned || cleaned.length < 3) return fallback;
+  return cleaned.length > 60 ? `${cleaned.slice(0, 57).trim()}...` : cleaned;
 }
 
 export function isOlderThanOneDay(isoDate: string, nowMs = Date.now()): boolean {
@@ -75,11 +81,18 @@ export function upsertTrailEntry(
 ): ReadingTrailEntry[] {
   const filtered = entries.filter((e) => e.imageHash !== incoming.imageHash);
   const existing = entries.find((e) => e.imageHash === incoming.imageHash);
+  const preserveChapterTitle =
+    existing &&
+    (Boolean(existing.pageRange) || /\(pp?\.\s*[\d,\s-]+\)$/i.test(existing.titleGuess)) &&
+    (!incoming.pageRange || isPageMarkerLine(incoming.titleGuess));
+
   const merged: ReadingTrailEntry = existing
     ? {
         ...existing,
         ...incoming,
         id: existing.id,
+        titleGuess: preserveChapterTitle ? existing.titleGuess : incoming.titleGuess,
+        pageRange: incoming.pageRange ?? existing.pageRange,
         createdAt: existing.createdAt,
         quizScore: incoming.quizScore ?? existing.quizScore,
       }
@@ -96,6 +109,7 @@ export function recordQuizScoreInTrail(
   params: {
     imageHash: string;
     titleGuess?: string;
+    pageRange?: string;
     ocrText: string;
     languageId: string;
     score: number;
@@ -110,16 +124,28 @@ export function recordQuizScoreInTrail(
       e.imageHash === params.imageHash
         ? {
             ...e,
+            titleGuess:
+              e.pageRange || /\(pp?\.\s*[\d,\s-]+\)$/i.test(e.titleGuess)
+                ? e.titleGuess
+                : params.pageRange && params.titleGuess
+                  ? params.titleGuess
+                  : e.titleGuess,
+            pageRange: e.pageRange ?? params.pageRange,
             quizScore: { score: params.score, total: params.total },
             lastReviewedAt: nowIso,
           }
         : e
     );
   }
+  const hasExplicitChapterTitle =
+    Boolean(params.pageRange) && Boolean(params.titleGuess?.trim());
   return upsertTrailEntry(entries, {
     id: `rt_${params.imageHash.slice(0, 12)}`,
     imageHash: params.imageHash,
-    titleGuess: guessPageTitle(params.ocrText, params.titleGuess || "Scanned page"),
+    titleGuess: hasExplicitChapterTitle
+      ? params.titleGuess!.trim()
+      : guessPageTitle(params.ocrText, params.titleGuess || "Scanned page"),
+    pageRange: params.pageRange,
     ocrText: params.ocrText.slice(0, 4_000),
     languageId: params.languageId,
     createdAt: nowIso,

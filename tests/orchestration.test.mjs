@@ -484,7 +484,7 @@ import {
   validateFileMagicBytes,
   verifyPasscodeValue,
 } from "../lib/security.ts";
-import { resolveQuizSource, shuffleQuizOptions } from "../lib/quiz-source.ts";
+import { gradeQuizAnswers, resolveQuizSource, shuffleQuizOptions } from "../lib/quiz-source.ts";
 import { cacheAnswerKey, lookupCachedSampleAnswer } from "../lib/sample-cache.ts";
 import {
   computeDayStreak,
@@ -495,14 +495,24 @@ import {
 } from "../lib/reading-trail.ts";
 import {
   buildChapterCombinedText,
+  extractChapterMetaFromContext,
   extractPageCitations,
   jumpToPageMarkerLine,
   MAX_CHAPTER_CHARS,
   MAX_CHAPTER_PAGES,
+  parsePageRangeInput,
   shouldUseOcrForPage,
   validateChapterSelection,
 } from "../lib/pdf-chapter.ts";
-import { computeRmsLevel, transitionTalkState } from "../lib/talk-mode.ts";
+import {
+  analyzeWavBuffer,
+  computeRmsLevel,
+  isLowConfidenceTranscript,
+  MIN_SPEECH_DURATION_MS,
+  MIN_WAV_DURATION_SEC,
+  MIN_WAV_RMS,
+  transitionTalkState,
+} from "../lib/talk-mode.ts";
 import {
   appendConversationTurns,
   getGlobalOcrCacheKey,
@@ -1021,5 +1031,185 @@ test("K: PDF chapter routes text-layer vs scanned OCR, enforces 10-page & 40k li
   // Over 40k character cap detection
   const huge = buildChapterCombinedText([{ pageNumber: 1, text: "a".repeat(MAX_CHAPTER_CHARS + 5) }]);
   assert.equal(huge.overLimit, true);
+});
+
+// ---------------------------------------------------------------------------
+// 7. Phase L Regression Tests (L1-L5)
+// ---------------------------------------------------------------------------
+
+function makeTestWav({ sampleRate = 16000, durationSec = 1, amplitude = 0 }) {
+  const numSamples = Math.round(sampleRate * durationSec);
+  const dataSize = numSamples * 2;
+  const buf = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buf);
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, dataSize, true);
+  for (let i = 0; i < numSamples; i++) {
+    const val = Math.round(amplitude * Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 32767);
+    view.setInt16(44 + i * 2, val, true);
+  }
+  return new Uint8Array(buf);
+}
+
+test("L1: WAV analysis rejects short/silent clips and flags short cross-language transcripts", () => {
+  const shortWav = analyzeWavBuffer(makeTestWav({ durationSec: 0.3, amplitude: 0.3 }));
+  assert.ok(shortWav);
+  assert.ok(shortWav.durationSec < MIN_WAV_DURATION_SEC);
+
+  const silentWav = analyzeWavBuffer(makeTestWav({ durationSec: 2.0, amplitude: 0.0 }));
+  assert.ok(silentWav);
+  assert.ok(silentWav.rms < MIN_WAV_RMS);
+
+  const speechWav = analyzeWavBuffer(makeTestWav({ durationSec: 1.5, amplitude: 0.25 }));
+  assert.ok(speechWav);
+  assert.ok(speechWav.durationSec >= MIN_WAV_DURATION_SEC);
+  assert.ok(speechWav.rms >= MIN_WAV_RMS);
+  assert.equal(MIN_SPEECH_DURATION_MS, 400);
+
+  // Silence hallucination: 1-word Tamil returned while output language is Telugu
+  assert.equal(
+    isLowConfidenceTranscript({
+      transcript: "ஆமாம்.",
+      detectedLanguageCode: "ta-IN",
+      currentLanguageCode: "te-IN",
+    }),
+    true
+  );
+  // Same language 1-word reply is NOT flagged
+  assert.equal(
+    isLowConfidenceTranscript({
+      transcript: "అవును",
+      detectedLanguageCode: "te-IN",
+      currentLanguageCode: "te-IN",
+    }),
+    false
+  );
+  // Multi-word (3+) cross-language utterance is a real language switch, NOT flagged
+  assert.equal(
+    isLowConfidenceTranscript({
+      transcript: "explain this page simply please",
+      detectedLanguageCode: "en-IN",
+      currentLanguageCode: "te-IN",
+    }),
+    false
+  );
+});
+
+test("L2: quiz grading is purely local and synchronous with exact score", () => {
+  const questions = [
+    { correctIndex: 1 },
+    { correctIndex: 0 },
+    { correctIndex: 2 },
+    { correctIndex: 1 },
+    { correctIndex: 0 },
+  ];
+  const graded = gradeQuizAnswers(questions, { 0: 1, 1: 2, 2: 2, 3: 1, 4: 0 });
+  assert.equal(graded.score, 4);
+  assert.equal(graded.total, 5);
+  assert.deepEqual(graded.results, [true, false, true, true, true]);
+});
+
+test("L3: extractChapterMetaFromContext restores chapter controls from persisted metadata or [p.N] markers", () => {
+  const fromPersisted = extractChapterMetaFromContext({
+    sourceKind: "chapter",
+    sourceType: "pdf",
+    fileName: "history.pdf (pp.1-3)",
+    pageRange: "pp.1-3",
+    pageNumbers: [1, 2, 3],
+    ocrText: "[p.1]\nIntro\n\n[p.2]\nMiddle\n\n[p.3]\nEnd",
+  });
+  assert.deepEqual(fromPersisted, {
+    fileName: "history.pdf",
+    pageRange: "pp.1-3",
+    pageNumbers: [1, 2, 3],
+  });
+
+  const fromLegacy = extractChapterMetaFromContext({
+    sourceType: "pdf",
+    fileName: "chapter.pdf (pp.2-4)",
+    ocrText: "[p.2]\nAlpha\n\n[p.3]\nBeta\n\n[p.4]\nGamma",
+  });
+  assert.deepEqual(fromLegacy, {
+    fileName: "chapter.pdf",
+    pageRange: "pp.2-4",
+    pageNumbers: [2, 3, 4],
+  });
+
+  assert.equal(
+    extractChapterMetaFromContext({
+      sourceType: "image",
+      fileName: "plaque.jpg",
+      ocrText: "Bronze Lamp",
+    }),
+    null
+  );
+});
+
+test("L4: guessPageTitle skips [p.N] markers and trail preserves chapter title after answer and quiz", () => {
+  assert.equal(
+    guessPageTitle("[p.1]\nChapter 3: River Trade\nDetails follow."),
+    "Chapter 3: River Trade"
+  );
+  assert.equal(guessPageTitle("[p.1]\n[p.2]", "chapter.pdf (pp.1-2)"), "chapter.pdf (pp.1-2)");
+
+  const initial = upsertTrailEntry([], {
+    id: "rt_chap1",
+    imageHash: "chap_hash_1",
+    titleGuess: "chapter.pdf (pp.1-3)",
+    pageRange: "pp.1-3",
+    ocrText: "[p.1]\nFirst line of chapter",
+    languageId: "en-IN",
+    createdAt: "2026-12-25T10:00:00Z",
+  });
+  // Simulate Book Page follow-up answer accidentally passing a marker or omitting pageRange
+  const afterAnswer = upsertTrailEntry(initial, {
+    id: "rt_chap1",
+    imageHash: "chap_hash_1",
+    titleGuess: "[p.1]",
+    ocrText: "[p.1]\nFirst line of chapter",
+    languageId: "te-IN",
+    createdAt: "2026-12-25T10:01:00Z",
+  });
+  assert.equal(afterAnswer[0].titleGuess, "chapter.pdf (pp.1-3)");
+  assert.equal(afterAnswer[0].pageRange, "pp.1-3");
+
+  const afterQuiz = recordQuizScoreInTrail(afterAnswer, {
+    imageHash: "chap_hash_1",
+    titleGuess: "chapter.pdf (pp.1-3)",
+    pageRange: "pp.1-3",
+    ocrText: "[p.1]\nFirst line of chapter",
+    languageId: "te-IN",
+    score: 5,
+    total: 5,
+    nowIso: "2026-12-25T10:05:00Z",
+  });
+  assert.equal(afterQuiz[0].titleGuess, "chapter.pdf (pp.1-3)");
+  assert.equal(afterQuiz[0].pageRange, "pp.1-3");
+  assert.deepEqual(afterQuiz[0].quizScore, { score: 5, total: 5 });
+});
+
+test("L5: parsePageRangeInput handles ranges, singles, invalid input, and 10-page cap", () => {
+  assert.deepEqual(parsePageRangeInput("1-5, 8", 12), {
+    pages: [1, 2, 3, 4, 5, 8],
+    error: null,
+  });
+  assert.ok(parsePageRangeInput("1-11", 20).error?.includes("10-page"));
+  assert.ok(parsePageRangeInput("1-15", 8).error?.includes("exceeds"));
+  assert.ok(parsePageRangeInput("5-2", 10).error);
+  assert.ok(parsePageRangeInput("abc", 10).error);
 });
 

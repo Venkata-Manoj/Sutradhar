@@ -5,13 +5,14 @@ import {
   computeRmsLevel,
   MAX_EMPTY_CONVERSATION_TURNS,
   MAX_TALK_DURATION_MS,
+  MIN_SPEECH_DURATION_MS,
   SILENCE_RMS_THRESHOLD,
   SILENCE_TIMEOUT_MS,
   transitionTalkState,
   type TalkState,
 } from "@/lib/talk-mode";
 import { isAllowedLanguageId, OUTPUT_LANGUAGES } from "@/lib/languages";
-import { MicIcon, PauseIcon, PlayIcon, StopIcon } from "./Icons";
+import { CloseIcon, MicIcon, PauseIcon, PlayIcon, StopIcon } from "./Icons";
 
 function mapBcp47ToLangId(code?: string): string | undefined {
   if (!code) return undefined;
@@ -24,6 +25,7 @@ export function TalkModeButton({
   isThinking,
   isSpeaking,
   languageLocked,
+  currentLanguageCode,
   onBargeIn,
   onStopAll,
   onTranscriptSubmit,
@@ -34,6 +36,8 @@ export function TalkModeButton({
   isThinking: boolean;
   isSpeaking: boolean;
   languageLocked: boolean;
+  /** Current output language BCP-47 code (sent to /api/stt for lowConfidence check). */
+  currentLanguageCode?: string;
   onBargeIn: () => void;
   onStopAll: () => void;
   onTranscriptSubmit: (transcript: string, detectedLanguageId?: string) => void;
@@ -45,12 +49,15 @@ export function TalkModeButton({
   const [talkState, setTalkState] = useState<TalkState>("idle");
   const [level, setLevel] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingTranscript, setPendingTranscript] = useState<string | null>(null);
   const [conversationMode, setConversationMode] = useState(false);
   // Auto-send is OFF by default and resets to OFF whenever voice mode turns off
   const [autoSend, setAutoSend] = useState(false);
 
   const talkStateRef = useRef<TalkState>("idle");
   const autoSendRef = useRef(false);
+  const conversationModeRef = useRef(false);
+  const currentLangRef = useRef(currentLanguageCode);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -60,6 +67,10 @@ export function TalkModeButton({
   const segmentStartRef = useRef<number>(0);
   const chunksRef = useRef<BlobPart[]>([]);
   const cancelledRef = useRef(false);
+  const heardSpeechRef = useRef(false);
+  const speechDurationMsRef = useRef(0);
+  const lastFrameMsRef = useRef(0);
+  const hasAnalyserRef = useRef(false);
   const emptyTurnsRef = useRef(0);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const lastRelistenRef = useRef(relistenTrigger);
@@ -67,6 +78,14 @@ export function TalkModeButton({
   useEffect(() => {
     autoSendRef.current = autoSend;
   }, [autoSend]);
+
+  useEffect(() => {
+    conversationModeRef.current = conversationMode;
+  }, [conversationMode]);
+
+  useEffect(() => {
+    currentLangRef.current = currentLanguageCode;
+  }, [currentLanguageCode]);
 
   const setState = useCallback((next: TalkState) => {
     talkStateRef.current = next;
@@ -131,7 +150,9 @@ export function TalkModeButton({
     stopRecording();
     cleanupMedia();
     setErrorMsg(null);
+    setPendingTranscript(null);
     setConversationMode(false);
+    conversationModeRef.current = false;
     // Reset auto-send OFF when voice mode is turned off
     resetAutoSendOff();
     setState(transitionTalkState(talkStateRef.current, "CANCEL"));
@@ -161,13 +182,29 @@ export function TalkModeButton({
       } catch {
         // Ignore resume failure
       }
+      lastFrameMsRef.current = Date.now();
       setState(transitionTalkState(talkStateRef.current, "RESUME"));
       armMaxDurationTimer();
     }
   }, [armMaxDurationTimer, clearMaxTimer, setState]);
 
+  const handleNoSpeech = useCallback(
+    (message = "No speech heard. Tap Talk and speak clearly.") => {
+      emptyTurnsRef.current += 1;
+      setErrorMsg(message);
+      setState("error");
+      if (emptyTurnsRef.current >= MAX_EMPTY_CONVERSATION_TURNS) {
+        setConversationMode(false);
+        conversationModeRef.current = false;
+        resetAutoSendOff();
+      }
+    },
+    [resetAutoSendOff, setState]
+  );
+
   const startListening = useCallback(async () => {
     setErrorMsg(null);
+    setPendingTranscript(null);
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setErrorMsg("Microphone is not supported in this browser.");
       setState("error");
@@ -180,10 +217,14 @@ export function TalkModeButton({
       mediaStreamRef.current = stream;
       chunksRef.current = [];
       cancelledRef.current = false;
+      heardSpeechRef.current = false;
+      speechDurationMsRef.current = 0;
+      hasAnalyserRef.current = false;
       elapsedBeforePauseRef.current = 0;
+      lastFrameMsRef.current = Date.now();
       setState("listening");
 
-      // Web Audio RMS silence detector (auto-stops only when Auto-send is ticked!)
+      // Web Audio RMS detector tracks heardSpeech + speech duration across EVERY stop path
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -195,30 +236,36 @@ export function TalkModeButton({
         analyser.fftSize = 512;
         source.connect(analyser);
         const buf = new Float32Array(analyser.fftSize);
-        let heardSpeech = false;
         let lastLoudMs = Date.now();
+        hasAnalyserRef.current = true;
 
         const monitor = () => {
           if (talkStateRef.current !== "listening" && talkStateRef.current !== "paused") {
             return;
           }
+          const now = Date.now();
           if (talkStateRef.current === "paused") {
-            // Reset silence clock while paused so resuming never cuts off abruptly
-            lastLoudMs = Date.now();
+            // Reset frame & silence clocks while paused so resuming never inflates speech time
+            lastLoudMs = now;
+            lastFrameMsRef.current = now;
             setLevel(0);
             rafRef.current = window.requestAnimationFrame(monitor);
             return;
           }
+          const deltaMs = Math.min(100, Math.max(0, now - lastFrameMsRef.current));
+          lastFrameMsRef.current = now;
+
           analyser.getFloatTimeDomainData(buf);
           const rms = computeRmsLevel(buf);
           setLevel(Math.min(1, rms * 10));
-          const now = Date.now();
+
           if (rms >= SILENCE_RMS_THRESHOLD) {
-            heardSpeech = true;
+            heardSpeechRef.current = true;
+            speechDurationMsRef.current += deltaMs;
             lastLoudMs = now;
           } else if (
             autoSendRef.current &&
-            heardSpeech &&
+            heardSpeechRef.current &&
             now - lastLoudMs >= SILENCE_TIMEOUT_MS
           ) {
             setState(transitionTalkState(talkStateRef.current, "SILENCE"));
@@ -248,20 +295,18 @@ export function TalkModeButton({
         const wasCancelled = cancelledRef.current;
         const usedMime = recorder.mimeType || "audio/webm";
         const shouldAutoSend = autoSendRef.current;
+        const heardSpeech = heardSpeechRef.current;
+        const speechMs = speechDurationMsRef.current;
+        const hadAnalyser = hasAnalyserRef.current;
         cleanupMedia();
         if (wasCancelled) {
           resetAutoSendOff();
           setState("idle");
           return;
         }
-        if (blobParts.length === 0) {
-          emptyTurnsRef.current += 1;
-          setErrorMsg("No speech heard. Tap Talk and speak clearly.");
-          setState("error");
-          if (emptyTurnsRef.current >= MAX_EMPTY_CONVERSATION_TURNS) {
-            setConversationMode(false);
-            resetAutoSendOff();
-          }
+        // Reject silent / ultra-short recordings on EVERY stop path before uploading
+        if (blobParts.length === 0 || (hadAnalyser && (!heardSpeech || speechMs < MIN_SPEECH_DURATION_MS))) {
+          handleNoSpeech();
           return;
         }
 
@@ -273,6 +318,9 @@ export function TalkModeButton({
             // Verified per docs.sarvam.ai: saaras:v4 auto-detects language with "unknown"
             form.append("languageCode", "unknown");
             form.append("mode", "transcribe");
+            if (currentLangRef.current) {
+              form.append("currentLanguage", currentLangRef.current);
+            }
 
             const res = await fetch("/api/stt", { method: "POST", body: form });
             if (res.status === 401) {
@@ -282,27 +330,39 @@ export function TalkModeButton({
             const data = (await res.json()) as {
               transcript?: string;
               languageCode?: string;
+              lowConfidence?: boolean;
+              noSpeech?: boolean;
               error?: string;
             };
-            if (!res.ok) throw new Error(data.error || "Could not transcribe audio.");
+            if (!res.ok) {
+              if (data.noSpeech) {
+                handleNoSpeech(data.error || "No speech heard. Tap Talk to try again.");
+                return;
+              }
+              throw new Error(data.error || "Could not transcribe audio.");
+            }
             if (cancelledRef.current) return;
 
             const transcript = (data.transcript || "").trim();
             if (!transcript) {
-              emptyTurnsRef.current += 1;
-              setErrorMsg("No speech heard. Tap Talk to try again.");
-              setState("error");
-              if (emptyTurnsRef.current >= MAX_EMPTY_CONVERSATION_TURNS) {
-                setConversationMode(false);
-                resetAutoSendOff();
-              }
+              handleNoSpeech("No speech heard. Tap Talk to try again.");
+              return;
+            }
+
+            // Short cross-language transcripts are likely silence hallucinations:
+            // never auto-send and never switch output language.
+            if (data.lowConfidence) {
+              setPendingTranscript(transcript);
+              setErrorMsg(null);
+              setState("idle");
               return;
             }
 
             emptyTurnsRef.current = 0;
+            setErrorMsg(null);
             const detectedLang = languageLocked ? undefined : mapBcp47ToLangId(data.languageCode);
 
-            if (shouldAutoSend || conversationMode) {
+            if (shouldAutoSend || conversationModeRef.current) {
               setState(transitionTalkState(talkStateRef.current, "TRANSCRIPT_OK"));
               onTranscriptSubmit(transcript, detectedLang);
             } else {
@@ -334,7 +394,7 @@ export function TalkModeButton({
   }, [
     armMaxDurationTimer,
     cleanupMedia,
-    conversationMode,
+    handleNoSpeech,
     languageLocked,
     onTranscriptDraft,
     onTranscriptSubmit,
@@ -409,6 +469,16 @@ export function TalkModeButton({
     }
   }
 
+  function handleSendPending() {
+    if (!pendingTranscript) return;
+    const text = pendingTranscript;
+    setPendingTranscript(null);
+    setErrorMsg(null);
+    // Keep the current output language; never switch from a lowConfidence turn
+    setState("thinking");
+    onTranscriptSubmit(text, undefined);
+  }
+
   const isRecordingPhase = talkState === "listening" || talkState === "paused";
   const activeBusy =
     isRecordingPhase ||
@@ -453,7 +523,7 @@ export function TalkModeButton({
                 : "Stop listening and put text in box"
               : "Start hands-free Talk mode"
           }
-          className={`relative flex h-16 w-16 cursor-pointer items-center justify-center rounded-full text-xs font-semibold shadow-sm transition-transform active:scale-95 ${
+          className={`relative flex h-16 w-16 min-h-[64px] min-w-[64px] shrink-0 cursor-pointer items-center justify-center rounded-full text-xs font-semibold shadow-sm transition-transform active:scale-95 ${
             talkState === "listening"
               ? "bg-[#b81514] text-white"
               : talkState === "paused"
@@ -543,6 +613,7 @@ export function TalkModeButton({
               checked={conversationMode}
               onChange={(e) => {
                 emptyTurnsRef.current = 0;
+                conversationModeRef.current = e.target.checked;
                 setConversationMode(e.target.checked);
               }}
               className="h-3.5 w-3.5 accent-[var(--sarvam-blue)]"
@@ -551,8 +622,49 @@ export function TalkModeButton({
           </label>
         </div>
 
+        {pendingTranscript && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-3 py-2 text-[11px] text-[var(--turmeric-deep)]"
+          >
+            <span className="min-w-0 flex-1">
+              Unclear short clip: &ldquo;{pendingTranscript}&rdquo; (language unchanged)
+            </span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleSendPending}
+                className="btn-sutra-primary cursor-pointer rounded-full px-3 py-1 text-[11px] font-medium"
+              >
+                Send
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingTranscript(null)}
+                aria-label="Dismiss uncertain transcript"
+                className="cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-2.5 py-1 text-[11px] text-[var(--ink-secondary)]"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         {errorMsg && (
-          <p className="text-[11px] font-medium text-[var(--error-text)]">{errorMsg}</p>
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--error-border)] bg-[var(--error-soft)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--error-text)]"
+          >
+            <span>{errorMsg}</span>
+            <button
+              type="button"
+              aria-label="Dismiss microphone error"
+              onClick={() => setErrorMsg(null)}
+              className="cursor-pointer rounded-full p-0.5 text-[var(--error-text)] hover:bg-[var(--surface-panel)]/50"
+            >
+              <CloseIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
         )}
       </div>
     </div>

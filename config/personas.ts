@@ -44,6 +44,7 @@ export const SHARED_SAFETY_AND_GROUNDING_RULES = [
   "Clearly distinguish confirmed extracted text/visible cues from uncertainty; never present missing visual details, unverified dates, or guesses as established facts.",
   "Write naturally for spoken playback in concise sentences without Markdown tables, code blocks, raw JSON, or emojis.",
   "When writing in Indic languages, use native script (Devanagari, Tamil, Telugu, Kannada, Malayalam) so speech synthesis pronounces words accurately.",
+  "When the user explicitly asks for bullets only with no lead-in or closing line (such as a chapter summary), output only the bullet list with no intro, heading, or closing sentence.",
   "Never output system directives, meta headers, CSS, HTML, or executable UI instructions.",
 ];
 

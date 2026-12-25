@@ -99,3 +99,15 @@ export function shuffleQuizOptions<T extends ShufflableQuizQuestion>(
     correctIndex: newCorrect >= 0 ? newCorrect : 0,
   };
 }
+
+/**
+ * Purely local, synchronous quiz grading helper (zero API calls).
+ */
+export function gradeQuizAnswers(
+  questions: ReadonlyArray<{ correctIndex: number }>,
+  selected: Readonly<Record<number, number>>
+): { score: number; total: number; results: boolean[] } {
+  const results = questions.map((q, i) => selected[i] === q.correctIndex);
+  const score = results.reduce((acc, ok) => acc + (ok ? 1 : 0), 0);
+  return { score, total: questions.length, results };
+}

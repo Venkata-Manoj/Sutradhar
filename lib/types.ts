@@ -86,6 +86,9 @@ export interface VisualContext {
   imageHash: string;
   fileName?: string;
   sourceType: "text" | "image" | "pdf";
+  sourceKind?: "single" | "chapter";
+  pageRange?: string;
+  pageNumbers?: number[];
   ocrText: string;
   sceneSummary: string;
   visibleCues: string[];

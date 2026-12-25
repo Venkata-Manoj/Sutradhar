@@ -8,6 +8,12 @@ import {
   getHourlyRateLimit,
   HOUR_MS,
 } from "@/lib/security";
+import {
+  analyzeWavBuffer,
+  isLowConfidenceTranscript,
+  MIN_WAV_DURATION_SEC,
+  MIN_WAV_RMS,
+} from "@/lib/talk-mode";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -39,6 +45,8 @@ export async function POST(request: Request) {
     const langRaw = (formData.get("languageCode") as string | null)?.trim() || "unknown";
     const languageCode =
       langRaw !== "unknown" && isAllowedTtsLanguageCode(langRaw) ? langRaw : "unknown";
+    const currentLangRaw = (formData.get("currentLanguage") as string | null)?.trim() || "";
+    const currentLanguage = isAllowedTtsLanguageCode(currentLangRaw) ? currentLangRaw : undefined;
     const modeRaw = (formData.get("mode") as string | null)?.trim() || "transcribe";
     const mode =
       modeRaw === "codemix" || modeRaw === "translate" || modeRaw === "translit"
@@ -67,6 +75,32 @@ export async function POST(request: Request) {
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
+
+    // Guard WAV uploads against ultra-short or silent clips before calling Saaras
+    const wavInfo = analyzeWavBuffer(bytes);
+    if (wavInfo) {
+      if (wavInfo.durationSec < MIN_WAV_DURATION_SEC) {
+        return NextResponse.json(
+          {
+            error: "No speech heard. Recording was shorter than half a second.",
+            noSpeech: true,
+            correlationId,
+          },
+          { status: 400, headers: { "x-correlation-id": correlationId } }
+        );
+      }
+      if (wavInfo.rms < MIN_WAV_RMS) {
+        return NextResponse.json(
+          {
+            error: "No speech heard. Try speaking closer to the mic.",
+            noSpeech: true,
+            correlationId,
+          },
+          { status: 400, headers: { "x-correlation-id": correlationId } }
+        );
+      }
+    }
+
     const safeMime = mime && mime.startsWith("audio/") ? mime : "audio/webm";
     const result = await callSaarasStt({
       file: new Blob([bytes], { type: safeMime }),
@@ -76,10 +110,18 @@ export async function POST(request: Request) {
       signal: request.signal,
     });
 
+    const detectedLanguageCode = result.languageCode || languageCode;
+    const lowConfidence = isLowConfidenceTranscript({
+      transcript: result.transcript,
+      detectedLanguageCode,
+      currentLanguageCode: currentLanguage,
+    });
+
     return NextResponse.json(
       {
         transcript: result.transcript,
-        languageCode: result.languageCode || languageCode,
+        languageCode: detectedLanguageCode,
+        lowConfidence,
         model: "saaras:v4",
         latencyMs: result.latencyMs,
       },

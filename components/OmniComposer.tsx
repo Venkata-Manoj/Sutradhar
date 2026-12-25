@@ -28,6 +28,7 @@ import { PdfChapterPicker, type PreparedChapterPage } from "./PdfChapterPicker";
 import { TalkModeButton } from "./TalkModeButton";
 import {
   buildChapterCombinedText,
+  extractChapterMetaFromContext,
   extractPageCitations,
   jumpToPageMarkerLine,
   MAX_CHAPTER_CHARS,
@@ -199,6 +200,7 @@ export function OmniComposer() {
   const [stage, setStage] = useState<"idle" | "ingesting" | "generating">("idle");
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
   const [lastSubmitText, setLastSubmitText] = useState("");
 
@@ -368,6 +370,11 @@ export function OmniComposer() {
               if (s.preferredLanguageId) setOutputLanguageId(s.preferredLanguageId);
               if (s.activeVisualContext) {
                 setVisualContext(s.activeVisualContext);
+                const restoredChapter = extractChapterMetaFromContext(s.activeVisualContext);
+                if (restoredChapter) {
+                  setChapterMeta(restoredChapter);
+                  setExplainPageNum(restoredChapter.pageNumbers[0] || 1);
+                }
                 if (
                   s.activeVisualContext.visionStatus === "ok" ||
                   s.activeVisualContext.visionStatus === "partial_ok" ||
@@ -596,6 +603,7 @@ export function OmniComposer() {
     setLastEval(null);
     setError(null);
     setWarning(null);
+    setNotice(null);
     setTtsError(null);
     setTtsFirstAudioMs(null);
     setStage("idle");
@@ -981,6 +989,7 @@ export function OmniComposer() {
     audioControllerRef.current?.cancel("cancelled");
 
     setError(null);
+    setNotice(null);
     setTtsError(null);
     setTtsFirstAudioMs(null);
     setCanRetry(false);
@@ -1331,12 +1340,17 @@ export function OmniComposer() {
       // 1. Trigger asynchronous Prism evaluation OUTSIDE the blocking path
       runAsyncEvaluation(donePayload, displayQuery);
 
-      // Save Book Page scans to localStorage Reading Trail
+      // Save Book Page scans to localStorage Reading Trail (preserving chapter title & page range)
       if (guideMode === "book" && activeCtx?.ocrText?.trim()) {
+        const chapterInfo =
+          chapterMeta ?? extractChapterMetaFromContext(activeCtx);
         saveToTrail({
           id: `rt_${activeCtx.imageHash.slice(0, 12)}`,
           imageHash: activeCtx.imageHash,
-          titleGuess: guessPageTitle(activeCtx.ocrText, activeCtx.fileName || "Scanned page"),
+          titleGuess: chapterInfo
+            ? `${chapterInfo.fileName} (${chapterInfo.pageRange})`
+            : guessPageTitle(activeCtx.ocrText, activeCtx.fileName || "Scanned page"),
+          pageRange: chapterInfo?.pageRange,
           ocrText: activeCtx.ocrText.slice(0, 4_000),
           languageId: donePayload.languageId,
           createdAt: new Date().toISOString(),
@@ -1494,6 +1508,7 @@ export function OmniComposer() {
             if (!res.ok) throw new Error(data.error || "Transcription failed.");
             if (typeof data.latencyMs === "number") setSttLatencyMs(data.latencyMs);
             if (data.transcript) {
+              setError(null);
               setQuestion((prev) => (prev.trim() ? `${prev.trim()} ${data.transcript}` : data.transcript || ""));
               textareaRef.current?.focus({ preventScroll: true });
             } else {
@@ -1563,7 +1578,7 @@ export function OmniComposer() {
     }
     try {
       await navigator.clipboard.writeText(`${snippet}\n\n${shareUrl}`);
-      setWarning("Story link copied to clipboard.");
+      setNotice("Story link copied to clipboard.");
     } catch {
       setError("Could not copy share link in this browser.");
     }
@@ -1674,6 +1689,7 @@ export function OmniComposer() {
       }
       const data = (await res.json()) as { questions?: QuizQuestionItem[]; error?: string };
       if (!res.ok) throw new Error(data.error || "Could not generate quiz.");
+      setError(null);
       setQuizQuestions(data.questions || []);
     } catch (err) {
       setQuizError(err instanceof Error ? err.message : "Could not generate quiz.");
@@ -1685,10 +1701,15 @@ export function OmniComposer() {
   function handleQuizComplete(score: number, total: number) {
     const hash = activeQuizHash || visualContext?.imageHash;
     if (!hash) return;
+    const chapterInfo =
+      chapterMeta ?? extractChapterMetaFromContext(visualContext);
     setReadingTrail((prev) => {
       const next = recordQuizScoreInTrail(prev, {
         imageHash: hash,
-        titleGuess: visualContext?.fileName || "Book page",
+        titleGuess: chapterInfo
+          ? `${chapterInfo.fileName} (${chapterInfo.pageRange})`
+          : visualContext?.fileName || "Book page",
+        pageRange: chapterInfo?.pageRange,
         ocrText: visualContext?.ocrText || "",
         languageId: outputLanguageId,
         score,
@@ -1707,6 +1728,7 @@ export function OmniComposer() {
   async function handleChapterConfirm(pages: PreparedChapterPage[], fileName: string) {
     setError(null);
     setWarning(null);
+    setNotice(null);
     setStage("ingesting");
     setApiStatus("ingesting");
     const collected: Array<{ pageNumber: number; text: string }> = [];
@@ -1716,11 +1738,13 @@ export function OmniComposer() {
       for (let i = 0; i < pages.length; i++) {
         const p = pages[i];
         setChapterProgress(
-          `Reading page ${i + 1} of ${pages.length}${p.needsOcr ? " (OCR)" : " (text layer)"}`
+          `Reading page ${i + 1} of ${pages.length}${p.needsOcr ? " (OCR)" : " (text)"}`
         );
 
         if (!p.needsOcr) {
           collected.push({ pageNumber: p.pageNumber, text: p.textLayer });
+          // Yield briefly so the user sees text-layer progress for each page
+          await new Promise((r) => setTimeout(r, 120));
           continue;
         }
         if (!p.imageBlob) continue;
@@ -1758,6 +1782,7 @@ export function OmniComposer() {
       }
 
       // Store combined chapter text as ONE source cached by SHA-256 hash
+      const nums = collected.map((c) => c.pageNumber);
       const saveRes = await fetch("/api/ingest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1766,6 +1791,9 @@ export function OmniComposer() {
           text: built.combined,
           fileName: `${fileName} (${built.pageRange})`,
           sourceType: "pdf",
+          sourceKind: "chapter",
+          pageRange: built.pageRange,
+          pageNumbers: nums,
           language: ocrLanguage,
         }),
       });
@@ -1780,7 +1808,6 @@ export function OmniComposer() {
       setCompareResults([]);
       setQuizQuestions([]);
       setQuizError(null);
-      const nums = collected.map((c) => c.pageNumber);
       setChapterMeta({ pageRange: built.pageRange, pageNumbers: nums, fileName });
       setExplainPageNum(nums[0] || 1);
       lastProcessedFileHashRef.current = saveJson.imageHash;
@@ -1797,7 +1824,7 @@ export function OmniComposer() {
 
       setStage("idle");
       setApiStatus("ok");
-      setWarning(`Loaded ${built.pageCount} pages (${built.pageRange}) as one chapter source.`);
+      setNotice(`Loaded ${built.pageCount} pages (${built.pageRange}) as one chapter source.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not process PDF chapter.");
       setStage("idle");
@@ -1974,6 +2001,7 @@ export function OmniComposer() {
     <div className="space-y-5">
       <audio ref={audioRef} playsInline className="hidden" />
       <FullPageDropOverlay
+        guideMode={guideMode}
         onFileAccepted={(file) => void handleFileSelected(file)}
         onInvalidFile={(msg) => setError(msg)}
       />
@@ -2012,10 +2040,7 @@ export function OmniComposer() {
       )}
 
       {/* Unified Sarvam Studio Split-Pane Workspace */}
-      <form
-        onSubmit={handleFormSubmit}
-        className="overflow-hidden rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]"
-      >
+      <div className="overflow-hidden rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]">
         {/* Studio Top Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)] px-4 py-2.5 sm:px-5">
           <div className="flex flex-wrap items-center gap-3">
@@ -2203,7 +2228,9 @@ export function OmniComposer() {
                     ) : (
                       <>
                         <p className="font-medium text-[var(--ink-primary)]">
-                          Drop plaque, sign or PDF
+                          {guideMode === "book"
+                            ? "Drop a book page or chapter PDF"
+                            : "Drop plaque, sign or PDF"}
                         </p>
                         <p className="text-[11px] text-[var(--ink-muted)]">
                           PNG, JPG, WebP, PDF · max 10 MB
@@ -2484,7 +2511,7 @@ export function OmniComposer() {
                   {lastRouting
                     ? lastRouting.reason.replace(/static-cache|session_rule|text_only/gi, "").trim()
                     : guideMode === "book"
-                      ? "Book Page mode adds a 3-question recall quiz and reading trail."
+                      ? "3-question quiz per page, 5 per chapter."
                       : "Same thread and visual context stay preserved when you switch voices."}
                 </span>
               </div>
@@ -2637,7 +2664,7 @@ export function OmniComposer() {
                         disabled={isBusy}
                         onClick={() =>
                           void submitTurn(
-                            "Give a concise chapter summary in at most 5 bullets: key ideas, characters or key terms, citing page numbers like (p.N). Use only the chapter text."
+                            "Return ONLY up to 5 concise bullet points summarizing key ideas, characters, or key terms from the chapter text. Cite page numbers like (p.N). Do NOT include any lead-in sentence, heading, or closing line. Use only the chapter text."
                           )
                         }
                         className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-3.5 text-xs font-medium disabled:opacity-55"
@@ -2692,9 +2719,34 @@ export function OmniComposer() {
                 onComplete={handleQuizComplete}
               />
 
+              {notice && (
+                <div
+                  role="status"
+                  className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2.5 text-xs text-[var(--leaf-text)]"
+                >
+                  <span>{notice}</span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss message"
+                    onClick={() => setNotice(null)}
+                    className="cursor-pointer rounded-full p-0.5 text-[var(--leaf-text)] hover:bg-[var(--surface-panel)]/50"
+                  >
+                    <CloseIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
               {warning && (
-                <div className="rounded-[10px] border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-4 py-2.5 text-xs text-[var(--turmeric-deep)]">
-                  {warning}
+                <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-4 py-2.5 text-xs text-[var(--turmeric-deep)]">
+                  <span>{warning}</span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss notice"
+                    onClick={() => setWarning(null)}
+                    className="cursor-pointer rounded-full p-0.5 text-[var(--turmeric-deep)] hover:bg-[var(--surface-panel)]/50"
+                  >
+                    <CloseIcon className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               )}
 
@@ -2709,16 +2761,26 @@ export function OmniComposer() {
                   role="alert"
                   className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--error-border)] bg-[var(--error-soft)] px-4 py-2.5 text-xs text-[var(--error-text)] sm:text-sm"
                 >
-                  <span>{error}</span>
-                  {canRetry && (
+                  <span className="min-w-0 flex-1">{error}</span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {canRetry && (
+                      <button
+                        type="button"
+                        onClick={() => void submitTurn(lastSubmitText || question, true)}
+                        className="cursor-pointer rounded-full border border-[var(--error-accent)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--error-text)]"
+                      >
+                        Retry
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => void submitTurn(lastSubmitText || question, true)}
-                      className="cursor-pointer rounded-full border border-[var(--error-accent)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--error-text)]"
+                      aria-label="Dismiss error"
+                      onClick={() => setError(null)}
+                      className="cursor-pointer rounded-full p-1 text-[var(--error-text)] hover:bg-[var(--surface-panel)]/50"
                     >
-                      Retry
+                      <CloseIcon className="h-3.5 w-3.5" />
                     </button>
-                  )}
+                  </div>
                 </div>
               )}
             </div>
@@ -2729,6 +2791,7 @@ export function OmniComposer() {
                 isThinking={stage === "ingesting" || stage === "generating"}
                 isSpeaking={ttsStatus === "playing" || ttsStatus === "synthesizing"}
                 languageLocked={languageLocked}
+                currentLanguageCode={selectedLangOption.ttsLanguageCode}
                 relistenTrigger={talkRelistenTrigger}
                 onBargeIn={() => audioControllerRef.current?.cancel("cancelled")}
                 onStopAll={() => {
@@ -2755,6 +2818,7 @@ export function OmniComposer() {
                 onUnauthorized={() => setNeedsUnlock(true)}
               />
 
+              <form onSubmit={handleFormSubmit} className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="guide-question"
@@ -2844,6 +2908,7 @@ export function OmniComposer() {
                   </button>
                 </div>
               </div>
+              </form>
             </div>
 
             {/* Slim Ghungroo Audio Dock */}
@@ -2930,7 +2995,7 @@ export function OmniComposer() {
             </div>
           </div>
         </div>
-      </form>
+      </div>
 
       {/* Side-by-side "Compare all 3" view (stacked on mobile) */}
       {compareResults.length > 0 && (

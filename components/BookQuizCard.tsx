@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { gradeQuizAnswers } from "@/lib/quiz-source";
 
 export interface QuizQuestionItem {
   question: string;
@@ -44,9 +45,7 @@ export function BookQuizCard({
 
   const total = questions.length;
   const answeredCount = Object.keys(selected).length;
-  const score = submitted
-    ? questions.reduce((acc, q, i) => acc + (selected[i] === q.correctIndex ? 1 : 0), 0)
-    : 0;
+  const score = submitted ? gradeQuizAnswers(questions, selected).score : 0;
 
   useEffect(() => {
     if (!submitted) {
@@ -70,13 +69,13 @@ export function BookQuizCard({
 
   if (!loading && !error && questions.length === 0) return null;
 
-  function handleCheck() {
+  function handleCheck(e: React.MouseEvent<HTMLButtonElement>) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (answeredCount < total || submitted) return;
     setSubmitted(true);
-    const finalScore = questions.reduce(
-      (acc, q, i) => acc + (selected[i] === q.correctIndex ? 1 : 0),
-      0
-    );
-    onComplete(finalScore, total);
+    const graded = gradeQuizAnswers(questions, selected);
+    onComplete(graded.score, graded.total);
   }
 
   return (
@@ -151,6 +150,11 @@ export function BookQuizCard({
             >
               <p className="text-sm font-medium text-[var(--ink-primary)]">
                 {qi + 1}. {q.question}
+                {q.pageNumber ? (
+                  <span className="ml-1.5 text-xs font-normal text-[var(--ink-muted)]">
+                    (p.{q.pageNumber})
+                  </span>
+                ) : null}
               </p>
               <div className="space-y-1.5">
                 {q.options.map((opt, oi) => {

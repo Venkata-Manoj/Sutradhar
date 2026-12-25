@@ -71,3 +71,113 @@ export function jumpToPageMarkerLine(ocrText: string, pageNumber: number): numbe
   const lines = ocrText.split(/\r?\n/);
   return lines.findIndex((line) => line.trim() === marker || line.includes(marker));
 }
+
+/**
+ * Parses a human page range input like "1-8" or "1-3, 5, 7-9".
+ * Rejects invalid tokens, out-of-bounds pages, and selections over MAX_CHAPTER_PAGES.
+ */
+export function parsePageRangeInput(
+  raw: string,
+  maxPage: number
+): { pages: number[]; error: string | null } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { pages: [], error: "Enter a page range like 1-5 or 1, 3, 5." };
+
+  const picked = new Set<number>();
+  const parts = trimmed.split(",").map((p) => p.trim()).filter(Boolean);
+  for (const part of parts) {
+    const rangeMatch = part.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (rangeMatch) {
+      const start = Number(rangeMatch[1]);
+      const end = Number(rangeMatch[2]);
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) {
+        return { pages: [], error: `Invalid range "${part}". Use e.g. 1-5.` };
+      }
+      if (end > maxPage) {
+        return { pages: [], error: `Page ${end} exceeds the PDF length (${maxPage} pages).` };
+      }
+      for (let p = start; p <= end; p++) {
+        picked.add(p);
+        if (picked.size > MAX_CHAPTER_PAGES) {
+          return {
+            pages: [],
+            error: `Selection exceeds the ${MAX_CHAPTER_PAGES}-page chapter limit.`,
+          };
+        }
+      }
+      continue;
+    }
+
+    const singleMatch = part.match(/^(\d+)$/);
+    if (singleMatch) {
+      const n = Number(singleMatch[1]);
+      if (n < 1 || n > maxPage) {
+        return { pages: [], error: `Page ${n} is outside 1-${maxPage}.` };
+      }
+      picked.add(n);
+      if (picked.size > MAX_CHAPTER_PAGES) {
+        return {
+          pages: [],
+          error: `Selection exceeds the ${MAX_CHAPTER_PAGES}-page chapter limit.`,
+        };
+      }
+      continue;
+    }
+
+    return { pages: [], error: `Could not understand "${part}". Use e.g. 1-5 or 1, 3, 5.` };
+  }
+
+  const pages = [...picked].sort((a, b) => a - b);
+  return { pages, error: pages.length === 0 ? "Select at least 1 page." : null };
+}
+
+/**
+ * Restores chapter metadata on reload from persisted VisualContext fields,
+ * falling back to `[p.N]` markers for chapters saved before sourceKind existed.
+ */
+export function extractChapterMetaFromContext(ctx?: {
+  sourceKind?: "single" | "chapter";
+  pageRange?: string;
+  pageNumbers?: number[];
+  fileName?: string;
+  sourceType?: "text" | "image" | "pdf";
+  ocrText?: string;
+} | null): { pageRange: string; pageNumbers: number[]; fileName: string } | null {
+  if (!ctx) return null;
+
+  const cleanFileName = (ctx.fileName || "chapter.pdf")
+    .replace(/\s*\(pp?\.\s*[\d,\s-]+\)\s*$/i, "")
+    .trim() || "chapter.pdf";
+
+  if (ctx.sourceKind === "chapter" && Array.isArray(ctx.pageNumbers) && ctx.pageNumbers.length > 0) {
+    const nums = [...new Set(ctx.pageNumbers.filter((n) => Number.isInteger(n) && n >= 1))].sort(
+      (a, b) => a - b
+    );
+    if (nums.length > 0) {
+      return {
+        pageNumbers: nums,
+        pageRange: ctx.pageRange?.trim() || formatPageRange(nums),
+        fileName: cleanFileName,
+      };
+    }
+  }
+
+  // Legacy fallback: detect [p.N] markers inside a PDF source
+  if (ctx.ocrText && (ctx.sourceKind === "chapter" || ctx.sourceType === "pdf")) {
+    const numsSet = new Set<number>();
+    for (const m of ctx.ocrText.matchAll(/^\[p\.(\d{1,4})\]\s*$/gm)) {
+      const n = Number(m[1]);
+      if (Number.isInteger(n) && n >= 1) numsSet.add(n);
+    }
+    const nums = [...numsSet].sort((a, b) => a - b);
+    if (nums.length >= 1) {
+      return {
+        pageNumbers: nums,
+        pageRange: ctx.pageRange?.trim() || formatPageRange(nums),
+        fileName: cleanFileName,
+      };
+    }
+  }
+
+  return null;
+}

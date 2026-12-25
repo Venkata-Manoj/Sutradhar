@@ -290,6 +290,9 @@ export async function POST(request: Request) {
       sessionId?: string;
       fileName?: string;
       sourceType?: "text" | "pdf";
+      sourceKind?: "single" | "chapter";
+      pageRange?: string;
+      pageNumbers?: number[];
       language?: string;
     } | null;
 
@@ -315,6 +318,12 @@ export async function POST(request: Request) {
     if (body?.sessionId) await loadSessionAsync(body.sessionId);
     const session = getOrCreateSession(body?.sessionId);
     const imageHash = sha256Hex(clipped);
+    const sanitizedPageNumbers = Array.isArray(body?.pageNumbers)
+      ? [...new Set(body.pageNumbers.filter((n) => Number.isInteger(n) && n >= 1))]
+          .sort((a, b) => a - b)
+          .slice(0, 10)
+      : undefined;
+    const isChapter = body?.sourceKind === "chapter" && (sanitizedPageNumbers?.length ?? 0) > 0;
     const visualContext = structureVisionOutput({
       imageHash,
       fileName: body?.fileName,
@@ -324,17 +333,25 @@ export async function POST(request: Request) {
       latencyMs: Date.now() - start,
       visionStatus: body?.sourceType === "pdf" ? "ok" : "text_only",
     });
+    if (isChapter) {
+      visualContext.sourceKind = "chapter";
+      visualContext.pageNumbers = sanitizedPageNumbers;
+      if (typeof body?.pageRange === "string" && body.pageRange.trim()) {
+        visualContext.pageRange = body.pageRange.trim().slice(0, 48);
+      }
+    }
     setVisualContext(session.sessionId, visualContext);
     await saveGlobalOcrCacheAsync(visualContext);
     await persistSessionAsync(session);
 
     const payload: IngestResponse = {
       sessionId: session.sessionId,
-      sourceType: "text",
+      sourceType: visualContext.sourceType,
+      fileName: visualContext.fileName,
       extractedText: visualContext.ocrText,
       imageHash,
       visualContext,
-      visionStatus: "text_only",
+      visionStatus: visualContext.visionStatus,
       cached: false,
       latencyMs: visualContext.latencyMs,
     };

@@ -25,9 +25,11 @@ export function validateDroppedFile(file: File): string | null {
 }
 
 export function FullPageDropOverlay({
+  guideMode = "plaque",
   onFileAccepted,
   onInvalidFile,
 }: {
+  guideMode?: "plaque" | "book";
   onFileAccepted: (file: File) => void;
   onInvalidFile: (message: string) => void;
 }) {
@@ -132,7 +134,11 @@ export function FullPageDropOverlay({
           <UploadIcon className="h-5 w-5" />
         </div>
         <p className="font-[family-name:var(--font-display)] text-xl font-semibold text-[var(--ink-primary)]">
-          {shakeError ? "Cannot read that file" : "Drop your plaque or page"}
+          {shakeError
+            ? "Cannot read that file"
+            : guideMode === "book"
+              ? "Drop a book page or chapter PDF"
+              : "Drop your plaque or page"}
         </p>
         <p className="text-xs text-[var(--ink-secondary)]">
           {shakeError || "PNG, JPG, WebP, or PDF up to 10 MB · you can also paste (Ctrl+V)"}

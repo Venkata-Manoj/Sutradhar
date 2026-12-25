@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   MAX_CHAPTER_PAGES,
+  parsePageRangeInput,
   shouldUseOcrForPage,
   validateChapterSelection,
 } from "@/lib/pdf-chapter";
@@ -35,9 +36,11 @@ export function PdfChapterPicker({
   onConfirm: (pages: PreparedChapterPage[], fileName: string) => void;
 }) {
   const [loading, setLoading] = useState(false);
+  const [skeletonCount, setSkeletonCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pages, setPages] = useState<PdfPagePreview[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
+  const [rangeInput, setRangeInput] = useState("");
   const [preparing, setPreparing] = useState(false);
   const pdfRef = useRef<{
     getPage: (n: number) => Promise<{
@@ -55,9 +58,11 @@ export function PdfChapterPicker({
     if (!open || !file) return;
     let cancelled = false;
     setLoading(true);
+    setSkeletonCount(0);
     setError(null);
     setPages([]);
     setSelected([]);
+    setRangeInput("");
 
     void (async () => {
       try {
@@ -70,12 +75,19 @@ export function PdfChapterPicker({
         if (cancelled) return;
         pdfRef.current = doc as unknown as typeof pdfRef.current;
 
-        const totalPages = Math.min(doc.numPages, 40); // preview up to 40 pages
-        const previews: PdfPagePreview[] = [];
+        // Read numPages first and render exact skeleton slots right away
+        const totalPages = Math.min(doc.numPages, 40);
+        setSkeletonCount(totalPages);
 
-        for (let i = 1; i <= totalPages; i++) {
-          if (cancelled) return;
-          const page = await doc.getPage(i);
+        const defaultSelect = Array.from(
+          { length: Math.min(5, totalPages) },
+          (_, idx) => idx + 1
+        );
+        setSelected(defaultSelect);
+
+        // Render page 1 FIRST so the modal feels responsive immediately, then stream the rest
+        const renderOne = async (pageNum: number): Promise<PdfPagePreview> => {
+          const page = await doc.getPage(pageNum);
           const textContent = await page.getTextContent();
           const textLayer = (textContent.items as Array<{ str?: string }>)
             .map((it) => it.str || "")
@@ -91,17 +103,26 @@ export function PdfChapterPicker({
           if (ctx) {
             await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
           }
-          previews.push({
-            pageNumber: i,
+          return {
+            pageNumber: pageNum,
             thumbUrl: canvas.toDataURL("image/jpeg", 0.7),
             textLayer,
             needsOcr: shouldUseOcrForPage(textLayer),
-          });
+          };
+        };
+
+        if (totalPages >= 1) {
+          const first = await renderOne(1);
+          if (cancelled) return;
+          setPages([first]);
+          setLoading(false);
         }
 
-        if (!cancelled) {
-          setPages(previews);
-          setSelected(previews.slice(0, Math.min(5, previews.length)).map((p) => p.pageNumber));
+        for (let i = 2; i <= totalPages; i++) {
+          if (cancelled) return;
+          const next = await renderOne(i);
+          if (cancelled) return;
+          setPages((prev) => [...prev, next]);
         }
       } catch (err) {
         if (!cancelled) {
@@ -133,6 +154,32 @@ export function PdfChapterPicker({
       }
       return [...prev, num].sort((a, b) => a - b);
     });
+  }
+
+  function handleSelectAllOrClear() {
+    setError(null);
+    if (selected.length > 0) {
+      setSelected([]);
+      return;
+    }
+    const maxSelectable = Math.min(skeletonCount || pages.length, MAX_CHAPTER_PAGES);
+    const next = Array.from({ length: maxSelectable }, (_, i) => i + 1);
+    setSelected(next);
+    if ((skeletonCount || pages.length) > MAX_CHAPTER_PAGES) {
+      setError(`Selected the first ${MAX_CHAPTER_PAGES} pages (maximum per chapter).`);
+    }
+  }
+
+  function handleApplyRange() {
+    const maxPage = skeletonCount || pages.length;
+    if (maxPage <= 0) return;
+    const result = parsePageRangeInput(rangeInput, maxPage);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setError(null);
+    setSelected(result.pages);
   }
 
   async function handleConfirm() {
@@ -191,6 +238,10 @@ export function PdfChapterPicker({
     }
   }
 
+  const totalSlots = skeletonCount || pages.length;
+  const remainingSkeletons = Math.max(0, totalSlots - pages.length);
+  const allReadyForSelection = selected.every((n) => pages.some((p) => p.pageNumber === n));
+
   return (
     <div
       role="dialog"
@@ -222,22 +273,61 @@ export function PdfChapterPicker({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-          {loading && (
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="skeleton-shimmer aspect-[3/4] rounded-[10px]" />
-              ))}
-            </div>
-          )}
+        {/* Select all / Clear + page range quick input */}
+        {totalSlots > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)]/60 px-4 py-2 sm:px-5">
+            <button
+              type="button"
+              onClick={handleSelectAllOrClear}
+              className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
+            >
+              {selected.length > 0 ? "Clear" : "Select all"}
+            </button>
 
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="pdf-range-input" className="text-[11px] text-[var(--ink-secondary)]">
+                Range:
+              </label>
+              <input
+                id="pdf-range-input"
+                type="text"
+                value={rangeInput}
+                onChange={(e) => setRangeInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleApplyRange();
+                  }
+                }}
+                placeholder={`1-${Math.min(totalSlots, 8)}`}
+                className="w-24 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 text-[11px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--sarvam-blue)] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleApplyRange}
+                className="min-h-[30px] cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)] hover:border-[var(--sarvam-blue)]"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           {error && (
             <p className="mb-3 rounded-[10px] border border-[var(--error-border)] bg-[var(--error-soft)] px-3 py-2 text-xs text-[var(--error-text)]">
               {error}
             </p>
           )}
 
-          {!loading && pages.length > 0 && (
+          {loading && totalSlots === 0 && (
+            <div className="py-8 text-center text-xs text-[var(--ink-muted)]">
+              Reading PDF page count…
+            </div>
+          )}
+
+          {totalSlots > 0 && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5">
               {pages.map((p) => {
                 const checked = selected.includes(p.pageNumber);
@@ -275,6 +365,14 @@ export function PdfChapterPicker({
                   </button>
                 );
               })}
+
+              {Array.from({ length: remainingSkeletons }).map((_, idx) => (
+                <div
+                  key={`skel_${pages.length + idx + 1}`}
+                  aria-hidden="true"
+                  className="skeleton-shimmer aspect-[3/4] rounded-[10px]"
+                />
+              ))}
             </div>
           )}
         </div>
@@ -294,11 +392,15 @@ export function PdfChapterPicker({
             </button>
             <button
               type="button"
-              disabled={loading || preparing || selected.length === 0}
+              disabled={loading || preparing || selected.length === 0 || !allReadyForSelection}
               onClick={() => void handleConfirm()}
               className="btn-sutra-primary min-h-[38px] cursor-pointer rounded-full px-5 text-xs font-medium disabled:opacity-50"
             >
-              {preparing ? "Preparing pages…" : `Load ${selected.length} ${selected.length === 1 ? "page" : "pages"}`}
+              {preparing
+                ? "Preparing pages…"
+                : !allReadyForSelection && selected.length > 0
+                  ? "Rendering pages…"
+                  : `Load ${selected.length} ${selected.length === 1 ? "page" : "pages"}`}
             </button>
           </div>
         </div>
