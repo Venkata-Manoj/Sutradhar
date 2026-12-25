@@ -20,7 +20,7 @@ import {
 } from "./Icons";
 import { MessageList, type MessageItem } from "./MessageList";
 import { TracePanel } from "./TracePanel";
-import { WhatIReadPanel } from "./WhatIReadPanel";
+import { WhatIReadPanel, findBestMatchingLineIndex } from "./WhatIReadPanel";
 import {
   AudioPlaybackController,
   type AudioPlaybackStatus,
@@ -200,6 +200,12 @@ export function OmniComposer() {
   const [sttStatus, setSttStatus] = useState<"idle" | "recording" | "transcribing">("idle");
   const [sttLatencyMs, setSttLatencyMs] = useState<number | null>(null);
   const [translateLatencyMs, setTranslateLatencyMs] = useState<number | null>(null);
+  const [highlightedLineIndex, setHighlightedLineIndex] = useState<number | null>(null);
+  const [whatIReadOpenKey, setWhatIReadOpenKey] = useState(0);
+  const [compareResults, setCompareResults] = useState<
+    Array<{ personaId: PersonaId; label: string; text: string; cached: boolean; error?: string }>
+  >([]);
+  const [comparing, setComparing] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const sttCancelledRef = useRef(false);
@@ -1166,6 +1172,128 @@ export function OmniComposer() {
     }
   }
 
+  function handleHighlightSentence(sentence: string) {
+    if (!visualContext?.ocrText) return;
+    const idx = findBestMatchingLineIndex(visualContext.ocrText, sentence);
+    setHighlightedLineIndex(idx);
+    setWhatIReadOpenKey((k) => k + 1);
+  }
+
+  async function handleCompareAll3() {
+    const query =
+      question.trim() ||
+      lastSubmitText.trim() ||
+      (visualContext?.sourceType !== "text" && visualContext
+        ? "Explain what is in this uploaded item."
+        : "");
+    if (!query && !visualContext) {
+      setError("Pick a sample, upload a plaque/document, or type a question first.");
+      return;
+    }
+
+    setError(null);
+    setComparing(true);
+    setCompareResults(
+      PERSONA_LIST.map((p) => ({
+        personaId: p.id,
+        label: p.displayName,
+        text: "",
+        cached: false,
+      }))
+    );
+
+    const effectiveQuery = query || "Explain this plaque.";
+    await Promise.all(
+      PERSONA_LIST.map(async (p) => {
+        // 1. Reuse static sample cache whenever possible (0 API calls)
+        if (activeSampleId) {
+          const sampleMeta = SAMPLE_INPUTS.find((s) => s.id === activeSampleId);
+          const isDefault =
+            sampleMeta &&
+            effectiveQuery.trim().toLowerCase() === sampleMeta.defaultQuery.trim().toLowerCase();
+          if (isDefault) {
+            const hit = lookupCachedSampleAnswer(
+              sampleCacheRef.current,
+              activeSampleId,
+              p.id,
+              outputLanguageId
+            );
+            if (hit) {
+              setCompareResults((prev) =>
+                prev.map((item) =>
+                  item.personaId === p.id
+                    ? { ...item, text: hit.replyText, cached: true }
+                    : item
+                )
+              );
+              return;
+            }
+          }
+        }
+
+        // 2. Otherwise make one live call per persona (at most 3 calls total)
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sessionId: sessionId || undefined,
+              userMessage: effectiveQuery,
+              sampleId: activeSampleId ?? undefined,
+              overridePersonaId: p.id,
+              personaLocked: true,
+              languageLocked: true,
+              outputLanguageId,
+            }),
+          });
+          if (res.status === 401) {
+            setNeedsUnlock(true);
+            throw new Error("Enter the demo passcode first.");
+          }
+          if (!res.ok || !res.body) {
+            const errJson = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+            throw new Error(errJson.error || "Request failed.");
+          }
+          const text = await res.text();
+          let reply = "";
+          for (const block of text.split("\n\n")) {
+            let ev = "";
+            let dataLine = "";
+            for (const line of block.split(/\r?\n/)) {
+              if (line.startsWith("event:")) ev = line.slice(6).trim();
+              else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+            }
+            if (ev === "done" && dataLine) {
+              try {
+                const d = JSON.parse(dataLine) as { replyText?: string };
+                reply = d.replyText || "";
+              } catch {
+                // ignore
+              }
+            }
+          }
+          setCompareResults((prev) =>
+            prev.map((item) =>
+              item.personaId === p.id ? { ...item, text: reply, cached: false } : item
+            )
+          );
+        } catch (err) {
+          setCompareResults((prev) =>
+            prev.map((item) =>
+              item.personaId === p.id
+                ? {
+                    ...item,
+                    error: err instanceof Error ? err.message : "Could not generate answer.",
+                  }
+                : item
+            )
+          );
+        }
+      })
+    );
+    setComparing(false);
+  }
+
   async function handleUnlockSubmit(e: React.FormEvent) {
     e.preventDefault();
     setUnlockError(null);
@@ -1314,56 +1442,79 @@ export function OmniComposer() {
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPersonaLocked((v) => !v)}
-                aria-pressed={personaLocked}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-[32px] ${
-                  personaLocked
-                    ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
-                    : "border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]"
-                }`}
-              >
-                {personaLocked ? (
-                  <LockIcon className="h-3.5 w-3.5" />
-                ) : (
-                  <UnlockIcon className="h-3.5 w-3.5" />
-                )}
-                <span>{personaLocked ? "Persona locked" : "Lock persona"}</span>
-              </button>
+            <details className="w-full sm:w-auto">
+              <summary className="cursor-pointer list-none rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]">
+                Advanced
+              </summary>
+              <div className="mt-2 flex flex-wrap gap-2 rounded-[12px] border border-[var(--border-hairline)] bg-[#fcfbf9] p-3">
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setPersonaLocked((v) => !v)}
+                    aria-pressed={personaLocked}
+                    title="Keep the selected style even if you ask for a different one."
+                    className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      personaLocked
+                        ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
+                        : "border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    {personaLocked ? (
+                      <LockIcon className="h-3.5 w-3.5" />
+                    ) : (
+                      <UnlockIcon className="h-3.5 w-3.5" />
+                    )}
+                    <span>{personaLocked ? "Persona locked" : "Lock persona"}</span>
+                  </button>
+                  <p className="max-w-[20ch] text-[10px] text-[var(--ink-muted)]">
+                    Keeps your chosen style fixed on every reply.
+                  </p>
+                </div>
 
-              <button
-                type="button"
-                onClick={() => setLanguageLocked((v) => !v)}
-                aria-pressed={languageLocked}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-[32px] ${
-                  languageLocked
-                    ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
-                    : "border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]"
-                }`}
-              >
-                {languageLocked ? (
-                  <LockIcon className="h-3.5 w-3.5" />
-                ) : (
-                  <UnlockIcon className="h-3.5 w-3.5" />
-                )}
-                <span>{languageLocked ? "Lang locked" : "Lock lang"}</span>
-              </button>
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setLanguageLocked((v) => !v)}
+                    aria-pressed={languageLocked}
+                    title="Stop the reply language from changing when you mention another language."
+                    className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      languageLocked
+                        ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
+                        : "border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    {languageLocked ? (
+                      <LockIcon className="h-3.5 w-3.5" />
+                    ) : (
+                      <UnlockIcon className="h-3.5 w-3.5" />
+                    )}
+                    <span>{languageLocked ? "Lang locked" : "Lock lang"}</span>
+                  </button>
+                  <p className="max-w-[20ch] text-[10px] text-[var(--ink-muted)]">
+                    Stops the output language from switching automatically.
+                  </p>
+                </div>
 
-              <button
-                type="button"
-                onClick={() => setAutoRoutingEnabled((v) => !v)}
-                aria-pressed={autoRoutingEnabled}
-                className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                  autoRoutingEnabled
-                    ? "border-[var(--sarvam-blue)] bg-[#eff4ff] text-[var(--sarvam-blue)]"
-                    : "border-[var(--border-hairline)] bg-white text-[var(--ink-muted)]"
-                }`}
-              >
-                Auto-route: {autoRoutingEnabled ? "On" : "Off"}
-              </button>
-            </div>
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setAutoRoutingEnabled((v) => !v)}
+                    aria-pressed={autoRoutingEnabled}
+                    title="Let Prism suggest a better style when your question fits one."
+                    className={`min-h-[36px] cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      autoRoutingEnabled
+                        ? "border-[var(--sarvam-blue)] bg-[#eff4ff] text-[var(--sarvam-blue)]"
+                        : "border-[var(--border-hairline)] bg-white text-[var(--ink-muted)]"
+                    }`}
+                  >
+                    Auto-route: {autoRoutingEnabled ? "On" : "Off"}
+                  </button>
+                  <p className="max-w-[22ch] text-[10px] text-[var(--ink-muted)]">
+                    Lets Prism pick a style when your intent changes.
+                  </p>
+                </div>
+              </div>
+            </details>
           </div>
 
           {/* Image Upload & Preview Zone */}
@@ -1732,53 +1883,123 @@ export function OmniComposer() {
           {/* Submit Footer */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
             <p className="text-xs text-[var(--ink-secondary)]">
-              {stage === "ingesting" && "Extracting structured visual context with Sarvam Vision…"}
+              {stage === "ingesting" && "Reading text from your upload..."}
               {stage === "generating" &&
-                `Streaming ${activePersonaMeta.displayName} reply in ${selectedLangOption.label}…`}
+                `Writing ${activePersonaMeta.displayName} reply in ${selectedLangOption.label}...`}
               {stage === "idle" && (
-                <span className="font-mono-data text-[var(--ink-muted)]">
-                  {sessionId ? `session ${sessionId}` : "bounded in-memory session"} · {messages.length / 2 | 0} turns
-                </span>
+                <span>{activePersonaMeta.voiceDisplayName} · {selectedLangOption.label}</span>
               )}
             </p>
 
-            <button
-              type="submit"
-              disabled={isBusy}
-              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-medium text-white transition-all duration-150 hover:opacity-92 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
-              style={{ backgroundColor: activeTheme.accentColor }}
-            >
-              <span>{isBusy ? "Working..." : messages.length > 0 ? "Send follow-up" : "Ask guide"}</span>
-              {!isBusy && <ArrowRightIcon className="h-4 w-4" />}
-            </button>
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <button
+                type="button"
+                disabled={isBusy || comparing}
+                onClick={() => void handleCompareAll3()}
+                className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-white px-4 py-2 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-subtle)] disabled:opacity-55 sm:flex-initial"
+              >
+                {comparing ? "Comparing..." : "Compare all 3"}
+              </button>
+              <button
+                type="submit"
+                disabled={isBusy || comparing}
+                className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-medium text-white transition-all duration-150 hover:opacity-92 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:flex-initial"
+                style={{ backgroundColor: activeTheme.accentColor }}
+              >
+                <span>{isBusy ? "Working..." : messages.length > 0 ? "Send follow-up" : "Ask guide"}</span>
+                {!isBusy && <ArrowRightIcon className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
         </div>
       </form>
+
+      {/* Side-by-side "Compare all 3" view (stacked on mobile) */}
+      {compareResults.length > 0 && (
+        <section className="space-y-3 rounded-[16px] border border-[var(--border-hairline)] bg-white p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+              Compare all 3 voices ({selectedLangOption.label})
+            </h3>
+            <button
+              type="button"
+              onClick={() => setCompareResults([])}
+              className="cursor-pointer rounded-full border border-[var(--border-hairline)] px-3 py-1 text-xs text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+            >
+              Close
+            </button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {compareResults.map((res) => {
+              const pMeta = PERSONAS_BY_ID[res.personaId];
+              return (
+                <div
+                  key={res.personaId}
+                  className="rounded-[12px] border p-3.5"
+                  style={{
+                    borderColor: pMeta.theme.accentBorder,
+                    backgroundColor: pMeta.theme.accentBg,
+                  }}
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold" style={{ color: pMeta.theme.accentText }}>
+                      {pMeta.displayName}
+                    </span>
+                    <span className="text-[10px] text-[var(--ink-muted)]">
+                      {res.cached ? "Cached" : pMeta.voiceDisplayName}
+                    </span>
+                  </div>
+                  {res.error ? (
+                    <p className="text-xs text-rose-800">{res.error}</p>
+                  ) : res.text ? (
+                    <p className="text-sm leading-relaxed text-[var(--ink-primary)]">{res.text}</p>
+                  ) : (
+                    <div className="space-y-2 py-1" aria-label={`Loading ${pMeta.displayName}`}>
+                      <div className="h-3 w-11/12 animate-pulse rounded bg-white/80" />
+                      <div className="h-3 w-4/5 animate-pulse rounded bg-white/80" />
+                      <div className="h-3 w-3/5 animate-pulse rounded bg-white/80" />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Multi-turn Context-Preserving Thread */}
       <MessageList
         messages={messages}
         streamingText={streamingText}
+        isGenerating={stage === "generating"}
+        isIngesting={stage === "ingesting"}
         activeTheme={activeTheme}
         activeLabel={activeMeta?.label || activePersonaMeta.displayName}
         copiedId={copiedId}
         isBusy={isBusy}
+        canHighlightSource={Boolean(visualContext?.ocrText?.trim())}
         onCopy={(id, text) => void handleCopy(id, text)}
         onSpeak={handleSpeakMessage}
         onQuickSwitch={(prompt) => void submitTurn(prompt, false, { forceAutoRoute: true })}
+        onHighlightSentence={handleHighlightSentence}
         endRef={messagesEndRef}
       />
 
-      {/* Collapsible "What I read" Panel with Mayura Translation */}
+      {/* Collapsible "What I read" Panel with Mayura Translation & Source Highlight */}
       <WhatIReadPanel
         visualContext={visualContext}
         outputLanguageId={outputLanguageId}
+        highlightedLineIndex={highlightedLineIndex}
+        forceOpenKey={whatIReadOpenKey}
+        onClearHighlight={() => setHighlightedLineIndex(null)}
         onTranslated={(ms) => setTranslateLatencyMs(ms)}
         onUnauthorized={() => setNeedsUnlock(true)}
       />
 
       {/* Collapsible Developer / Trace Panel */}
       <TracePanel
+        sessionId={sessionId}
+        turnCount={Math.floor(messages.length / 2)}
         interactionId={activeMeta?.interactionId}
         routing={lastRouting}
         activeLanguageLabel={selectedLangOption.label}

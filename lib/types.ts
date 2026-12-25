@@ -42,6 +42,7 @@ export interface PersonaMeta {
   accentBorder: string;
   routingCriteria: string;
   defaultLanguage: string;
+  voiceDisplayName: string;
 }
 
 export type RoutingSource =

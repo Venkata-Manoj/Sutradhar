@@ -23,7 +23,7 @@ import type { ConversationTurn } from "@/lib/types";
 import { buildUntrustedVisualBlock, structureVisionOutput } from "@/lib/visual-context";
 
 export const runtime = "nodejs";
-export const maxDuration = 90;
+export const maxDuration = 60;
 
 function formatSseEvent(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;

@@ -25,6 +25,7 @@ export const PERSONA_LIST: PersonaMeta[] = [
     routingCriteria:
       "Requests for technical, historical, architectural, analytical, or detailed factual explanation of an exhibit, inscription, document, bill, or page.",
     defaultLanguage: "en-IN",
+    voiceDisplayName: "Ashok · Hindi",
   },
   {
     id: "simple_explainer",
@@ -48,6 +49,7 @@ export const PERSONA_LIST: PersonaMeta[] = [
     routingCriteria:
       "Requests to simplify, summarize briefly, explain like a beginner or child, remove jargon, or give quick plain-language takeaways.",
     defaultLanguage: "en-IN",
+    voiceDisplayName: "Roopa · Hindi",
   },
   {
     id: "storyteller",
@@ -71,6 +73,7 @@ export const PERSONA_LIST: PersonaMeta[] = [
     routingCriteria:
       "Requests for a story, narrative walkthrough, vivid scene-setting, evocative cultural context, or engaging tour-guide style.",
     defaultLanguage: "en-IN",
+    voiceDisplayName: "Dev · English",
   },
 ];
 

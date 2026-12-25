@@ -11,7 +11,7 @@ import { sanitizeTextForTts } from "@/lib/tts-utils";
 import type { PersonaId } from "@/lib/types";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 60;
 
 const MAX_TTS_CHARS = 500;
 const MAX_TTS_QUEUE = 12;

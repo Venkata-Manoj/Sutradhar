@@ -10,6 +10,8 @@ import type {
 } from "@/lib/types";
 
 export interface TracePanelProps {
+  sessionId?: string;
+  turnCount?: number;
   interactionId?: string;
   routing: RoutingDecision | null;
   activeLanguageLabel?: string;
@@ -37,6 +39,8 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 export function TracePanel({
+  sessionId,
+  turnCount,
   interactionId,
   routing,
   activeLanguageLabel,
@@ -223,7 +227,9 @@ export function TracePanel({
                 Async Evaluation (non-blocking)
               </span>
               <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
-                {interactionId ? `id: ${interactionId}` : "no interaction yet"}
+                {sessionId ? `session ${sessionId}` : "bounded memory"}
+                {typeof turnCount === "number" ? ` · ${turnCount} turns` : ""}
+                {interactionId ? ` · id: ${interactionId}` : ""}
                 {evaluation?.personaConfigVersion ? ` · config v${evaluation.personaConfigVersion}` : ""}
                 {evaluation?.source ? ` · source: ${evaluation.source}` : ""}
                 {evaluation?.latencyMs !== undefined ? ` · ${evaluation.latencyMs}ms` : ""}

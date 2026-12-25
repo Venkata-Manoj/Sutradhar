@@ -24,7 +24,7 @@ import {
 } from "@/lib/visual-context";
 
 export const runtime = "nodejs";
-export const maxDuration = 90;
+export const maxDuration = 60;
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_MULTIPART_BYTES = MAX_FILE_BYTES + 256 * 1024; // small overhead for multipart headers

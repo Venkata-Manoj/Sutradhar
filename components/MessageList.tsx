@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon, CopyIcon, PlayIcon } from "./Icons";
+import { PERSONAS_BY_ID } from "@/lib/personas-meta";
 import type {
   EvaluationResult,
   PersonaId,
@@ -35,33 +36,61 @@ const QUICK_SWITCH_PROMPTS = [
   "Give the detailed expert view in Tamil.",
 ];
 
+function splitIntoSentences(text: string): string[] {
+  const parts = text.split(/(?<=[.!?।])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+  return parts.length > 0 ? parts : [text];
+}
+
 export function MessageList({
   messages,
   streamingText,
+  isGenerating,
+  isIngesting,
   activeTheme,
   activeLabel,
   copiedId,
   isBusy,
+  canHighlightSource,
   onCopy,
   onSpeak,
   onQuickSwitch,
+  onHighlightSentence,
   endRef,
 }: {
   messages: MessageItem[];
   streamingText: string;
+  isGenerating: boolean;
+  isIngesting: boolean;
   activeTheme: PersonaThemeTokens;
   activeLabel: string;
   copiedId: string | null;
   isBusy: boolean;
+  canHighlightSource: boolean;
   onCopy: (id: string, text: string) => void;
   onSpeak: (item: MessageItem) => void;
   onQuickSwitch: (prompt: string) => void;
+  onHighlightSentence?: (sentence: string) => void;
   endRef: React.RefObject<HTMLDivElement | null>;
 }) {
-  if (messages.length === 0 && !streamingText) return null;
+  if (messages.length === 0 && !streamingText && !isGenerating && !isIngesting) return null;
 
   return (
     <div className="space-y-4">
+      {isIngesting && (
+        <div
+          className="rounded-[14px] border border-[var(--border-hairline)] bg-white p-4"
+          aria-label="Reading text from image"
+        >
+          <p className="mb-2 text-xs font-medium text-[var(--ink-secondary)]">
+            Reading text from your upload...
+          </p>
+          <div className="space-y-2">
+            <div className="h-3 w-3/4 animate-pulse rounded bg-[var(--surface-subtle)]" />
+            <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--surface-subtle)]" />
+          </div>
+        </div>
+      )}
+
       {messages.map((msg) =>
         msg.role === "user" ? (
           <div
@@ -84,13 +113,19 @@ export function MessageList({
                 <span className="font-semibold" style={{ color: msg.theme.accentColor }}>
                   {msg.personaLabel}
                 </span>
-                <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
-                  v{msg.personaVersion} · {msg.languageLabel}
-                  {msg.voicePreset ? ` · ${msg.voicePreset}` : ""}
+                <span className="text-[11px] text-[var(--ink-muted)]">
+                  {msg.languageLabel} ·{" "}
+                  {PERSONAS_BY_ID[msg.personaId]?.voiceDisplayName ?? "Voice"}
                 </span>
                 {msg.routing && (
                   <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] text-[var(--ink-secondary)]">
-                    {msg.routing.source.replace(/_/g, " ")}
+                    {msg.routing.source === "user_lock"
+                      ? "Manual"
+                      : msg.routing.source === "explicit_request"
+                        ? "Requested"
+                        : msg.routing.source === "prism_auto"
+                          ? "Auto"
+                          : "Default"}
                   </span>
                 )}
               </div>
@@ -99,6 +134,7 @@ export function MessageList({
                 <button
                   type="button"
                   onClick={() => onCopy(msg.id, msg.text)}
+                  aria-label="Copy answer"
                   className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-white px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
                 >
                   {copiedId === msg.id ? (
@@ -111,6 +147,7 @@ export function MessageList({
                 <button
                   type="button"
                   onClick={() => onSpeak(msg)}
+                  aria-label={`Play answer in ${msg.personaLabel} voice`}
                   className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-white hover:opacity-90"
                   style={{ backgroundColor: msg.theme.accentColor }}
                 >
@@ -120,9 +157,45 @@ export function MessageList({
               </div>
             </div>
 
-            <p className="max-w-[70ch] whitespace-pre-wrap">{msg.text}</p>
+            {canHighlightSource && onHighlightSentence ? (
+              <div className="max-w-[70ch] space-y-1">
+                {splitIntoSentences(msg.text).map((sentence, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => onHighlightSentence(sentence)}
+                    title="Tap to highlight the matching line in What I read"
+                    className="mr-1 inline cursor-pointer rounded px-0.5 text-left transition-colors hover:bg-amber-50 focus:bg-amber-50"
+                  >
+                    {sentence}
+                  </button>
+                ))}
+                <p className="pt-1.5 text-[11px] text-[var(--ink-muted)]">
+                  Tap any sentence to highlight its matching line in What I read.
+                </p>
+              </div>
+            ) : (
+              <p className="max-w-[70ch] whitespace-pre-wrap">{msg.text}</p>
+            )}
           </article>
         )
+      )}
+
+      {isGenerating && !streamingText && (
+        <article
+          className="persona-response-surface rounded-[16px] border bg-white"
+          style={{ borderColor: activeTheme.accentBorder }}
+          aria-label="Generating answer"
+        >
+          <p className="mb-3 text-xs font-semibold" style={{ color: activeTheme.accentColor }}>
+            {activeLabel} is thinking...
+          </p>
+          <div className="space-y-2.5">
+            <div className="h-3.5 w-11/12 animate-pulse rounded bg-[var(--surface-subtle)]" />
+            <div className="h-3.5 w-4/5 animate-pulse rounded bg-[var(--surface-subtle)]" />
+            <div className="h-3.5 w-3/5 animate-pulse rounded bg-[var(--surface-subtle)]" />
+          </div>
+        </article>
       )}
 
       {streamingText && (

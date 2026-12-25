@@ -246,7 +246,11 @@ export async function loadSessionAsync(sessionId?: string): Promise<SessionRecor
     if (!isValidOpaqueSessionId(parsed.sessionId)) return undefined;
     sessions.set(parsed.sessionId, parsed);
     return parsed;
-  } catch {
+  } catch (err) {
+    console.warn(
+      "[session-store] Upstash Redis unreachable on read; falling back to in-memory store.",
+      err instanceof Error ? err.message : String(err)
+    );
     return undefined;
   }
 }
@@ -266,7 +270,10 @@ export async function persistSessionAsync(session: SessionRecord): Promise<void>
       body: JSON.stringify([["SET", redisKey(session.sessionId), payload, "EX", REDIS_TTL_SEC]]),
       cache: "no-store",
     });
-  } catch {
-    // Keep in-memory state intact if optional Redis write fails
+  } catch (err) {
+    console.warn(
+      "[session-store] Upstash Redis unreachable on write; keeping in-memory store.",
+      err instanceof Error ? err.message : String(err)
+    );
   }
 }

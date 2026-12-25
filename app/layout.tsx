@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Archivo, Hanken_Grotesk, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -20,10 +20,40 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+function resolveSiteUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (explicit) return explicit;
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd) return `https://${vercelProd.replace(/^https?:\/\//, "")}`;
+  return "http://localhost:3000";
+}
+
+export const viewport: Viewport = {
+  themeColor: "#1d4ed8",
+};
+
 export const metadata: Metadata = {
-  title: "Omni Guide: Adaptive Visual Guide on Sarvam AI",
+  metadataBase: new URL(resolveSiteUrl()),
+  title: {
+    default: "Omni Guide: One guide. Three voices. Same context.",
+    template: "%s · Omni Guide",
+  },
   description:
-    "Upload an exhibit, plaque, or document image and switch between Expert Guide, Simple Explainer, and Storyteller across 7 verified languages without losing context.",
+    "Point at any plaque, sign, or page. Hear it explained your way in 7 Indian languages using Sarvam AI.",
+  openGraph: {
+    type: "website",
+    siteName: "Omni Guide",
+    locale: "en_IN",
+    title: "Omni Guide: One guide. Three voices. Same context.",
+    description:
+      "Point at any plaque or page. Hear it explained your way, in 7 Indian languages.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Omni Guide: One guide. Three voices. Same context.",
+    description:
+      "Point at any plaque or page. Hear it explained your way, in 7 Indian languages.",
+  },
 };
 
 export default function RootLayout({
