@@ -6,10 +6,13 @@
 
 Live demo: [https://sutradhar-alpha.vercel.app](https://sutradhar-alpha.vercel.app)
 
-## Demo Video
+## Screenshots & Demo Video
 
 ![Sutradhar 60-second demo](./public/demo-placeholder.gif)
-*(Placeholder: replace with a 60-second demo video/GIF showing upload, Book Page quiz, Reading Trail streak, language switching, Compare all 3, and exhibit QR sharing.)*
+*(Placeholder: replace with a 60-second demo video/GIF showing upload, drag-and-drop/paste, Book Page quiz, Reading Trail streak, language switching, Compare all 3, and exhibit QR sharing.)*
+
+- Light theme screenshot placeholder: `./public/screenshot-light.png`
+- Dark theme screenshot placeholder: `./public/screenshot-dark.png`
 
 ---
 
@@ -27,6 +30,9 @@ Point at any plaque, sign or book page and hear it explained by **Acharya · आ
 
 ## New Features
 
+- **Full-page drag & drop + clipboard paste**: drag any PNG, JPG, WebP, or PDF anywhere onto the window (with animated dashed overlay and shake validation error) or press `Ctrl+V` to paste a screenshot directly.
+- **Light, Dark & System theme switcher**: header sun/moon/monitor toggle persisted in `localStorage` with a flash-free inline `<head>` script and dynamic `<meta name="theme-color">`.
+- **Subtle CSS motion**: thumbnail fly-in, OCR scan line, weaving sutra thread while thinking, checkmark draw-in on completed steps, skeleton shimmer, quiz option slide-in/glow/shake, and `prefers-reduced-motion` fallbacks.
 - **Share a story**: Web Share API (with clipboard fallback), direct WhatsApp share link, and one-click MP3 audio download per answer.
 - **Exhibit deep links + QR**: open `/?sample=<id>&persona=<id>&lang=<code>` preloaded, or print a QR code directly from the **QR code** modal. Pre-cached samples cost zero credits.
 - **12 languages**: English, Hinglish, Hindi, Bengali, Marathi, Gujarati, Punjabi, Odia, Tamil, Telugu, Kannada, and Malayalam (all backed by Sarvam 105B, Bulbul, Mayura, Saaras, and Document AI per `docs.sarvam.ai`).

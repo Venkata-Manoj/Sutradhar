@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowDownIcon, ArrowRightIcon, GatewayMark } from "@/components/Icons";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { HeaderStreakBadge } from "@/components/HeaderStreakBadge";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { HeroDemo } from "@/components/HeroDemo";
 import { HowItsBuiltAccordion } from "@/components/HowItsBuiltAccordion";
 import { NavHowItsBuiltLink } from "@/components/NavHowItsBuiltLink";
@@ -60,6 +61,7 @@ export default function HomePage() {
 
           <div className="flex items-center gap-2">
             <HeaderStreakBadge />
+            <ThemeSwitcher />
             <a
               href="#studio"
               className="btn-sutra-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-colors duration-150 active:scale-[0.98]"
