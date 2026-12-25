@@ -162,7 +162,15 @@ export default function RootLayout({
   ].join(" ");
 
   return (
-    <html lang="en" className={fontVars}>
+    <html lang="en" className={fontVars} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var p=localStorage.getItem('sutradhar_theme')||'system';var d=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.dataset.themePref=p;}catch(e){}})();",
+          }}
+        />
+      </head>
       <body className="min-h-screen antialiased">
         {children}
         <PwaRegister />

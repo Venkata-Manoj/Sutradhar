@@ -60,12 +60,12 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --surface-canvas: #141414;   /* --color-sr-black */
+  :root:not([data-theme="light"]) {
+    --surface-canvas: #141414;
     --surface-panel: #1e2026;
-    --surface-subtle: #2a2c33;   /* --color-sr-slate */
+    --surface-subtle: #2a2c33;
     --surface-rail: #191a1f;
-    --ink-primary: #fcfcfc;      /* --color-sf */
+    --ink-primary: #fcfcfc;
     --ink-secondary: #d4d4d8;
     --ink-muted: #a1a1aa;
     --border-hairline: #2f333e;
@@ -86,13 +86,52 @@
     --leaf-border: #385418;
     --leaf-text: #c8e4b0;
 
-    --sarvam-blue: #81a0e9;      /* --color-sr-indigo-400 */
+    --sarvam-blue: #81a0e9;
     --btn-primary-bg: #fcfcfc;
     --btn-primary-bg-hover: #e6e6e6;
     --btn-primary-text: #141414;
     --kolam-dot: #333845;
     --border-band-opacity: 0.18;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-canvas: #141414;
+  --surface-panel: #1e2026;
+  --surface-subtle: #2a2c33;
+  --surface-rail: #191a1f;
+  --ink-primary: #fcfcfc;
+  --ink-secondary: #d4d4d8;
+  --ink-muted: #a1a1aa;
+  --border-hairline: #2f333e;
+  --border-strong: #454a57;
+
+  --neel-soft: #1d2248;
+  --neel-border: #3a4691;
+  --neel-text: #d2dff9;
+  --turmeric-text: #f9bb9e;
+  --turmeric-deep: #ffcb79;
+  --kumkum-soft: #331c10;
+  --kumkum-border: #783a19;
+  --kumkum-text: #fddcce;
+  --error-soft: #381614;
+  --error-border: #781a11;
+  --error-text: #f8d1c6;
+  --leaf-soft: #1b2810;
+  --leaf-border: #385418;
+  --leaf-text: #c8e4b0;
+
+  --sarvam-blue: #81a0e9;
+  --btn-primary-bg: #fcfcfc;
+  --btn-primary-bg-hover: #e6e6e6;
+  --btn-primary-text: #141414;
+  --kolam-dot: #333845;
+  --border-band-opacity: 0.18;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 @theme inline {
@@ -203,8 +242,14 @@ a {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
+:root[data-theme="dark"] .sarvam-segment-active {
+  background-color: #363945;
+  color: #fcfcfc;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
 @media (prefers-color-scheme: dark) {
-  .sarvam-segment-active {
+  :root:not([data-theme="light"]) .sarvam-segment-active {
     background-color: #363945;
     color: #fcfcfc;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
@@ -389,6 +434,168 @@ a {
   color: var(--ink-primary);
 }
 
+/* Phase G: Purposeful pure-CSS motion (<= 400ms except scan/thread loops) */
+@keyframes shimmer-slide {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--surface-subtle) 25%,
+    var(--border-hairline) 50%,
+    var(--surface-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes scan-sweep {
+  0% {
+    top: 4%;
+    opacity: 0.2;
+  }
+  50% {
+    top: 90%;
+    opacity: 0.95;
+  }
+  100% {
+    top: 4%;
+    opacity: 0.2;
+  }
+}
+
+.ocr-scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #4250d5, #e96c2f, transparent);
+  animation: scan-sweep 1.8s ease-in-out infinite;
+}
+
+@keyframes thread-weave {
+  0% {
+    stroke-dashoffset: 60;
+  }
+  100% {
+    stroke-dashoffset: -60;
+  }
+}
+
+.thread-weave-path {
+  stroke-dasharray: 28 18;
+  animation: thread-weave 2.4s linear infinite;
+}
+
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.check-draw-path {
+  stroke-dasharray: 20;
+  animation: check-draw 280ms var(--ease-out-expo) forwards;
+}
+
+@keyframes thumb-fly-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.thumb-fly-in {
+  animation: thumb-fly-in 320ms var(--ease-out-expo) both;
+}
+
+@keyframes stream-fade-up {
+  from {
+    opacity: 0.65;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stream-fade-up {
+  animation: stream-fade-up 280ms var(--ease-out-expo) both;
+}
+
+@keyframes quiz-opt-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.quiz-option-enter {
+  animation: quiz-opt-in 260ms var(--ease-out-expo) both;
+}
+
+@keyframes quiz-glow-green {
+  0% {
+    box-shadow: 0 0 0 0 rgba(73, 109, 33, 0.38);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(73, 109, 33, 0);
+  }
+}
+
+.quiz-opt-correct {
+  animation: quiz-glow-green 380ms var(--ease-out-expo);
+}
+
+@keyframes quiz-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+.quiz-opt-wrong {
+  animation: quiz-shake 280ms ease-in-out;
+}
+
+@keyframes dash-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+.drop-zone-dash {
+  animation: dash-pulse 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -397,7 +604,17 @@ a {
   .ghungroo-wait,
   .animate-live-dot,
   .streaming-caret,
-  .animate-stage-enter {
+  .animate-stage-enter,
+  .skeleton-shimmer,
+  .ocr-scan-line,
+  .thread-weave-path,
+  .check-draw-path,
+  .thumb-fly-in,
+  .stream-fade-up,
+  .quiz-option-enter,
+  .quiz-opt-correct,
+  .quiz-opt-wrong,
+  .drop-zone-dash {
     animation: none !important;
   }
 }
