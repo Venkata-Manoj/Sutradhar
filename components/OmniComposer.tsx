@@ -47,6 +47,8 @@ import {
   type ReadingReceiptSummary,
 } from "@/lib/reading-receipt";
 import { ReadingReceiptCard } from "./ReadingReceiptCard";
+import { TeachBackCard } from "./TeachBackCard";
+import type { TeachBackResult } from "@/lib/teach-back";
 import { ReadingTrail } from "./ReadingTrail";
 import { ReviewDeckCard } from "./ReviewDeckCard";
 import {
@@ -288,6 +290,8 @@ export function OmniComposer() {
   } | null>(null);
   const [rememberPoints, setRememberPoints] = useState<string[]>([]);
   const [rememberLoading, setRememberLoading] = useState(false);
+  const [teachBackOpen, setTeachBackOpen] = useState(false);
+  const [lastTeachBack, setLastTeachBack] = useState<TeachBackResult | null>(null);
   const lastQuizWasRetryRef = useRef(false);
   const lastQuizOptionsRef = useRef<
     { savedPageText?: string; hash?: string; languageId?: string; focusLines?: string[] } | undefined
@@ -2068,6 +2072,60 @@ export function OmniComposer() {
     }
   }
 
+  function handleTeachBackComplete(result: TeachBackResult) {
+    setLastTeachBack(result);
+    const hash = visualContext?.imageHash;
+    if (!hash) return;
+    const nowIso = new Date().toISOString();
+    recordReviewDay(nowIso);
+
+    setReadingTrail((prev) => {
+      const exists = prev.some((e) => e.imageHash === hash);
+      const next = exists
+        ? prev.map((e) =>
+            e.imageHash === hash
+              ? { ...e, teachBackScore: result.overallScore, lastReviewedAt: nowIso }
+              : e
+          )
+        : upsertTrailEntry(prev, {
+            id: `rt_${hash.slice(0, 12)}`,
+            imageHash: hash,
+            titleGuess: visualContext?.fileName || "Book page",
+            ocrText: (visualContext?.ocrText || "").slice(0, 4_000),
+            languageId: outputLanguageId,
+            readingLevel,
+            createdAt: nowIso,
+            lastReviewedAt: nowIso,
+            teachBackScore: result.overallScore,
+          });
+      try {
+        window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+        window.dispatchEvent(new CustomEvent("sutradhar:trail-updated"));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+
+    if (result.missedLine) {
+      const nextDeck = addCustomCardToDeck(reviewDeck, {
+        sourceHash: hash,
+        sourceTitle: visualContext?.fileName || "Book page",
+        languageId: outputLanguageId,
+        question: "Which key detail from this page did you miss when teaching it back?",
+        options: [
+          result.missedLine.slice(0, 110),
+          "This detail was not mentioned on the page.",
+          "The page only described the title.",
+        ],
+        correctIndex: 0,
+        sourceLine: result.missedLine,
+        dueImmediately: false,
+      });
+      persistReviewDeck(nextDeck);
+    }
+  }
+
   function handleListenRemember(points: string[]) {
     const lang = getOutputLanguage(outputLanguageId);
     const pMeta = PERSONAS_BY_ID[selectedPersona];
@@ -3273,6 +3331,14 @@ export function OmniComposer() {
                         : "Quiz me on this page"}
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => setTeachBackOpen((v) => !v)}
+                    className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
+                  >
+                    Teach it back
+                  </button>
+
                   {chapterMeta && (
                     <>
                       <button
@@ -3318,6 +3384,21 @@ export function OmniComposer() {
                     </>
                   )}
                 </div>
+              )}
+
+              {teachBackOpen && visualContext?.ocrText?.trim() && (
+                <TeachBackCard
+                  personaId={selectedPersona}
+                  readingLevel={readingLevel}
+                  sourceHash={visualContext.imageHash}
+                  sessionId={sessionIdRef.current}
+                  sampleId={activeSampleId}
+                  languageId={outputLanguageId}
+                  ttsLanguageCode={selectedLangOption.ttsLanguageCode}
+                  onComplete={handleTeachBackComplete}
+                  onListenFeedback={(txt) => handleListenRemember([txt])}
+                  onClose={() => setTeachBackOpen(false)}
+                />
               )}
 
               {/* Spaced-repetition Review Deck card */}

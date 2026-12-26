@@ -137,6 +137,9 @@ export function ReadingTrail({
                         ? `· Quiz ${entry.quizScore.score}/${entry.quizScore.total}`
                         : "· Not quizzed yet"}
                     </span>
+                    {typeof entry.teachBackScore === "number" && (
+                      <span>· Taught back {entry.teachBackScore}/10</span>
+                    )}
                     {status.dueNow > 0 ? (
                       <button
                         type="button"

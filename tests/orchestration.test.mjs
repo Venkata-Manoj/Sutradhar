@@ -495,6 +495,11 @@ import {
   upsertSavedWord,
 } from "../lib/word-help.ts";
 import {
+  getTeachBackPrompt,
+  parseTeachBackGrade,
+  validateTeachBackInput,
+} from "../lib/teach-back.ts";
+import {
   buildReadingReceipt,
   findExactPageLine,
   validateFocusLines,
@@ -1635,5 +1640,40 @@ test("R1 & R2: receipt splits Got it / Missed / Mixed up, verifies page lines, a
     page
   );
   assert.deepEqual(validated, ["We reached the station at sunset."]);
+});
+
+// ---------------------------------------------------------------------------
+// 15. Phase R3 Regression Tests (Teach it back)
+// ---------------------------------------------------------------------------
+
+test("R3: teach-back tailors prompts, blocks empty/short inputs, verifies quoted lines, and handles off-topic", () => {
+  assert.match(getTeachBackPrompt("expert_guide", "standard"), /main idea/i);
+  assert.match(getTeachBackPrompt("simple_explainer", "standard"), /friend/i);
+  assert.match(getTeachBackPrompt("storyteller", "standard"), /story/i);
+  assert.match(getTeachBackPrompt("expert_guide", "easy"), /mainly about/i);
+
+  assert.equal(validateTeachBackInput("").ok, false);
+  assert.equal(validateTeachBackInput("too short").ok, false);
+  assert.equal(validateTeachBackInput("She went home and her mother gave rasgullas.").ok, true);
+
+  const page = "Her mother gave me rasgullas. Her father asked about my job.";
+  const graded = parseTeachBackGrade(
+    {
+      recall: 8,
+      accuracy: 9,
+      clarity: 7,
+      gotLine: "Her mother gave me rasgullas.",
+      missedLine: "A fabricated line not on page.",
+      tip: "Mention her father's question too.",
+    },
+    page
+  );
+  assert.equal(graded.overallScore, 8);
+  assert.equal(graded.gotLine, "Her mother gave me rasgullas.");
+  assert.equal(graded.missedLine, "");
+
+  const offTopic = parseTeachBackGrade({ offTopic: true }, page);
+  assert.equal(offTopic.offTopic, true);
+  assert.ok(offTopic.kindMessage);
 });
 
