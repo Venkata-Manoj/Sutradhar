@@ -8,6 +8,8 @@ export interface SampleInput {
   kind?: "plaque" | "book";
   sourceCredit?: string;
   coverAccent?: string;
+  /** Consistent character/place spellings per language id for precaching. */
+  nameSpellings?: Record<string, string>;
   text: string;
   defaultQuery: string;
   suggestedFollowUp: string;
@@ -71,6 +73,11 @@ export const SAMPLE_INPUTS: SampleInput[] = [
     kind: "book",
     sourceCredit: "Panchatantra, traditional fable (public domain)",
     coverAccent: "#a5460f",
+    nameSpellings: {
+      "en-IN": "Use exact name: Bhasuraka.",
+      "hi-IN": "हमेशा यही नाम और वर्तनी लिखें: भसुरक (Bhasuraka)। कोई दूसरा रूप न लिखें।",
+      "te-IN": "ఎల్లప్పుడూ ఇదే పేరు, ఇదే స్పెల్లింగ్ రాయండి: భసురక (Bhasuraka). బిసూర్క వంటి వేరే స్పెల్లింగ్ వాడకండి.",
+    },
     text: "A fierce lion named Bhasuraka hunted many animals in the forest every day. The animals agreed to send one creature daily so the rest could live without terror. When a clever rabbit's turn came, he walked slowly and arrived late. He told the angry lion that another lion had stopped him on the path. Furious, Bhasuraka demanded to see this rival. The rabbit led him to a deep stone well and pointed into the water. Seeing his own reflection, the lion roared and leaped in to fight, freeing the forest from his tyranny. Wisdom defeats blind strength.",
     defaultQuery: "Tell me this Panchatantra story and what lesson it teaches.",
     suggestedFollowUp: "Quiz me on who did what.",
@@ -83,6 +90,11 @@ export const SAMPLE_INPUTS: SampleInput[] = [
     kind: "book",
     sourceCredit: "Munshi Premchand, Idgah (1933, public domain in India)",
     coverAccent: "#496d21",
+    nameSpellings: {
+      "en-IN": "Use exact names: Hamid, Ameena.",
+      "hi-IN": "हमेशा यही नाम और वर्तनी लिखें: हामिद (Hamid), अमीना (Ameena)। कभी भी 'हमिद' न लिखें।",
+      "te-IN": "ఎల్లప్పుడూ ఇదే పేర్లు వాడండి: హమీద్ (Hamid), అమీనా (Ameena).",
+    },
     text: "On the morning of Eid, young Hamid walks to the fair with three paise in his pocket while his grandmother Ameena stays home baking rotis. The other boys buy clay toys, sweets, and rides on the wooden merry-go-round. Hamid remembers that Ameena burns her fingers every time she takes hot rotis off the iron pan because she has no tongs. At the hardware stall he bargains politely and spends his three paise on a pair of iron chimta (tongs). When he returns home, Ameena scolds him at first for buying iron instead of food, then bursts into tears of pride and love when she learns he thought of her burnt fingers.",
     defaultQuery: "Explain why Hamid bought iron tongs instead of sweets or toys.",
     suggestedFollowUp: "Tell this story back with Kathakaar.",

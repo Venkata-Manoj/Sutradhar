@@ -1797,13 +1797,13 @@ test("R8: user settings normalize defaults and clamp Bulbul pace safely", () => 
 // 20. Phase S1 Regression Tests (Security Hardening)
 // ---------------------------------------------------------------------------
 
-test("S1: POST requires matching Origin or Sec-Fetch-Site=same-origin; reserved cap slice & per-IP daily cap; savedPageText sha256 check", async () => {
+test("S1: POST requires matching Origin (rejects Sec-Fetch-Site alone); reserved cap slice & per-IP daily cap; savedPageText sha256 check", async () => {
   // Missing both Origin and Sec-Fetch-Site on POST -> rejected (403)
   assert.equal(
     isAllowedOrigin(new Request("http://localhost:3000/api/chat", { method: "POST" })),
     false
   );
-  // Same-origin Sec-Fetch-Site passes
+  // Sec-Fetch-Site alone (no Origin) MUST be rejected because scripts can spoof it
   assert.equal(
     isAllowedOrigin(
       new Request("http://localhost:3000/api/chat", {
@@ -1811,7 +1811,7 @@ test("S1: POST requires matching Origin or Sec-Fetch-Site=same-origin; reserved 
         headers: { "sec-fetch-site": "same-origin" },
       })
     ),
-    true
+    false
   );
   // Matching Origin + Host passes
   assert.equal(

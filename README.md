@@ -102,7 +102,7 @@ Per-IP hourly defaults (durable via Upstash Redis REST when `UPSTASH_REDIS_REST_
 - Per-IP daily cap: `PER_IP_DAILY_SARVAM_CALL_CAP` (default `60` calls per IST day).
 - Global daily cap: `DAILY_SARVAM_CALL_CAP` (default `400` outbound Sarvam calls per IST day), with `GLOBAL_CAP_RESERVED_PCT` (default `20`) reserved for requests carrying a valid demo passcode cookie. Pre-cached samples continue working with `0` API calls when the cap is reached.
 
-Vercel client IP resolution reads `x-vercel-forwarded-for`, then `x-real-ip` when `VERCEL` is set, and ignores `cf-connecting-ip` unless `TRUST_CF_HEADER=true`. Every POST route requires a matching `Origin` or `Sec-Fetch-Site: same-origin` header.
+Vercel client IP resolution reads `x-vercel-forwarded-for`, then `x-real-ip` when `VERCEL` is set, and ignores `cf-connecting-ip` unless `TRUST_CF_HEADER=true`. Every POST route requires a matching `Origin` header (`Sec-Fetch-Site` alone is rejected). To give judges the reserved `20%` daily quota slice, set `DEMO_PASSCODE` and `PASSCODE_HMAC_SECRET` in Vercel and share the passcode so they can enter it in the unlock prompt.
 
 ---
 

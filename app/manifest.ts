@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Sutradhar",
     short_name: "Sutradhar",
-    description: `Every plaque has a story. Hear it your way through Acharya, Mitra and Kathakaar in ${OUTPUT_LANGUAGE_COUNT} language modes.`,
+    description: `Read any page in your language. Then actually remember it with Acharya, Mitra and Kathakaar across ${OUTPUT_LANGUAGE_COUNT} language modes.`,
     start_url: "/",
     display: "standalone",
     background_color: "#fcfcfc",

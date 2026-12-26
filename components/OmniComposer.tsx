@@ -293,7 +293,7 @@ export function OmniComposer() {
     Array<{ personaId: PersonaId; label: string; text: string; cached: boolean; error?: string }>
   >([]);
   const [comparing, setComparing] = useState(false);
-  const [guideMode, setGuideMode] = useState<"plaque" | "book">("plaque");
+  const [guideMode, setGuideMode] = useState<"plaque" | "book">("book");
   const [readingLevel, setReadingLevel] = useState<ReadingLevel>("standard");
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestionItem[]>([]);
   const [quizLoading, setQuizLoading] = useState(false);

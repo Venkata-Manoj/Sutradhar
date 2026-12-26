@@ -128,23 +128,23 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(resolveSiteUrl()),
   title: {
-    default: "Sutradhar: Every plaque has a story. Hear it your way.",
+    default: "Sutradhar: Read any page in your language. Then actually remember it.",
     template: "%s · Sutradhar",
   },
-  description: `Point at any plaque, sign or book page. Sutradhar explains it like a scholar, a friend or a storyteller, across ${OUTPUT_LANGUAGE_COUNT} language modes.`,
+  description: `Snap a book page, PDF chapter or notes. Hear it explained like a scholar, a friend or a storyteller across ${OUTPUT_LANGUAGE_COUNT} language modes, then quiz, teach it back and review.`,
   openGraph: {
     type: "website",
     siteName: "Sutradhar",
     locale: "en_IN",
-    title: "Sutradhar: Every plaque has a story. Hear it your way.",
+    title: "Sutradhar: Read any page in your language. Then actually remember it.",
     description:
-      "Point at any plaque, sign or book page. Sutradhar explains it like a scholar, a friend or a storyteller, in your language.",
+      "Snap a book page, PDF chapter or notes. Hear it explained in your language, then quiz yourself, teach it back and review.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Sutradhar: Every plaque has a story. Hear it your way.",
+    title: "Sutradhar: Read any page in your language. Then actually remember it.",
     description:
-      "Point at any plaque, sign or book page. Sutradhar explains it like a scholar, a friend or a storyteller, in your language.",
+      "Snap a book page, PDF chapter or notes. Hear it explained in your language, then quiz yourself, teach it back and review.",
   },
 };
 

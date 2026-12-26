@@ -330,10 +330,9 @@ export async function consumeDailySarvamCap(
 
 /**
  * Strict same-origin guard:
- * For POST/PUT/DELETE/PATCH, requires either:
- * - an Origin header matching the request host / NEXT_PUBLIC_SITE_URL, OR
- * - Sec-Fetch-Site: same-origin.
- * Requests with neither are rejected with 403.
+ * For POST/PUT/DELETE/PATCH, requires an Origin header matching the request host
+ * or NEXT_PUBLIC_SITE_URL / NEXT_PUBLIC_APP_URL.
+ * Sec-Fetch-Site alone is NOT accepted because non-browser scripts can spoof it.
  */
 export function isAllowedOrigin(request: Request): boolean {
   const method = request.method.toUpperCase();
@@ -341,11 +340,9 @@ export function isAllowedOrigin(request: Request): boolean {
     method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE";
 
   const origin = request.headers.get("origin");
-  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
 
   if (!origin) {
-    if (!isStateChanging) return true;
-    return secFetchSite === "same-origin";
+    return !isStateChanging;
   }
 
   let originHost = "";

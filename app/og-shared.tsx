@@ -3,7 +3,7 @@ import { OUTPUT_LANGUAGE_COUNT } from "@/lib/languages";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_ALT =
-  `Sutradhar (सूत्रधार): Every plaque has a story. Hear it your way in 3 voices and ${OUTPUT_LANGUAGE_COUNT} language modes.`;
+  `Sutradhar (सूत्रधार): Read any page in your language. Then actually remember it across 3 voices and ${OUTPUT_LANGUAGE_COUNT} language modes.`;
 export const OG_CONTENT_TYPE = "image/png";
 
 async function loadGoogleFont(family: string, weight = 400): Promise<ArrayBuffer | null> {
@@ -165,7 +165,7 @@ export async function renderOgImage() {
 
             <div
               style={{
-                fontSize: "58px",
+                fontSize: "52px",
                 fontWeight: 700,
                 lineHeight: 1.08,
                 letterSpacing: "-0.025em",
@@ -175,20 +175,20 @@ export async function renderOgImage() {
                 flexDirection: "column",
               }}
             >
-              <span>Every plaque has a story.</span>
-              <span>Hear it your way.</span>
+              <span>Read any page in your</span>
+              <span>language. Remember it.</span>
             </div>
 
             <div
               style={{
                 marginTop: "22px",
-                fontSize: "23px",
+                fontSize: "22px",
                 lineHeight: 1.45,
                 color: "#3d3d3d",
                 display: "flex",
               }}
             >
-              Explained like a scholar, a friend or a storyteller, in {OUTPUT_LANGUAGE_COUNT} languages.
+              Snap a book page, PDF chapter or notes. Quiz, teach it back and review in {OUTPUT_LANGUAGE_COUNT} languages.
             </div>
           </div>
 
@@ -217,10 +217,10 @@ export async function renderOgImage() {
               }}
             >
               <span style={{ fontSize: "12px", fontWeight: 700, color: "#666666" }}>
-                TEMPLE LAMP · PLAQUE #GM-214
+                PANCHATANTRA · BOOK PAGE
               </span>
               <span style={{ fontSize: "15px", color: "#141414" }}>
-                Standing bronze oil lamp (Deepa), acquired 1968.
+                The rabbit led Bhasuraka to a deep stone well. Wisdom defeats blind strength.
               </span>
             </div>
 
@@ -240,7 +240,7 @@ export async function renderOgImage() {
                 Acharya आचार्य · English
               </span>
               <span style={{ fontSize: "15px", color: "#212191" }}>
-                Multi-tiered wick trays; foundry date unconfirmed.
+                Bhasuraka mistook his reflection in the well for a rival.
               </span>
             </div>
 
@@ -260,7 +260,7 @@ export async function renderOgImage() {
                 Mitra मित्र · తెలుగు
               </span>
               <span style={{ fontSize: "16px", color: "#263d0e" }}>
-                ఇది పాత ఇత్తడి దీపం, 1968లో సేకరించారు.
+                భసురక అనే సింహం బావిలో తన నీడనే చూసి మోసపోయింది.
               </span>
             </div>
 
@@ -280,7 +280,7 @@ export async function renderOgImage() {
                 Kathakaar कथाकार · हिन्दी
               </span>
               <span style={{ fontSize: "16px", color: "#682906" }}>
-                कल्पना कीजिए, शाम के समय यह दीप जलता था।
+                चतुर खरगोश ने भसुरक को कुएँ के किनारे ला खड़ा किया।
               </span>
             </div>
           </div>

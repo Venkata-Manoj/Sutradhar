@@ -15,7 +15,7 @@ import { OUTPUT_LANGUAGE_COUNT } from "@/lib/languages";
 const STEPS = [
   {
     title: "Read",
-    detail: "Upload a plaque, sign or book page. OCR runs once per unique file.",
+    detail: "Upload a book page, a PDF chapter or paste notes. Plaques and signs work too.",
   },
   {
     title: "Choose voice",

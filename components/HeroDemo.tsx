@@ -19,21 +19,21 @@ const DEMO_FRAMES: DemoFrame[] = [
     languageId: "en-IN",
     langBadge: "English",
     fallbackText:
-      "Catalog #GM-214 identifies a standing bronze oil lamp (Deepa) with multi-tiered wick trays, acquired in 1968. Exact foundry and casting date remain unconfirmed in the ledger.",
+      "This Panchatantra fable contrasts Bhasuraka's brute strength with the rabbit's wit. Rather than fighting, the rabbit tricks the lion into attacking his own reflection inside a deep stone well.",
   },
   {
     personaId: "simple_explainer",
     languageId: "te-IN",
     langBadge: "తెలుగు",
     fallbackText:
-      "ఇది 1968లో సేకరించిన పాత ఇత్తడి దీపం. దీనికి పలు వరుసల ఒత్తులు ఉన్నాయి. కానీ ఎక్కడ, ఎప్పుడు చేశారో ఈ పలకపై స్పష్టంగా లేదు.",
+      "భసురక అనే సింహాన్ని ఒక తెలివైన కుందేలు బావి దగ్గరికి తీసుకెళ్ళింది. నీటిలో తన నీడనే మరో సింహం అనుకుని భసురక బావిలో దూకేసింది.",
   },
   {
     personaId: "storyteller",
     languageId: "hi-IN",
     langBadge: "हिन्दी",
     fallbackText:
-      "कल्पना कीजिए, शाम के समय इस दीप की कई बातियां धीरे-धीरे जलती होंगी। यह किसने ढाला, यह पक्का नहीं है, पर 1968 से यह शांत गवाही दे रहा है।",
+      "चतुर खरगोश धीरे-धीरे चलते हुए गुस्से में बैठे भसुरक के पास पहुँचा और उसे गहरे पत्थर के कुएँ में झांकने को कहा। पानी में अपनी ही परछाई देखकर भसुरक दहाड़ा और कूद पड़ा।",
   },
 ];
 
@@ -55,7 +55,7 @@ export function HeroDemo() {
     fetch("/cache/samples.json")
       .then((r) => (r.ok ? r.json() : null))
       .then((bundle: SampleCacheBundle | null) => {
-        const entry = bundle?.samples?.["sample-exhibit"];
+        const entry = bundle?.samples?.["sample-panchatantra"];
         if (!entry) return;
         setCachedTexts(
           DEMO_FRAMES.map((f) => {
@@ -106,7 +106,7 @@ export function HeroDemo() {
             style={{ backgroundColor: meta.theme.accentColor }}
           />
           <span className="truncate font-mono-data text-[11px] font-medium text-[var(--ink-secondary)]">
-            Temple Lamp · #GM-214
+            The Lion &amp; the Rabbit · Panchatantra
           </span>
         </div>
         <button
@@ -120,9 +120,9 @@ export function HeroDemo() {
         </button>
       </div>
 
-      {/* Extracted plaque line */}
+      {/* Extracted book page line */}
       <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-canvas)]/60 px-4 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
-        Bronze Lamp (Deepa), acquired 1968. Foundry and casting date unconfirmed.
+        The rabbit led Bhasuraka to a deep stone well and pointed into the water. Wisdom defeats blind strength.
       </div>
 
       {/* Live voice output preview */}
