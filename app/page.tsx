@@ -96,6 +96,24 @@ export default function HomePage() {
                 </span>
               </p>
 
+              <p className="mt-3 max-w-[52ch] text-xs text-[var(--ink-secondary)]">
+                Testing yourself beats rereading for remembering (Roediger and Karpicke, 2006).
+              </p>
+
+              <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[var(--ink-primary)]">
+                <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1">
+                  1. Snap or paste a page
+                </span>
+                <span aria-hidden="true" className="text-[var(--ink-muted)]">→</span>
+                <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1">
+                  2. Listen and read in your language
+                </span>
+                <span aria-hidden="true" className="text-[var(--ink-muted)]">→</span>
+                <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1">
+                  3. Quiz, teach it back and review
+                </span>
+              </div>
+
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <a
                   href="#studio"
