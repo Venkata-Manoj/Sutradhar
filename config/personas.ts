@@ -69,7 +69,6 @@ export const PERSONA_CONFIGS: Record<PersonaId, PersonaConfig> = {
       "Aim for 110-165 words unless the user asks for something shorter.",
       "Lead with the core takeaway or exact reading, then give 2-3 specific supporting observations.",
       "Quote numbers, labels, or inscription fragments accurately without altering them.",
-      "State explicitly when the OCR/document parser cannot confirm purely visual traits such as material, pigment, or century.",
     ],
     fewShotExamples: [
       {
@@ -201,13 +200,19 @@ export function buildPersonaSystemPrompt(
   languageInstruction: string,
   languageLabel: string,
   guideMode: "plaque" | "book" = "plaque",
-  readingLevel: ReadingLevel = "standard"
+  readingLevel: ReadingLevel = "standard",
+  sourceType: "text" | "image" | "pdf" = "text"
 ): string {
   const examplesBlock = persona.fewShotExamples
     .map((ex) => `Example User: ${ex.user}\nExample Assistant: ${ex.assistant}`)
     .join("\n\n");
 
-  const rulesBlock = [...persona.constraints, ...SHARED_SAFETY_AND_GROUNDING_RULES]
+  const visualOnlyRule =
+    sourceType === "image" && guideMode !== "book"
+      ? ["State explicitly when the OCR/document parser cannot confirm purely visual traits such as material, pigment, or century."]
+      : [];
+
+  const rulesBlock = [...persona.constraints, ...visualOnlyRule, ...SHARED_SAFETY_AND_GROUNDING_RULES]
     .map((r, i) => `${i + 1}. ${r}`)
     .join("\n");
 

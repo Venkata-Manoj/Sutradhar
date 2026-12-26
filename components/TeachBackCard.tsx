@@ -308,6 +308,14 @@ export function TeachBackCard({
               {result.tip}
             </p>
           )}
+
+          <button
+            type="button"
+            onClick={() => setResult(null)}
+            className="btn-sutra-secondary min-h-[36px] cursor-pointer rounded-full px-4 text-xs font-medium"
+          >
+            Try again
+          </button>
         </div>
       )}
     </section>

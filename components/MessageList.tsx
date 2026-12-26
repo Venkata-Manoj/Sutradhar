@@ -53,10 +53,12 @@ export function buildSarvamFlowSteps(msg: {
     }
   }
   if (
-    msg.routing?.source === "prism_auto" &&
     typeof msg.stats?.routeMs === "number" &&
-    msg.stats.routeMs > 0
+    msg.stats.routeMs > 0 &&
+    msg.routing?.source === "prism_auto"
   ) {
+    steps.push({ name: "Prism", label: `${msg.stats.routeMs}ms` });
+  } else if (typeof msg.stats?.routeMs === "number" && msg.stats.routeMs > 0) {
     steps.push({ name: "Prism", label: `${msg.stats.routeMs}ms` });
   }
   if (typeof msg.stats?.totalMs === "number" && msg.stats.totalMs > 0) {

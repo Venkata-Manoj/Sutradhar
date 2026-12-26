@@ -177,7 +177,8 @@ export async function POST(request: Request) {
     langOption.promptInstruction,
     `${langOption.label} (${langOption.nativeLabel})`,
     body?.guideMode === "book" ? "book" : "plaque",
-    readingLevel
+    readingLevel,
+    activeVisual?.sourceType ?? "text"
   );
 
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];

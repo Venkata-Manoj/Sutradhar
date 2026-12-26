@@ -501,7 +501,12 @@ import {
 } from "../lib/word-help.ts";
 import { clampVoiceSpeed, normalizeUserSettings } from "../lib/settings.ts";
 import { SAMPLE_INPUTS } from "../lib/sample-inputs.ts";
-import { clipSingleQuoteLine, formatShareCardAsText } from "../lib/share-card.ts";
+import {
+  clipSingleQuoteLine,
+  computeShareCardLayout,
+  formatShareCardAsText,
+  SHARE_CARD_QR_TOP_Y,
+} from "../lib/share-card.ts";
 import {
   getTeachBackPrompt,
   parseTeachBackGrade,
@@ -1847,18 +1852,77 @@ test("S1: POST requires matching Origin or Sec-Fetch-Site=same-origin; reserved 
     (err) => err instanceof DailyCapExceededError && /samples still work/i.test(err.message)
   );
 
-  // /api/quiz savedPageText rejected when sha256 does not match activeSourceHash
+  // /api/quiz savedPageText rejected when sha256 does not match activeSourceHash (or verifier missing)
+  const cryptoMod = await import("node:crypto");
+  const verifySha = (txt, exp) =>
+    cryptoMod.createHash("sha256").update(txt).digest("hex").toLowerCase() === exp;
   const realText = "Meera reached the quiet river station just before dawn.";
-  const realHash = (await import("node:crypto"))
-    .createHash("sha256")
-    .update(realText)
-    .digest("hex");
+  const realHash = cryptoMod.createHash("sha256").update(realText).digest("hex");
   assert.equal(
-    resolveQuizSource({ savedPageText: realText, activeSourceHash: "bad_hash" }),
+    resolveQuizSource({ savedPageText: realText, activeSourceHash: realHash }),
     null
   );
-  const okSaved = resolveQuizSource({ savedPageText: realText, activeSourceHash: realHash });
+  assert.equal(
+    resolveQuizSource({
+      savedPageText: realText,
+      activeSourceHash: "bad_hash",
+      verifySavedHash: verifySha,
+    }),
+    null
+  );
+  const okSaved = resolveQuizSource({
+    savedPageText: realText,
+    activeSourceHash: realHash,
+    verifySavedHash: verifySha,
+  });
   assert.ok(okSaved);
   assert.equal(okSaved.origin, "saved_trail");
+});
+
+// ---------------------------------------------------------------------------
+// 21. Phase S4 Regression Tests (Share Card Telugu layout, Teach-back low recall)
+// ---------------------------------------------------------------------------
+
+test("S4: share card layout never overlaps QR box even with long Telugu bullets and quote", () => {
+  const layout = computeShareCardLayout({
+    // Simulate wide Telugu glyphs (~18px per char at 30px font size)
+    measureAtSize: (text, size) => text.length * (size * 0.62),
+    title: "గీతాంజలి 35: భయం లేని మనస్సు మరియు స్వేచ్ఛా జ్ఞానం గురించి",
+    rememberPoints: [
+      "భయం లేని మనస్సుతో మనిషి తల ఎత్తుకుని నిలబడాలి మరియు జ్ఞానం అందరికీ ఉచితంగా అందాలి.",
+      "సంప్రదాయాల ఇసుక ఎడారిలో స్పష్టమైన తార్కిక ఆలోచనల ప్రవాహం ఎన్నటికీ కోల్పోకూడదు.",
+      "నిరంతర ప్రయత్నం పరిపూర్ణత వైపు చేతులు చాచి ముందుకు సాగుతూ ప్రతి ఇంటికి చేరాలి.",
+    ],
+    singleQuote:
+      "ఎక్కడైతే మనస్సు భయం లేకుండా ఉంటుందో మరియు తల ఎత్తుకుని ఉంటుందో అక్కడే నిజమైన స్వేచ్ఛ ఉదయిస్తుంది.",
+  });
+
+  if (layout.quoteBox) {
+    assert.ok(
+      layout.quoteBox.topY + layout.quoteBox.height <= SHARE_CARD_QR_TOP_Y,
+      `Quote box overlapped QR: ${layout.quoteBox.topY + layout.quoteBox.height} > ${SHARE_CARD_QR_TOP_Y}`
+    );
+  }
+  assert.ok(layout.bulletBlocks.length === 3);
+  for (const b of layout.bulletBlocks) {
+    assert.ok(b.lines.length <= 2);
+  }
+});
+
+test("S4: teach-back with recall < 3 clears gotLine and asks to read once more", () => {
+  const page = "Her mother gave me rasgullas. Her father asked about my job.";
+  const graded = parseTeachBackGrade(
+    {
+      recall: 0,
+      accuracy: 0,
+      clarity: 0,
+      gotLine: "Her mother gave me rasgullas.",
+      missedLine: "Her father asked about my job.",
+      tip: "Great effort!",
+    },
+    page
+  );
+  assert.equal(graded.gotLine, "");
+  assert.equal(graded.tip, "Let's read it once more");
 });
 

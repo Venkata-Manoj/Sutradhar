@@ -116,7 +116,8 @@ export function parseTeachBackGrade(
 
   const rawGot = typeof parsed.gotLine === "string" ? parsed.gotLine : "";
   const rawMissed = typeof parsed.missedLine === "string" ? parsed.missedLine : "";
-  const gotLine = findExactPageLine(rawGot, pageText) || "";
+  // Never show "You got this" when recall is under 3
+  const gotLine = recall < 3 ? "" : findExactPageLine(rawGot, pageText) || "";
   const missedLine = findExactPageLine(rawMissed, pageText) || "";
 
   return {
@@ -126,6 +127,9 @@ export function parseTeachBackGrade(
     overallScore,
     gotLine,
     missedLine,
-    tip: String(parsed.tip || "").trim(),
+    tip:
+      recall < 3
+        ? "Let's read it once more"
+        : String(parsed.tip || "").trim(),
   };
 }

@@ -3,35 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
-  clipSingleQuoteLine,
+  computeShareCardLayout,
   formatShareCardAsText,
+  SHARE_CARD_QR_TOP_Y,
   SHARE_CARD_URL,
   type ShareCardPayload,
 } from "@/lib/share-card";
 import { CloseIcon } from "./Icons";
-
-function wrapCanvasText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number
-): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let cur = "";
-  for (const w of words) {
-    const test = cur ? `${cur} ${w}` : w;
-    if (ctx.measureText(test).width <= maxWidth) {
-      cur = test;
-    } else {
-      if (cur) lines.push(cur);
-      cur = w;
-      if (lines.length >= maxLines - 1) break;
-    }
-  }
-  if (cur && lines.length < maxLines) lines.push(cur);
-  return lines;
-}
 
 export function ShareCardModal({
   payload,
@@ -108,79 +86,83 @@ export function ShareCardModal({
       ctx.lineTo(960, 260);
       ctx.stroke();
 
+      const layout = computeShareCardLayout({
+        measureAtSize: (text, size) => {
+          ctx.font = `500 ${size}px "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", sans-serif`;
+          return ctx.measureText(text).width;
+        },
+        title: payload.title,
+        rememberPoints: payload.rememberPoints,
+        singleQuote: payload.singleQuote,
+      });
+
       // Title
       ctx.fillStyle = ink;
-      ctx.font = "700 50px Georgia, serif";
-      const titleLines = wrapCanvasText(ctx, payload.title, 840, 2);
-      let y = 340;
-      for (const line of titleLines) {
+      ctx.font = '700 46px Georgia, "Noto Serif", serif';
+      let y = 330;
+      for (const line of layout.titleLines) {
         ctx.fillText(line, 120, y);
-        y += 62;
+        y += 56;
       }
 
       // Score pill
-      y += 24;
       ctx.fillStyle = isDark ? "#1d2248" : "#e8effc";
       ctx.beginPath();
-      ctx.roundRect(120, y, 420, 96, 48);
+      ctx.roundRect(120, layout.scoreTopY, 460, 88, 44);
       ctx.fill();
       ctx.fillStyle = indigo;
-      ctx.font = "700 42px sans-serif";
-      ctx.fillText(payload.scoreLabel, 158, y + 62);
-      y += 160;
+      ctx.font = "700 38px sans-serif";
+      ctx.fillText(payload.scoreLabel, 156, layout.scoreTopY + 56);
 
-      // 3 things to remember
-      const pts = payload.rememberPoints.filter(Boolean).slice(0, 3);
-      if (pts.length > 0) {
+      // 3 things to remember (never overlaps quote or QR)
+      if (layout.bulletBlocks.length > 0) {
         ctx.fillStyle = muted;
-        ctx.font = "600 26px sans-serif";
-        ctx.fillText("3 things to remember", 120, y);
-        y += 50;
+        ctx.font = "600 24px sans-serif";
+        ctx.fillText("3 things to remember", 120, layout.scoreTopY + 140);
+
+        const lineH = Math.round(layout.bulletFontSize * 1.4);
         ctx.fillStyle = ink;
-        ctx.font = "400 32px sans-serif";
-        for (const pt of pts) {
-          const wrapped = wrapCanvasText(ctx, `• ${pt}`, 840, 2);
-          for (const line of wrapped) {
-            ctx.fillText(line, 120, y);
-            y += 46;
+        ctx.font = `400 ${layout.bulletFontSize}px "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", sans-serif`;
+        for (const block of layout.bulletBlocks) {
+          let by = block.startY;
+          for (const line of block.lines) {
+            ctx.fillText(line, 120, by);
+            by += lineH;
           }
-          y += 14;
         }
       }
 
-      // At most ONE short quote line
-      const singleQuote = clipSingleQuoteLine(payload.singleQuote);
-      if (singleQuote) {
-        y += 18;
+      // At most ONE short quote line (strictly above SHARE_CARD_QR_TOP_Y)
+      if (layout.quoteBox) {
         ctx.fillStyle = isDark ? "#2a2c33" : "#f5efe2";
         ctx.beginPath();
-        ctx.roundRect(120, y, 840, 148, 20);
+        ctx.roundRect(120, layout.quoteBox.topY, 840, layout.quoteBox.height, 18);
         ctx.fill();
         ctx.fillStyle = muted;
-        ctx.font = "italic 28px Georgia, serif";
-        const qLines = wrapCanvasText(ctx, `"${singleQuote}"`, 780, 2);
-        let qy = y + 58;
-        for (const line of qLines) {
+        ctx.font = `italic ${layout.quoteBox.fontSize}px Georgia, "Noto Sans Telugu", sans-serif`;
+        const qLineH = Math.round(layout.quoteBox.fontSize * 1.45);
+        let qy = layout.quoteBox.topY + 42;
+        for (const line of layout.quoteBox.lines) {
           ctx.fillText(line, 150, qy);
-          qy += 44;
+          qy += qLineH;
         }
       }
 
-      // Bottom QR + CTA
+      // Bottom QR + CTA (strictly below SHARE_CARD_QR_TOP_Y)
       const qrDataUrl = await QRCode.toDataURL(SHARE_CARD_URL, {
         margin: 1,
-        width: 220,
+        width: 200,
         color: { dark: isDark ? "#fcfcfc" : "#1F1A17", light: isDark ? "#1e2026" : "#FFFFFF" },
       });
       const img = new Image();
       img.onload = () => {
-        ctx.drawImage(img, 760, 1010, 200, 200);
+        ctx.drawImage(img, 760, SHARE_CARD_QR_TOP_Y + 20, 196, 196);
         ctx.fillStyle = ink;
         ctx.font = "600 28px sans-serif";
-        ctx.fillText("Try Sutradhar", 120, 1110);
+        ctx.fillText("Try Sutradhar", 120, SHARE_CARD_QR_TOP_Y + 106);
         ctx.fillStyle = muted;
         ctx.font = "400 24px sans-serif";
-        ctx.fillText("sutradhar-alpha.vercel.app", 120, 1152);
+        ctx.fillText("sutradhar-alpha.vercel.app", 120, SHARE_CARD_QR_TOP_Y + 148);
         setReady(true);
       };
       img.src = qrDataUrl;

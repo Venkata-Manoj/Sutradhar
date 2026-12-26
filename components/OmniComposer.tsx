@@ -252,6 +252,7 @@ export function OmniComposer() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [userSettings, setUserSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
   const voiceSpeedRef = useRef(1.0);
+  const preKidLevelRef = useRef<ReadingLevel>("standard");
   const [dragActive, setDragActive] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -626,6 +627,16 @@ export function OmniComposer() {
           setLastStats((prev) =>
             prev ? { ...prev, ttsFirstAudioMs: state.firstAudioMs } : prev
           );
+          setMessages((prev) => {
+            const idx = [...prev].reverse().findIndex((m) => m.role === "assistant");
+            if (idx < 0) return prev;
+            const targetIdx = prev.length - 1 - idx;
+            return prev.map((m, i) =>
+              i === targetIdx && m.stats
+                ? { ...m, stats: { ...m.stats, ttsFirstAudioMs: state.firstAudioMs } }
+                : m
+            );
+          });
         }
         if (state.error) setTtsError(state.error);
         else if (state.status === "synthesizing" || state.status === "playing") {
@@ -692,7 +703,12 @@ export function OmniComposer() {
       } else if (patch.autoPlayVoice === true && !next.dataSaver) {
         setVoiceEnabled(true);
       }
-      if (next.kidMode) selectReadingLevel("easy");
+      if (patch.kidMode === true && !prev.kidMode) {
+        preKidLevelRef.current = readingLevel;
+        selectReadingLevel("easy");
+      } else if (patch.kidMode === false && prev.kidMode) {
+        selectReadingLevel(preKidLevelRef.current);
+      }
       try {
         window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
       } catch {
@@ -768,6 +784,11 @@ export function OmniComposer() {
     if (!raw) return;
     setError(null);
     setWarning(null);
+    setNotice(null);
+    setTtsError(null);
+    setCanRetry(false);
+    setActiveReceipt(null);
+    setTeachBackOpen(false);
 
     if (raw.size > MAX_FILE_BYTES) {
       setError("File exceeds the 10 MB upload limit. Choose a smaller PNG, JPG, WebP, or PDF.");
@@ -867,7 +888,11 @@ export function OmniComposer() {
     clearFile();
     setError(null);
     setWarning(hadOpenQuiz ? "Quiz closed because you changed the source." : null);
+    setNotice(null);
+    setTtsError(null);
     setCanRetry(false);
+    setActiveReceipt(null);
+    setTeachBackOpen(false);
     setCompareResults([]);
     setQuizQuestions([]);
     setQuizError(null);
@@ -1022,9 +1047,13 @@ export function OmniComposer() {
         }
         return;
       }
-      // If language has no static cache (e.g. Bengali/Marathi/Gujarati/Odia/Punjabi), run live
+      // Pass overrideSampleId synchronously so /api/chat never sees stale null sampleId state
       if (!opts?.fromDeepLink) {
-        void submitTurn(sample.defaultQuery, false, { overrideCtx: sampleCtx });
+        void submitTurn(sample.defaultQuery, false, {
+          overrideCtx: sampleCtx,
+          overrideSampleId: sample.id,
+          overrideLanguageId: targetLang,
+        });
       }
       return;
     }
@@ -1123,11 +1152,13 @@ export function OmniComposer() {
       taskKind?: ChapterTaskKind;
       taskPageNumber?: number;
       overrideReadingLevel?: ReadingLevel;
+      overrideSampleId?: string;
     } = {}
   ) {
     userInteractedRef.current = true;
     const effectiveLangId = options.overrideLanguageId ?? outputLanguageId;
     const effectiveReadingLevel = options.overrideReadingLevel ?? readingLevel;
+    const effectiveSampleId = options.overrideSampleId ?? activeSampleId;
     if (options.overrideLanguageId && !languageLocked) {
       setOutputLanguageId(options.overrideLanguageId);
     }
@@ -1351,7 +1382,7 @@ export function OmniComposer() {
           sessionId: currentSessionId || undefined,
           activeSourceHash: activeCtx?.imageHash || undefined,
           userMessage: displayQuery,
-          sampleId: activeSampleId ?? undefined,
+          sampleId: effectiveSampleId ?? undefined,
           resetHistory: shouldResetServerHistory,
           overridePersonaId: effectiveOverride ?? undefined,
           personaLocked,
@@ -2863,8 +2894,14 @@ export function OmniComposer() {
                   onChange={(e) => setOcrLanguage(e.target.value)}
                   className="min-h-[30px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)]"
                 >
-                  {OUTPUT_LANGUAGES.filter((l) => l.id !== "hinglish").map((l) => (
-                    <option key={l.id} value={l.ttsLanguageCode}>
+                  {Array.from(
+                    new Map(
+                      OUTPUT_LANGUAGES.filter(
+                        (l) => l.id !== "hinglish" && l.id !== "tenglish"
+                      ).map((l) => [l.ttsLanguageCode, l])
+                    ).values()
+                  ).map((l) => (
+                    <option key={l.ttsLanguageCode} value={l.ttsLanguageCode}>
                       OCR: {l.ttsLanguageCode}
                     </option>
                   ))}

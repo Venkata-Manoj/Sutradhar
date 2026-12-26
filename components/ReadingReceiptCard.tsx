@@ -4,6 +4,10 @@ import { useState } from "react";
 import type { ReadingReceiptSummary } from "@/lib/reading-receipt";
 import { VolumeIcon } from "./Icons";
 
+function isLikelyEnglishLine(text: string): boolean {
+  return !/[\u0900-\u0D7F]/.test(text);
+}
+
 function TranslatableQuote({
   text,
   pageNumber,
@@ -17,6 +21,9 @@ function TranslatableQuote({
   const [showTranslated, setShowTranslated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Hide translate toggle when both the line and output language are English
+  const sameLanguage = outputLanguageId === "en-IN" && isLikelyEnglishLine(text);
 
   async function handleToggle() {
     if (showTranslated) {
@@ -59,23 +66,30 @@ function TranslatableQuote({
             (p.{pageNumber})
           </span>
         ) : null}
-        &ldquo;{showTranslated && translated ? translated : text}&rdquo;
+        &ldquo;{text}&rdquo;
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void handleToggle()}
-          className="cursor-pointer text-[10px] font-medium text-[var(--neel-text)] underline-offset-2 hover:underline disabled:opacity-50"
-        >
-          {loading
-            ? "Translating…"
-            : showTranslated
-              ? "Show original"
-              : "Translate this line"}
-        </button>
-        {error && <span className="text-[10px] text-[var(--error-text)]">{error}</span>}
-      </div>
+      {showTranslated && translated && (
+        <p className="border-t border-[var(--border-hairline)] pt-1 text-[11px] leading-relaxed text-[var(--neel-text)]">
+          {translated}
+        </p>
+      )}
+      {!sameLanguage && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void handleToggle()}
+            className="cursor-pointer text-[10px] font-medium text-[var(--neel-text)] underline-offset-2 hover:underline disabled:opacity-50"
+          >
+            {loading
+              ? "Translating…"
+              : showTranslated
+                ? "Hide translation"
+                : "Translate this line"}
+          </button>
+          {error && <span className="text-[10px] text-[var(--error-text)]">{error}</span>}
+        </div>
+      )}
     </div>
   );
 }
