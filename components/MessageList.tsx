@@ -32,9 +32,44 @@ export interface MessageItem {
   sourceThumbUrl?: string | null;
   sourceOcrText?: string;
   readingLevel?: ReadingLevel;
+  showCitations?: boolean;
   cachedAudioUrl?: string;
   stats?: TurnLatencyStats;
   evaluation?: EvaluationResult | null;
+}
+
+export function buildSarvamFlowSteps(msg: {
+  stats?: TurnLatencyStats;
+  routing?: RoutingDecision;
+  visualContextUsed?: boolean;
+  visionStatus?: VisionStatus;
+}): Array<{ name: string; label: string }> {
+  const steps: Array<{ name: string; label: string }> = [];
+  if (msg.visualContextUsed && msg.visionStatus !== "text_only") {
+    if (msg.visionStatus === "cached") {
+      steps.push({ name: "Document AI", label: "cached" });
+    } else if (typeof msg.stats?.ingestMs === "number" && msg.stats.ingestMs > 0) {
+      steps.push({ name: "Document AI", label: `${msg.stats.ingestMs}ms` });
+    }
+  }
+  if (
+    msg.routing?.source === "prism_auto" &&
+    typeof msg.stats?.routeMs === "number" &&
+    msg.stats.routeMs > 0
+  ) {
+    steps.push({ name: "Prism", label: `${msg.stats.routeMs}ms` });
+  }
+  if (typeof msg.stats?.totalMs === "number" && msg.stats.totalMs > 0) {
+    const ttft =
+      typeof msg.stats.ttftMs === "number" && msg.stats.ttftMs > 0
+        ? `TTFT ${msg.stats.ttftMs}ms · `
+        : "";
+    steps.push({ name: "105B", label: `${ttft}${msg.stats.totalMs}ms` });
+  }
+  if (typeof msg.stats?.ttsFirstAudioMs === "number" && msg.stats.ttsFirstAudioMs > 0) {
+    steps.push({ name: "Bulbul", label: `${msg.stats.ttsFirstAudioMs}ms` });
+  }
+  return steps;
 }
 
 const QUICK_SWITCH_PROMPTS = [
@@ -58,6 +93,9 @@ export function MessageList({
   copiedId,
   isBusy,
   canHighlightSource,
+  showSarvamFlow = false,
+  sttLatencyMs,
+  translateLatencyMs,
   onCopy,
   onSpeak,
   onShare,
@@ -79,6 +117,9 @@ export function MessageList({
   copiedId: string | null;
   isBusy: boolean;
   canHighlightSource: boolean;
+  showSarvamFlow?: boolean;
+  sttLatencyMs?: number | null;
+  translateLatencyMs?: number | null;
   onCopy: (id: string, text: string) => void;
   onSpeak: (item: MessageItem) => void;
   onShare?: (item: MessageItem) => void;
@@ -371,6 +412,37 @@ export function MessageList({
                 </button>
               )}
             </div>
+
+            {showSarvamFlow && (() => {
+              const steps = buildSarvamFlowSteps(msg);
+              if (msg.id === lastAssistantId) {
+                if (typeof sttLatencyMs === "number" && sttLatencyMs > 0) {
+                  steps.push({ name: "Saaras", label: `${sttLatencyMs}ms` });
+                }
+                if (typeof translateLatencyMs === "number" && translateLatencyMs > 0) {
+                  steps.push({ name: "Translate", label: `${translateLatencyMs}ms` });
+                }
+              }
+              if (steps.length === 0) return null;
+              return (
+                <div
+                  aria-label="Sarvam pipeline flow for this turn"
+                  className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-rail)] px-2.5 py-1.5 font-mono-data text-[10px] text-[var(--ink-secondary)]"
+                >
+                  {steps.map((step, si) => (
+                    <span key={step.name} className="inline-flex items-center gap-1">
+                      <span className="font-semibold text-[var(--ink-primary)]">{step.name}</span>
+                      <span>{step.label}</span>
+                      {si < steps.length - 1 && (
+                        <span aria-hidden="true" className="text-[var(--ink-muted)]">
+                          →
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              );
+            })()}
           </article>
         );
       })}

@@ -240,6 +240,7 @@ export function OmniComposer() {
   const sampleCacheRef = useRef<SampleCacheBundle | null>(null);
 
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [showSarvamFlow, setShowSarvamFlow] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -3183,6 +3184,16 @@ export function OmniComposer() {
                     Prism intent routing
                   </span>
                 </div>
+
+                <label className="flex cursor-pointer items-center justify-between gap-2 text-[11px] text-[var(--ink-secondary)]">
+                  <span>Show Sarvam flow</span>
+                  <input
+                    type="checkbox"
+                    checked={showSarvamFlow}
+                    onChange={(e) => setShowSarvamFlow(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[var(--sarvam-blue)]"
+                  />
+                </label>
               </div>
             </details>
           </aside>
@@ -3324,6 +3335,9 @@ export function OmniComposer() {
                   copiedId={copiedId}
                   isBusy={isBusy}
                   canHighlightSource={Boolean(visualContext?.ocrText?.trim())}
+                  showSarvamFlow={showSarvamFlow}
+                  sttLatencyMs={sttLatencyMs}
+                  translateLatencyMs={translateLatencyMs}
                   onCopy={(id, text) => void handleCopy(id, text)}
                   onSpeak={handleSpeakMessage}
                   onShare={(item) => void handleShareMessage(item)}
