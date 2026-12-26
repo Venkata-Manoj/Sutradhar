@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { SAMPLE_INPUTS_BY_ID } from "./sample-inputs.ts";
 import type { SessionRecord } from "./types.ts";
 
@@ -19,11 +20,15 @@ export interface ResolvedQuizSource {
  * from a previous upload after switching to a new sample or document.
  */
 export function resolveQuizSource(input: QuizSourceInput): ResolvedQuizSource | null {
-  // 1. Explicit Reading Trail re-quiz text (only when user clicks "Quiz me again")
+  // 1. Explicit Reading Trail re-quiz text: ONLY accept if sha256(savedPageText) matches activeSourceHash
   const saved = input.savedPageText?.trim();
+  const hash = input.activeSourceHash?.trim().toLowerCase();
   if (saved && saved.length >= 20) {
+    if (!hash) return null;
+    const computed = crypto.createHash("sha256").update(saved).digest("hex").toLowerCase();
+    if (computed !== hash) return null;
     return {
-      sourceId: input.activeSourceHash?.trim() || "saved_trail",
+      sourceId: hash,
       text: saved.slice(0, 8_000),
       origin: "saved_trail",
     };
@@ -41,7 +46,6 @@ export function resolveQuizSource(input: QuizSourceInput): ResolvedQuizSource | 
   }
 
   // 3. Explicit active OCR hash validated strictly against the current session
-  const hash = input.activeSourceHash?.trim();
   if (hash && input.session) {
     if (
       input.session.activeVisualContext?.imageHash === hash &&

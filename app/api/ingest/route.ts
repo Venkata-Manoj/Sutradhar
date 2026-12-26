@@ -360,9 +360,9 @@ export async function POST(request: Request) {
       headers: { "x-correlation-id": correlationId },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Ingestion failed.";
+    console.error("[ingest]", correlationId, err);
     return NextResponse.json(
-      { error: message, correlationId },
+      { error: "Could not process this file right now. Please try again.", correlationId },
       { status: 500, headers: { "x-correlation-id": correlationId } }
     );
   }

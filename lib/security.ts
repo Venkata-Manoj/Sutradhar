@@ -10,6 +10,7 @@ interface RateBucket {
 const globalForLimits = globalThis as unknown as {
   __omniRateLimits?: Map<string, RateBucket>;
   __sutradharDailyCap?: Map<string, number>;
+  __sutradharPerIpDailyCap?: Map<string, number>;
 };
 
 const buckets = globalForLimits.__omniRateLimits ?? new Map<string, RateBucket>();
@@ -18,13 +19,19 @@ globalForLimits.__omniRateLimits = buckets;
 const dailyFallbackCounts = globalForLimits.__sutradharDailyCap ?? new Map<string, number>();
 globalForLimits.__sutradharDailyCap = dailyFallbackCounts;
 
+const perIpDailyFallbackCounts =
+  globalForLimits.__sutradharPerIpDailyCap ?? new Map<string, number>();
+globalForLimits.__sutradharPerIpDailyCap = perIpDailyFallbackCounts;
+
 export class DailyCapExceededError extends Error {
   status = 429;
   cap: number;
   dayKey: string;
-  constructor(cap: number, dayKey: string) {
+  constructor(cap: number, dayKey: string, scope: "global" | "ip" = "global") {
     super(
-      `Today's live API credit cap (${cap} Sarvam calls/day IST) has been reached. Try one of the pre-cached heritage samples (zero credits) or come back after midnight IST.`
+      scope === "ip"
+        ? "Your daily limit is reached, samples still work."
+        : "Daily demo limit reached, samples still work."
     );
     this.name = "DailyCapExceededError";
     this.cap = cap;
@@ -58,18 +65,28 @@ async function upstashPipeline(commands: Array<Array<string | number>>): Promise
     const data = (await res.json()) as Array<{ result?: unknown; error?: string }>;
     return data.map((d) => d.result);
   } catch (err) {
-    console.warn("[security] Upstash Redis unavailable, falling back to memory:", err instanceof Error ? err.message : err);
+    console.warn(
+      "[security] Upstash Redis unavailable, falling back to memory:",
+      err instanceof Error ? err.message : err
+    );
     return null;
   } finally {
     clearTimeout(timer);
   }
 }
 
+/**
+ * Resolves the trusted client IP:
+ * - On Vercel: ONLY x-vercel-forwarded-for, then x-real-ip (ignores spoofable cf-connecting-ip).
+ * - Outside Vercel: reads cf-connecting-ip ONLY when TRUST_CF_HEADER=true (for local tunnels).
+ * - Reads x-forwarded-for ONLY when TRUST_PROXY_HEADERS=true.
+ */
 export function getClientIp(
   request: Request,
-  options?: { trustProxyHeaders?: boolean; isVercel?: boolean } | boolean
+  options?:
+    | { trustProxyHeaders?: boolean; trustCfHeader?: boolean; isVercel?: boolean }
+    | boolean
 ): string {
-  // Backwards-compatible boolean second argument
   const trustProxyHeaders =
     typeof options === "boolean"
       ? options
@@ -78,12 +95,12 @@ export function getClientIp(
     typeof options === "object" && options?.isVercel !== undefined
       ? options.isVercel
       : Boolean(process.env.VERCEL);
+  const trustCfHeader =
+    typeof options === "object" && options?.trustCfHeader !== undefined
+      ? options.trustCfHeader
+      : !isVercel && process.env.TRUST_CF_HEADER === "true";
 
-  // Cloudflare quick tunnels
-  const cf = request.headers.get("cf-connecting-ip")?.trim();
-  if (cf) return cf.slice(0, 64);
-
-  // Vercel Edge trusted client IP headers
+  // On Vercel, trust ONLY Vercel's edge headers (never cf-connecting-ip)
   if (isVercel) {
     const vercelForwarded = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
     if (vercelForwarded) return vercelForwarded.slice(0, 64);
@@ -91,8 +108,13 @@ export function getClientIp(
     const realIp = request.headers.get("x-real-ip")?.trim();
     if (realIp) return realIp.slice(0, 64);
 
-    const xff = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-    if (xff) return xff.slice(0, 64);
+    return "anon";
+  }
+
+  // Local Cloudflare tunnels only when explicitly enabled
+  if (trustCfHeader) {
+    const cf = request.headers.get("cf-connecting-ip")?.trim();
+    if (cf) return cf.slice(0, 64);
   }
 
   if (trustProxyHeaders) {
@@ -148,9 +170,7 @@ function checkRateLimitMemory(params: {
 }
 
 /**
- * Durable fixed-window rate limiter: uses Upstash Redis REST (INCR + EXPIRE)
- * when UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are set, and falls
- * back gracefully to an in-memory Map otherwise (or if Redis is unreachable).
+ * Durable fixed-window rate limiter (Upstash Redis REST with in-memory fallback).
  */
 export async function checkRateLimit(params: {
   key: string;
@@ -163,7 +183,6 @@ export async function checkRateLimit(params: {
   const bucketIdx = Math.floor(nowMs / params.windowMs);
   const redisKey = `sutradhar:rl:${params.key}:${bucketIdx}`;
 
-  // Skip Redis for synthetic unit-test timestamps
   if (params.nowMs === undefined && getUpstashConfig()) {
     const res = await upstashPipeline([
       ["INCR", redisKey],
@@ -202,16 +221,41 @@ export function getDailySarvamCallCap(): number {
   return Math.floor(raw);
 }
 
+export function getPerIpDailySarvamCallCap(): number {
+  const raw = Number(process.env.PER_IP_DAILY_SARVAM_CALL_CAP);
+  if (!Number.isFinite(raw) || raw < 1) return 60;
+  return Math.floor(raw);
+}
+
+export function getReservedGlobalCapSlicePct(): number {
+  const raw = Number(process.env.GLOBAL_CAP_RESERVED_PCT);
+  if (!Number.isFinite(raw) || raw < 0 || raw > 90) return 20;
+  return Math.floor(raw);
+}
+
 /**
- * Counts every outbound Sarvam API call per IST day (Asia/Kolkata).
- * Throws DailyCapExceededError when DAILY_SARVAM_CALL_CAP is exceeded.
+ * Computes the effective global cap for a request:
+ * - Requests with a valid judge/demo passcode cookie can use 100% of the cap.
+ * - Public requests stop at (100 - reservedPct)% so a reserved slice stays open for judges.
  */
-export async function consumeDailySarvamCap(
-  cap = getDailySarvamCallCap(),
+export function getEffectiveGlobalCap(
+  totalCap: number,
+  hasValidPasscodeCookie: boolean,
+  reservedPct = getReservedGlobalCapSlicePct()
+): number {
+  if (hasValidPasscodeCookie) return totalCap;
+  return Math.max(1, Math.floor(totalCap * (1 - reservedPct / 100)));
+}
+
+export async function consumePerIpDailyCap(
+  ip: string,
+  cap = getPerIpDailySarvamCallCap(),
   now = new Date()
 ): Promise<{ count: number; cap: number; dayKey: string }> {
   const dayKey = getIstDateKey(now);
-  const redisKey = `sutradhar:daily:${dayKey}`;
+  const safeIp = (ip || "anon").slice(0, 64);
+  const redisKey = `sutradhar:daily:ip:${dayKey}:${safeIp}`;
+  const memKey = `${dayKey}:${safeIp}`;
 
   if (getUpstashConfig()) {
     const res = await upstashPipeline([
@@ -221,29 +265,88 @@ export async function consumeDailySarvamCap(
     if (res && typeof res[0] === "number") {
       const count = res[0];
       if (count > cap) {
-        throw new DailyCapExceededError(cap, dayKey);
+        throw new DailyCapExceededError(cap, dayKey, "ip");
       }
       return { count, cap, dayKey };
     }
   }
 
+  const next = (perIpDailyFallbackCounts.get(memKey) ?? 0) + 1;
+  perIpDailyFallbackCounts.set(memKey, next);
+  if (perIpDailyFallbackCounts.size > 1000) {
+    for (const k of perIpDailyFallbackCounts.keys()) {
+      if (!k.startsWith(`${dayKey}:`)) perIpDailyFallbackCounts.delete(k);
+    }
+  }
+  if (next > cap) {
+    throw new DailyCapExceededError(cap, dayKey, "ip");
+  }
+  return { count: next, cap, dayKey };
+}
+
+/**
+ * Counts every outbound Sarvam API call per IST day (Asia/Kolkata).
+ * Throws DailyCapExceededError when effective cap is exceeded.
+ */
+export async function consumeDailySarvamCap(
+  cap = getDailySarvamCallCap(),
+  now = new Date(),
+  options: { hasReservedAccess?: boolean; reservedPct?: number } = {}
+): Promise<{ count: number; cap: number; dayKey: string }> {
+  const dayKey = getIstDateKey(now);
+  const effectiveCap = getEffectiveGlobalCap(
+    cap,
+    Boolean(options.hasReservedAccess),
+    options.reservedPct ?? getReservedGlobalCapSlicePct()
+  );
+  const redisKey = `sutradhar:daily:${dayKey}`;
+
+  if (getUpstashConfig()) {
+    const res = await upstashPipeline([
+      ["INCR", redisKey],
+      ["EXPIRE", redisKey, 26 * 60 * 60],
+    ]);
+    if (res && typeof res[0] === "number") {
+      const count = res[0];
+      if (count > effectiveCap) {
+        throw new DailyCapExceededError(effectiveCap, dayKey, "global");
+      }
+      return { count, cap: effectiveCap, dayKey };
+    }
+  }
+
   const next = (dailyFallbackCounts.get(dayKey) ?? 0) + 1;
   dailyFallbackCounts.set(dayKey, next);
-  // Prune stale day keys
   if (dailyFallbackCounts.size > 5) {
     for (const k of dailyFallbackCounts.keys()) {
       if (k !== dayKey) dailyFallbackCounts.delete(k);
     }
   }
-  if (next > cap) {
-    throw new DailyCapExceededError(cap, dayKey);
+  if (next > effectiveCap) {
+    throw new DailyCapExceededError(effectiveCap, dayKey, "global");
   }
-  return { count: next, cap, dayKey };
+  return { count: next, cap: effectiveCap, dayKey };
 }
 
+/**
+ * Strict same-origin guard:
+ * For POST/PUT/DELETE/PATCH, requires either:
+ * - an Origin header matching the request host / NEXT_PUBLIC_SITE_URL, OR
+ * - Sec-Fetch-Site: same-origin.
+ * Requests with neither are rejected with 403.
+ */
 export function isAllowedOrigin(request: Request): boolean {
+  const method = request.method.toUpperCase();
+  const isStateChanging =
+    method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE";
+
   const origin = request.headers.get("origin");
-  if (!origin) return true;
+  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+
+  if (!origin) {
+    if (!isStateChanging) return true;
+    return secFetchSite === "same-origin";
+  }
 
   let originHost = "";
   try {
@@ -282,6 +385,25 @@ function timingSafeEqualStr(a: string, b: string): boolean {
   return crypto.timingSafeEqual(ab, bb);
 }
 
+/**
+ * Computes the HMAC-SHA256 cookie token so the raw DEMO_PASSCODE is NEVER
+ * stored in the browser cookie.
+ */
+export function computePasscodeCookieToken(
+  passcodeEnv = process.env.DEMO_PASSCODE,
+  secretEnv = process.env.PASSCODE_HMAC_SECRET || process.env.SESSION_SECRET
+): string {
+  const expected = passcodeEnv?.trim() || "";
+  if (!expected) return "";
+  const signingSecret =
+    secretEnv?.trim() ||
+    crypto.createHash("sha256").update(`sutradhar-hmac-key:${expected}`).digest("hex");
+  return crypto
+    .createHmac("sha256", signingSecret)
+    .update(`sutradhar-passcode-v1:${expected}`)
+    .digest("hex");
+}
+
 export function isPasscodeRequired(passcodeEnv = process.env.DEMO_PASSCODE): boolean {
   return Boolean(passcodeEnv?.trim());
 }
@@ -296,19 +418,31 @@ export function verifyPasscodeValue(
   return timingSafeEqualStr(candidate, expected);
 }
 
-export function checkDemoPasscode(request: Request, passcodeEnv = process.env.DEMO_PASSCODE): boolean {
+export function hasValidPasscodeCookie(
+  request: Request,
+  passcodeEnv = process.env.DEMO_PASSCODE
+): boolean {
+  const expected = passcodeEnv?.trim();
+  if (!expected) return false;
+  const cookieHeader = request.headers.get("cookie") || "";
+  const match = cookieHeader.match(/(?:^|;\s*)omni_passcode=([^;]+)/);
+  if (!match) return false;
+  const decoded = decodeURIComponent(match[1]);
+  const expectedToken = computePasscodeCookieToken(expected);
+  return Boolean(expectedToken && timingSafeEqualStr(decoded, expectedToken));
+}
+
+export function checkDemoPasscode(
+  request: Request,
+  passcodeEnv = process.env.DEMO_PASSCODE
+): boolean {
   const expected = passcodeEnv?.trim();
   if (!expected) return true;
 
   const headerVal = request.headers.get("x-demo-passcode")?.trim();
   if (headerVal && timingSafeEqualStr(headerVal, expected)) return true;
 
-  const cookieHeader = request.headers.get("cookie") || "";
-  const match = cookieHeader.match(/(?:^|;\s*)omni_passcode=([^;]+)/);
-  if (match) {
-    const decoded = decodeURIComponent(match[1]);
-    if (timingSafeEqualStr(decoded, expected)) return true;
-  }
+  if (hasValidPasscodeCookie(request, expected)) return true;
 
   return false;
 }
@@ -334,7 +468,7 @@ export async function enforceRequestGuards(
 ): Promise<Response | null> {
   if (!isAllowedOrigin(request)) {
     return new Response(
-      JSON.stringify({ error: "Cross-origin request blocked." }),
+      JSON.stringify({ error: "Cross-origin or missing-origin request blocked." }),
       { status: 403, headers: { "Content-Type": "application/json" } }
     );
   }
@@ -356,7 +490,7 @@ export async function enforceRequestGuards(
     const label = options.label || options.route;
     return new Response(
       JSON.stringify({
-        error: `Hourly limit reached for ${label} (${options.limit}/hour). Try again in ${formatRetryWait(rl.retryAfterSec)}, or pick a pre-cached sample to keep exploring without using API quota.`,
+        error: `Hourly limit reached for ${label}. Try again in ${formatRetryWait(rl.retryAfterSec)}, or try a pre-cached sample.`,
       }),
       {
         status: 429,
@@ -366,6 +500,17 @@ export async function enforceRequestGuards(
         },
       }
     );
+  }
+
+  try {
+    await consumePerIpDailyCap(ip);
+  } catch (err) {
+    if (err instanceof DailyCapExceededError) {
+      return new Response(
+        JSON.stringify({ error: err.message, dailyCapReached: true }),
+        { status: 429, headers: { "Content-Type": "application/json" } }
+      );
+    }
   }
 
   return null;

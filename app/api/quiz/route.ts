@@ -206,9 +206,9 @@ export async function POST(request: Request) {
         { status: 429, headers: { "x-correlation-id": correlationId } }
       );
     }
-    const message = err instanceof Error ? err.message : "Quiz generation failed.";
+    console.error("[quiz]", correlationId, err);
     return NextResponse.json(
-      { error: message, correlationId },
+      { error: "Could not build quiz questions right now. Please try again.", correlationId },
       { status: 502, headers: { "x-correlation-id": correlationId } }
     );
   }

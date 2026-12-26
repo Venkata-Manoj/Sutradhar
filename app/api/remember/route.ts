@@ -10,6 +10,7 @@ import {
   enforceRequestGuards,
   getHourlyRateLimit,
   HOUR_MS,
+  isAllowedOrigin,
 } from "@/lib/security";
 import { getSession, loadGlobalOcrCacheAsync, loadSessionAsync } from "@/lib/session-store";
 
@@ -46,6 +47,9 @@ function extractJsonObject(raw: string): string {
 
 export async function POST(request: Request) {
   const correlationId = crypto.randomUUID().slice(0, 8);
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin or missing-origin request blocked." }, { status: 403 });
+  }
   if (!checkDemoPasscode(request)) {
     return NextResponse.json({ error: "Demo access passcode required." }, { status: 401 });
   }
@@ -189,8 +193,9 @@ export async function POST(request: Request) {
     if (err instanceof DailyCapExceededError) {
       return NextResponse.json({ error: err.message, dailyCapReached: true }, { status: 429 });
     }
+    console.error("[remember]", correlationId, err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Could not generate 3 things to remember." },
+      { error: "Could not create summary points right now. Please try again.", correlationId },
       { status: 502 }
     );
   }

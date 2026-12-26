@@ -8,6 +8,7 @@ import {
   enforceRequestGuards,
   getHourlyRateLimit,
   HOUR_MS,
+  isAllowedOrigin,
 } from "@/lib/security";
 
 export const runtime = "nodejs";
@@ -30,6 +31,9 @@ function getUpstashConfig() {
 
 export async function POST(request: Request) {
   const correlationId = crypto.randomUUID().slice(0, 8);
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin or missing-origin request blocked." }, { status: 403 });
+  }
   if (!checkDemoPasscode(request)) {
     return NextResponse.json({ error: "Demo access passcode required." }, { status: 401 });
   }
@@ -49,7 +53,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const clipped = text.slice(0, 4_000);
+    // Cap translation requests at 1,000 characters per call
+    const clipped = text.slice(0, 1_000);
     const targetId =
       body?.targetLanguageId && isAllowedLanguageId(body.targetLanguageId)
         ? body.targetLanguageId
@@ -157,9 +162,9 @@ export async function POST(request: Request) {
     if (request.signal.aborted) {
       return NextResponse.json({ error: "Translation cancelled." }, { status: 499 });
     }
-    const message = err instanceof Error ? err.message : "Translation failed.";
+    console.error("[translate]", correlationId, err);
     return NextResponse.json(
-      { error: message, correlationId },
+      { error: "Translation is unavailable right now. Please try again.", correlationId },
       { status: 502, headers: { "x-correlation-id": correlationId } }
     );
   }

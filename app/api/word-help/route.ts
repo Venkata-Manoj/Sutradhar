@@ -5,10 +5,13 @@ import { SAMPLE_INPUTS_BY_ID } from "@/lib/sample-inputs";
 import { sarvamFetch } from "@/lib/sarvam-client";
 import {
   checkDemoPasscode,
+  consumePerIpDailyCap,
   DailyCapExceededError,
   enforceRequestGuards,
+  getClientIp,
   getHourlyRateLimit,
   HOUR_MS,
+  isAllowedOrigin,
 } from "@/lib/security";
 import { getSession, loadGlobalOcrCacheAsync, loadSessionAsync } from "@/lib/session-store";
 import {
@@ -114,6 +117,13 @@ function shortHash(text: string): string {
 export async function POST(request: Request) {
   const correlationId = crypto.randomUUID().slice(0, 8);
 
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json(
+      { error: "Cross-origin or missing-origin request blocked.", correlationId },
+      { status: 403, headers: { "x-correlation-id": correlationId } }
+    );
+  }
+
   // Check optional demo passcode BEFORE reading cache (never skip auth)
   if (!checkDemoPasscode(request)) {
     return NextResponse.json(
@@ -170,6 +180,7 @@ export async function POST(request: Request) {
     }
 
     if (!authoritativeText && body?.contextText?.trim()) {
+      await consumePerIpDailyCap(getClientIp(request));
       authoritativeText = body.contextText.trim().slice(0, 2400);
       usedClientFallback = true;
     }
@@ -280,9 +291,9 @@ export async function POST(request: Request) {
         { status: 429, headers: { "x-correlation-id": correlationId } }
       );
     }
-    const message = err instanceof Error ? err.message : "Could not explain that word.";
+    console.error("[word-help]", correlationId, err);
     return NextResponse.json(
-      { error: message, correlationId },
+      { error: "Could not explain that word right now. Please try again.", correlationId },
       { status: 502, headers: { "x-correlation-id": correlationId } }
     );
   }

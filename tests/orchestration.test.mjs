@@ -474,11 +474,16 @@ test("evaluateTurnWithPrism never fabricates scores when disabled or failing", a
 import {
   checkDemoPasscode,
   checkRateLimit,
+  computePasscodeCookieToken,
   consumeDailySarvamCap,
+  consumePerIpDailyCap,
   DailyCapExceededError,
   getClientIp,
+  getEffectiveGlobalCap,
   getHourlyRateLimit,
   getIstDateKey,
+  hasValidPasscodeCookie,
+  isAllowedOrigin,
   isPasscodeRequired,
   isValidOpaqueSessionId,
   validateFileMagicBytes,
@@ -595,11 +600,19 @@ test("security: rate limiter blocks after limit and resets after window", async 
   assert.equal(r4.allowed, true);
 });
 
-test("security: demo passcode timing-safe header/cookie check", () => {
+test("security: demo passcode timing-safe header and HMAC cookie check", () => {
+  const token = computePasscodeCookieToken("secret123");
+  assert.notEqual(token, "secret123");
+  assert.equal(token.length, 64);
+
   const reqNoPass = new Request("http://localhost/api/chat", { method: "POST" });
   const reqBad = new Request("http://localhost/api/chat", {
     method: "POST",
     headers: { "x-demo-passcode": "wrong" },
+  });
+  const reqRawCookie = new Request("http://localhost/api/chat", {
+    method: "POST",
+    headers: { cookie: "omni_passcode=secret123" },
   });
   const reqHeader = new Request("http://localhost/api/chat", {
     method: "POST",
@@ -607,14 +620,17 @@ test("security: demo passcode timing-safe header/cookie check", () => {
   });
   const reqCookie = new Request("http://localhost/api/chat", {
     method: "POST",
-    headers: { cookie: "omni_passcode=secret123" },
+    headers: { cookie: `omni_passcode=${token}` },
   });
 
   assert.equal(checkDemoPasscode(reqNoPass, undefined), true);
   assert.equal(checkDemoPasscode(reqNoPass, "secret123"), false);
   assert.equal(checkDemoPasscode(reqBad, "secret123"), false);
+  // Raw passcode in cookie is REJECTED (only HMAC token accepted)
+  assert.equal(checkDemoPasscode(reqRawCookie, "secret123"), false);
   assert.equal(checkDemoPasscode(reqHeader, "secret123"), true);
   assert.equal(checkDemoPasscode(reqCookie, "secret123"), true);
+  assert.equal(hasValidPasscodeCookie(reqCookie, "secret123"), true);
 });
 
 test("session store: mints 128-bit IDs, rejects forged short IDs, trims turns, and verifies pairs", () => {
@@ -733,32 +749,44 @@ test("AudioPlaybackController.resume handles browser NotAllowedError cleanly", a
   assert.match(lastPaused?.error || "", /Could not resume audio/);
 });
 
-test("security: getClientIp ignores spoofed x-forwarded-for unless Vercel or proxy trust enabled", () => {
+test("security: getClientIp ignores spoofed cf-connecting-ip and x-forwarded-for on Vercel", () => {
   const req = new Request("http://localhost/api/chat", {
     headers: { "x-forwarded-for": "1.2.3.4" },
   });
   assert.equal(getClientIp(req, { trustProxyHeaders: false, isVercel: false }), "anon");
   assert.equal(getClientIp(req, { trustProxyHeaders: true, isVercel: false }), "1.2.3.4");
-  assert.equal(getClientIp(req, { trustProxyHeaders: false, isVercel: true }), "1.2.3.4");
+  // On Vercel, x-forwarded-for alone is ignored unless x-vercel-forwarded-for / x-real-ip is set
+  assert.equal(getClientIp(req, { trustProxyHeaders: false, isVercel: true }), "anon");
 
-  const reqVercel = new Request("http://localhost/api/chat", {
+  const reqSpoofedCf = new Request("http://localhost/api/chat", {
     headers: {
+      "cf-connecting-ip": "9.9.9.9",
       "x-vercel-forwarded-for": "203.0.113.10, 10.0.0.1",
       "x-real-ip": "198.51.100.5",
       "x-forwarded-for": "1.2.3.4",
     },
   });
-  assert.equal(getClientIp(reqVercel, { isVercel: true }), "203.0.113.10");
+  assert.equal(getClientIp(reqSpoofedCf, { isVercel: true }), "203.0.113.10");
+
+  const reqSpoofedCfNoEdge = new Request("http://localhost/api/chat", {
+    headers: { "cf-connecting-ip": "9.9.9.9" },
+  });
+  assert.equal(getClientIp(reqSpoofedCfNoEdge, { isVercel: true }), "anon");
 
   const reqReal = new Request("http://localhost/api/chat", {
     headers: { "x-real-ip": "198.51.100.5", "x-forwarded-for": "1.2.3.4" },
   });
   assert.equal(getClientIp(reqReal, { isVercel: true }), "198.51.100.5");
 
-  const reqCf = new Request("http://localhost/api/chat", {
-    headers: { "cf-connecting-ip": "9.9.9.9", "x-forwarded-for": "1.2.3.4" },
-  });
-  assert.equal(getClientIp(reqCf, false), "9.9.9.9");
+  // Local tunnel explicitly opts into TRUST_CF_HEADER=true
+  assert.equal(
+    getClientIp(reqSpoofedCfNoEdge, { isVercel: false, trustCfHeader: true }),
+    "9.9.9.9"
+  );
+  assert.equal(
+    getClientIp(reqSpoofedCfNoEdge, { isVercel: false, trustCfHeader: false }),
+    "anon"
+  );
 });
 
 test("security: daily Sarvam call cap uses IST day key and rejects above cap", async () => {
@@ -766,13 +794,20 @@ test("security: daily Sarvam call cap uses IST day key and rejects above cap", a
   const lateUtc = new Date("2026-12-25T20:00:00Z");
   assert.equal(getIstDateKey(lateUtc), "2026-12-26");
 
-  const first = await consumeDailySarvamCap(2, new Date("2030-01-01T10:00:00Z"));
-  const second = await consumeDailySarvamCap(2, new Date("2030-01-01T10:01:00Z"));
+  const first = await consumeDailySarvamCap(2, new Date("2030-01-01T10:00:00Z"), {
+    hasReservedAccess: true,
+  });
+  const second = await consumeDailySarvamCap(2, new Date("2030-01-01T10:01:00Z"), {
+    hasReservedAccess: true,
+  });
   assert.equal(first.count, 1);
   assert.equal(second.count, 2);
   await assert.rejects(
-    () => consumeDailySarvamCap(2, new Date("2030-01-01T10:02:00Z")),
-    (err) => err instanceof DailyCapExceededError
+    () =>
+      consumeDailySarvamCap(2, new Date("2030-01-01T10:02:00Z"), {
+        hasReservedAccess: true,
+      }),
+    (err) => err instanceof DailyCapExceededError && /samples still work/i.test(err.message)
   );
 });
 
@@ -1751,5 +1786,79 @@ test("R8: user settings normalize defaults and clamp Bulbul pace safely", () => 
   assert.equal(custom.quizLength, 5);
   assert.equal(custom.kidMode, true);
   assert.equal(custom.voiceSpeed, 1.25);
+});
+
+// ---------------------------------------------------------------------------
+// 20. Phase S1 Regression Tests (Security Hardening)
+// ---------------------------------------------------------------------------
+
+test("S1: POST requires matching Origin or Sec-Fetch-Site=same-origin; reserved cap slice & per-IP daily cap; savedPageText sha256 check", async () => {
+  // Missing both Origin and Sec-Fetch-Site on POST -> rejected (403)
+  assert.equal(
+    isAllowedOrigin(new Request("http://localhost:3000/api/chat", { method: "POST" })),
+    false
+  );
+  // Same-origin Sec-Fetch-Site passes
+  assert.equal(
+    isAllowedOrigin(
+      new Request("http://localhost:3000/api/chat", {
+        method: "POST",
+        headers: { "sec-fetch-site": "same-origin" },
+      })
+    ),
+    true
+  );
+  // Matching Origin + Host passes
+  assert.equal(
+    isAllowedOrigin(
+      new Request("http://localhost:3000/api/chat", {
+        method: "POST",
+        headers: { host: "localhost:3000", origin: "http://localhost:3000" },
+      })
+    ),
+    true
+  );
+  // Cross-origin Origin rejected
+  assert.equal(
+    isAllowedOrigin(
+      new Request("http://localhost:3000/api/chat", {
+        method: "POST",
+        headers: { host: "localhost:3000", origin: "https://evil.example" },
+      })
+    ),
+    false
+  );
+  // GET with no Origin still allowed
+  assert.equal(
+    isAllowedOrigin(new Request("http://localhost:3000/api/session", { method: "GET" })),
+    true
+  );
+
+  // Reserved 20% slice of global cap
+  assert.equal(getEffectiveGlobalCap(400, false, 20), 320);
+  assert.equal(getEffectiveGlobalCap(400, true, 20), 400);
+
+  // Per-IP daily cap rejects above limit
+  const testDay = new Date("2031-05-01T10:00:00Z");
+  await consumePerIpDailyCap("203.0.113.99", 2, testDay);
+  await consumePerIpDailyCap("203.0.113.99", 2, testDay);
+  await assert.rejects(
+    () => consumePerIpDailyCap("203.0.113.99", 2, testDay),
+    (err) => err instanceof DailyCapExceededError && /samples still work/i.test(err.message)
+  );
+
+  // /api/quiz savedPageText rejected when sha256 does not match activeSourceHash
+  const realText = "Meera reached the quiet river station just before dawn.";
+  const realHash = (await import("node:crypto"))
+    .createHash("sha256")
+    .update(realText)
+    .digest("hex");
+  assert.equal(
+    resolveQuizSource({ savedPageText: realText, activeSourceHash: "bad_hash" }),
+    null
+  );
+  const okSaved = resolveQuizSource({ savedPageText: realText, activeSourceHash: realHash });
+  assert.ok(okSaved);
+  assert.equal(okSaved.origin, "saved_trail");
 });
 

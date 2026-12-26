@@ -9,6 +9,7 @@ import {
   enforceRequestGuards,
   getHourlyRateLimit,
   HOUR_MS,
+  isAllowedOrigin,
 } from "@/lib/security";
 import { getSession, loadGlobalOcrCacheAsync, loadSessionAsync } from "@/lib/session-store";
 import { parseTeachBackGrade, validateTeachBackInput } from "@/lib/teach-back";
@@ -27,6 +28,13 @@ function extractJsonObject(raw: string): string {
 
 export async function POST(request: Request) {
   const correlationId = crypto.randomUUID().slice(0, 8);
+
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json(
+      { error: "Cross-origin or missing-origin request blocked.", correlationId },
+      { status: 403 }
+    );
+  }
 
   try {
     const body = (await request.json().catch(() => null)) as {
@@ -154,8 +162,9 @@ export async function POST(request: Request) {
         { status: 429 }
       );
     }
+    console.error("[teach-back]", correlationId, err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Could not grade teach-back.", correlationId },
+      { error: "Could not check your explanation right now. Please try again.", correlationId },
       { status: 502 }
     );
   }

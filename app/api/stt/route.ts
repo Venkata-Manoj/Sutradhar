@@ -137,9 +137,9 @@ export async function POST(request: Request) {
     if (request.signal.aborted) {
       return NextResponse.json({ error: "Transcription cancelled." }, { status: 499 });
     }
-    const message = err instanceof Error ? err.message : "Speech recognition failed.";
+    console.error("[stt]", correlationId, err);
     return NextResponse.json(
-      { error: message, correlationId },
+      { error: "Could not transcribe audio right now. Please try again.", correlationId },
       { status: 502, headers: { "x-correlation-id": correlationId } }
     );
   }

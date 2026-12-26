@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   checkDemoPasscode,
   checkRateLimit,
+  computePasscodeCookieToken,
   getClientIp,
   isAllowedOrigin,
   isPasscodeRequired,
@@ -45,7 +46,8 @@ export async function POST(request: Request) {
   }
 
   const res = NextResponse.json({ required: true, unlocked: true });
-  res.cookies.set("omni_passcode", candidate, {
+  const token = computePasscodeCookieToken(candidate);
+  res.cookies.set("omni_passcode", token, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",

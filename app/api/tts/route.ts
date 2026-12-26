@@ -197,9 +197,9 @@ export async function POST(request: Request) {
         headers: { "Content-Type": "application/json", "x-correlation-id": correlationId },
       });
     }
-    const message = err instanceof Error ? err.message : "Voice synthesis failed.";
+    console.error("[tts]", correlationId, err);
     return new Response(
-      JSON.stringify({ error: message, correlationId }),
+      JSON.stringify({ error: "Voice playback is unavailable right now. Showing text instead.", correlationId }),
       { status: 502, headers: { "Content-Type": "application/json", "x-correlation-id": correlationId } }
     );
   }

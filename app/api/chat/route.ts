@@ -238,11 +238,14 @@ export async function POST(request: Request) {
         headers: { "Content-Type": "application/json", "x-correlation-id": correlationId },
       });
     }
-    const message = err instanceof Error ? err.message : "Chat completion failed.";
-    return new Response(JSON.stringify({ error: message, correlationId }), {
-      status: 502,
-      headers: { "Content-Type": "application/json", "x-correlation-id": correlationId },
-    });
+    console.error("[chat]", correlationId, err);
+    return new Response(
+      JSON.stringify({ error: "Could not generate an answer right now. Please try again.", correlationId }),
+      {
+        status: 502,
+        headers: { "Content-Type": "application/json", "x-correlation-id": correlationId },
+      }
+    );
   }
 
   if (!upstreamRes.body) {
@@ -470,8 +473,9 @@ export async function POST(request: Request) {
         });
       } catch (err) {
         if (!request.signal.aborted) {
+          console.error("[chat-stream]", correlationId, err);
           send("error", {
-            error: err instanceof Error ? err.message : "Streaming interrupted.",
+            error: "The reply was interrupted. Please try again.",
           });
         }
       } finally {
