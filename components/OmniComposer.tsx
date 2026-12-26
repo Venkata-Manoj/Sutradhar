@@ -45,6 +45,7 @@ import {
 import { ReadingTrail } from "./ReadingTrail";
 import { ReviewDeckCard } from "./ReviewDeckCard";
 import {
+  addCustomCardToDeck,
   addWrongQuestionsToDeck,
   applyReviewResult,
   countActiveCardsBySource,
@@ -55,6 +56,19 @@ import {
   REVIEW_DECK_KEY,
   type ReviewCard,
 } from "@/lib/review-deck";
+import { shuffleQuizOptions } from "@/lib/quiz-source";
+import {
+  buildWordCacheKey,
+  buildWordReviewQuestion,
+  normalizeSelectedPhrase,
+  SAVED_WORDS_KEY,
+  upsertSavedWord,
+  type SavedWord,
+} from "@/lib/word-help";
+import {
+  WordHelpPopover,
+  type WordHelpPopoverState,
+} from "./WordHelpPopover";
 import { TracePanel } from "./TracePanel";
 import { WhatIReadPanel, findBestMatchingLineIndex } from "./WhatIReadPanel";
 import {
@@ -266,6 +280,13 @@ export function OmniComposer() {
   const [reviewDeck, setReviewDeck] = useState<ReviewCard[]>([]);
   const [reviewDays, setReviewDays] = useState<string[]>([]);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [savedWords, setSavedWords] = useState<SavedWord[]>([]);
+  const [wordPopover, setWordPopover] = useState<WordHelpPopoverState | null>(null);
+  const wordMetaRef = useRef<{ sourceHash: string; sourceTitle: string }>({
+    sourceHash: "none",
+    sourceTitle: "Source",
+  });
+  const wordClientCacheRef = useRef<Map<string, { meaning: string; example: string }>>(new Map());
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -329,6 +350,11 @@ export function OmniComposer() {
       if (rawDays) {
         const parsedDays = JSON.parse(rawDays) as string[];
         if (Array.isArray(parsedDays)) setReviewDays(parsedDays);
+      }
+      const rawWords = window.localStorage.getItem(SAVED_WORDS_KEY);
+      if (rawWords) {
+        const parsedWords = JSON.parse(rawWords) as SavedWord[];
+        if (Array.isArray(parsedWords)) setSavedWords(parsedWords);
       }
     } catch {
       // Ignore storage restrictions
@@ -1793,6 +1819,148 @@ export function OmniComposer() {
     recordReviewDay(nowIso);
   }
 
+  function persistSavedWords(next: SavedWord[]) {
+    setSavedWords(next);
+    try {
+      window.localStorage.setItem(SAVED_WORDS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  async function handleLookupWord(
+    rawText: string,
+    rect: { top: number; left: number; bottom: number; width: number },
+    contextText: string,
+    sourceHash: string,
+    sourceTitle: string
+  ) {
+    const word = normalizeSelectedPhrase(rawText);
+    if (!word) return;
+    wordMetaRef.current = { sourceHash, sourceTitle };
+    const cacheKey = buildWordCacheKey({ word, languageId: outputLanguageId, sourceHash });
+    const alreadySaved = savedWords.some(
+      (w) =>
+        w.word.trim().toLowerCase() === word.toLowerCase() &&
+        w.languageId === outputLanguageId &&
+        w.sourceHash === sourceHash
+    );
+    const localHit = wordClientCacheRef.current.get(cacheKey);
+    if (localHit) {
+      setWordPopover({
+        word,
+        rect,
+        loading: false,
+        meaning: localHit.meaning,
+        example: localHit.example,
+        cached: true,
+        saved: alreadySaved,
+      });
+      return;
+    }
+
+    setWordPopover({ word, rect, loading: true, saved: alreadySaved });
+    try {
+      const res = await fetch("/api/word-help", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          word,
+          languageId: outputLanguageId,
+          sourceHash,
+          contextText,
+        }),
+      });
+      if (res.status === 401) {
+        setNeedsUnlock(true);
+        throw new Error("Enter the demo access passcode to use word help.");
+      }
+      const data = (await res.json()) as {
+        meaning?: string;
+        example?: string;
+        cached?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.meaning) {
+        throw new Error(data.error || "Could not look up that phrase.");
+      }
+      wordClientCacheRef.current.set(cacheKey, {
+        meaning: data.meaning,
+        example: data.example || "",
+      });
+      setWordPopover((prev) =>
+        prev && prev.word === word
+          ? {
+              ...prev,
+              loading: false,
+              meaning: data.meaning,
+              example: data.example || "",
+              cached: Boolean(data.cached),
+            }
+          : prev
+      );
+    } catch (err) {
+      setWordPopover((prev) =>
+        prev && prev.word === word
+          ? {
+              ...prev,
+              loading: false,
+              error: err instanceof Error ? err.message : "Word help failed.",
+            }
+          : prev
+      );
+    }
+  }
+
+  function handleSaveCurrentWord() {
+    if (!wordPopover?.meaning) return;
+    const entry: SavedWord = {
+      id: `wd_${crypto.randomUUID().slice(0, 10)}`,
+      word: wordPopover.word,
+      meaning: wordPopover.meaning,
+      example: wordPopover.example || "",
+      languageId: outputLanguageId,
+      sourceHash: wordMetaRef.current.sourceHash,
+      sourceTitle: wordMetaRef.current.sourceTitle,
+      savedAt: new Date().toISOString(),
+    };
+    persistSavedWords(upsertSavedWord(savedWords, entry));
+    setWordPopover((prev) => (prev ? { ...prev, saved: true } : prev));
+    setNotice(`Saved "${entry.word}" to My words.`);
+  }
+
+  function handleSpeakWord(word: string, languageId: string = outputLanguageId) {
+    const lang = getOutputLanguage(languageId);
+    const pMeta = PERSONAS_BY_ID[selectedPersona];
+    void audioControllerRef.current?.start({
+      chunks: [word],
+      personaId: pMeta.id,
+      languageCode: lang.ttsLanguageCode,
+      speaker: activeMeta?.voicePreset || "ashok_hi_news",
+    });
+  }
+
+  function handleAddWordToReview(word: SavedWord) {
+    const rawQ = buildWordReviewQuestion(word, savedWords);
+    const shuffled = shuffleQuizOptions(rawQ);
+    const nextDeck = addCustomCardToDeck(reviewDeck, {
+      sourceHash: word.sourceHash,
+      sourceTitle: word.sourceTitle,
+      languageId: word.languageId,
+      question: shuffled.question,
+      options: shuffled.options,
+      correctIndex: shuffled.correctIndex,
+      sourceLine: shuffled.sourceLine,
+      dueImmediately: true,
+    });
+    persistReviewDeck(nextDeck);
+    setNotice(`Added "${word.word}" to the review deck.`);
+  }
+
+  function handleRemoveWord(wordId: string) {
+    persistSavedWords(savedWords.filter((w) => w.id !== wordId));
+  }
+
   function handleExportDeck() {
     const json = exportReviewDeckJson(reviewDeck);
     const blob = new Blob([json], { type: "application/json" });
@@ -2926,6 +3094,9 @@ export function OmniComposer() {
                         }
                       : undefined
                   }
+                  onLookupWord={(rawText, rect, contextText, sourceHash, sourceTitle) =>
+                    void handleLookupWord(rawText, rect, contextText, sourceHash, sourceTitle)
+                  }
                   downloadingId={downloadingId}
                   onQuickSwitch={(prompt) => void submitTurn(prompt, false, { forceAutoRoute: true })}
                   onHighlightSentence={handleHighlightSentence}
@@ -3389,6 +3560,7 @@ export function OmniComposer() {
         reviewDays={reviewDays}
         reviewCountByHash={countActiveCardsBySource(reviewDeck)}
         deckCount={reviewDeck.length}
+        savedWords={savedWords}
         onQuizAgain={(entry) => {
           selectGuideMode("book");
           void handleStartQuiz({
@@ -3403,6 +3575,9 @@ export function OmniComposer() {
         }}
         onExportDeck={handleExportDeck}
         onImportDeck={(f) => void handleImportDeck(f)}
+        onSpeakWord={handleSpeakWord}
+        onAddWordToReview={handleAddWordToReview}
+        onRemoveWord={handleRemoveWord}
         onClearTrail={handleClearTrail}
       />
 
@@ -3416,7 +3591,17 @@ export function OmniComposer() {
         forceOpenKey={whatIReadOpenKey}
         onClearHighlight={() => setHighlightedLineIndex(null)}
         onTranslated={(ms) => setTranslateLatencyMs(ms)}
+        onLookupWord={(rawText, rect, contextText, sourceHash, sourceTitle) =>
+          void handleLookupWord(rawText, rect, contextText, sourceHash, sourceTitle)
+        }
         onUnauthorized={() => setNeedsUnlock(true)}
+      />
+
+      <WordHelpPopover
+        state={wordPopover}
+        onClose={() => setWordPopover(null)}
+        onSpeak={(word) => handleSpeakWord(word, outputLanguageId)}
+        onSave={handleSaveCurrentWord}
       />
 
       <CameraCaptureModal

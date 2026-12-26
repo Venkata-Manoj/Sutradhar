@@ -486,6 +486,12 @@ import {
 } from "../lib/security.ts";
 import { gradeQuizAnswers, resolveQuizSource, shuffleQuizOptions } from "../lib/quiz-source.ts";
 import {
+  buildWordCacheKey,
+  buildWordReviewQuestion,
+  normalizeSelectedPhrase,
+  upsertSavedWord,
+} from "../lib/word-help.ts";
+import {
   getQuizLevelInstruction,
   getReadingLevelPromptInstruction,
   normalizeReadingLevel,
@@ -1382,5 +1388,46 @@ test("O: reading level steps cleanly, normalizes defaults, and tailors chat/quiz
   assert.match(getReadingLevelPromptInstruction("deep"), /themes/i);
   assert.match(getQuizLevelInstruction("easy"), /who.*what/i);
   assert.match(getQuizLevelInstruction("deep"), /why/i);
+});
+
+// ---------------------------------------------------------------------------
+// 11. Phase P Regression Tests (Word Help)
+// ---------------------------------------------------------------------------
+
+test("P: word help normalizes phrases (<=4 words), builds cache key, dedups saved words, and creates review question", () => {
+  assert.equal(normalizeSelectedPhrase('  "stepwell gallery," '), "stepwell gallery");
+  assert.equal(normalizeSelectedPhrase("one two three four"), "one two three four");
+  assert.equal(normalizeSelectedPhrase("one two three four five"), null);
+  assert.equal(normalizeSelectedPhrase("   "), null);
+
+  assert.equal(
+    buildWordCacheKey({ word: " Stepwell Gallery ", languageId: "te-IN", sourceHash: "ABC123" }),
+    "omni:word:abc123:te-in:stepwell_gallery"
+  );
+
+  const w1 = {
+    id: "w1",
+    word: "baoli",
+    meaning: "A stepped water well",
+    example: "The baoli kept water cool.",
+    languageId: "en-IN",
+    sourceHash: "h1",
+    sourceTitle: "Stepwell Sign",
+    savedAt: "2026-12-26T10:00:00Z",
+  };
+  const w2 = {
+    ...w1,
+    id: "w2",
+    word: "deepa",
+    meaning: "A ceremonial oil lamp",
+    example: "The bronze deepa glows.",
+  };
+  const list = upsertSavedWord(upsertSavedWord([], w1), { ...w1, id: "w1_dup" });
+  assert.equal(list.length, 1);
+
+  const q = buildWordReviewQuestion(w1, [w1, w2]);
+  assert.equal(q.options.length, 3);
+  assert.equal(q.options[q.correctIndex], "A stepped water well");
+  assert.equal(q.options.includes("A ceremonial oil lamp"), true);
 });
 

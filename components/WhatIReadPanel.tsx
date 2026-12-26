@@ -40,6 +40,7 @@ export function WhatIReadPanel({
   forceOpenKey,
   onClearHighlight,
   onTranslated,
+  onLookupWord,
   onUnauthorized,
 }: {
   visualContext: VisualContext | null;
@@ -50,6 +51,13 @@ export function WhatIReadPanel({
   forceOpenKey?: number;
   onClearHighlight?: () => void;
   onTranslated?: (latencyMs: number) => void;
+  onLookupWord?: (
+    rawText: string,
+    rect: { top: number; left: number; bottom: number; width: number },
+    contextText: string,
+    sourceHash: string,
+    sourceTitle: string
+  ) => void;
   onUnauthorized?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -207,9 +215,43 @@ export function WhatIReadPanel({
           >
             <div className="rounded-[10px] bg-[var(--surface-subtle)]/70 p-3">
               <p className="mb-1.5 text-[11px] font-semibold text-[var(--ink-secondary)]">
-                Original extracted text
+                Original extracted text · select up to 4 words for meaning
               </p>
-              <div className="max-h-60 space-y-1 overflow-auto text-xs leading-relaxed">
+              <div
+                className="max-h-60 space-y-1 overflow-auto text-xs leading-relaxed select-text"
+                onMouseUp={() => {
+                  if (!onLookupWord || !visualContext) return;
+                  const sel = window.getSelection();
+                  const text = sel?.toString().trim() || "";
+                  if (!text || !sel || sel.rangeCount === 0) return;
+                  const r = sel.getRangeAt(0).getBoundingClientRect();
+                  if (r.width === 0 && r.height === 0) return;
+                  onLookupWord(
+                    text,
+                    { top: r.top, left: r.left, bottom: r.bottom, width: r.width },
+                    visualContext.ocrText,
+                    visualContext.imageHash,
+                    visualContext.fileName || "Source"
+                  );
+                }}
+                onTouchEnd={() => {
+                  if (!onLookupWord || !visualContext) return;
+                  window.setTimeout(() => {
+                    const sel = window.getSelection();
+                    const text = sel?.toString().trim() || "";
+                    if (!text || !sel || sel.rangeCount === 0) return;
+                    const r = sel.getRangeAt(0).getBoundingClientRect();
+                    if (r.width === 0 && r.height === 0) return;
+                    onLookupWord(
+                      text,
+                      { top: r.top, left: r.left, bottom: r.bottom, width: r.width },
+                      visualContext.ocrText,
+                      visualContext.imageHash,
+                      visualContext.fileName || "Source"
+                    );
+                  }, 120);
+                }}
+              >
                 {lines.map((line, i) => {
                   const isHighlighted = i === highlightedLineIndex;
                   return (

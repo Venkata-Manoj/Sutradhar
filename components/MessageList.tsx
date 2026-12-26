@@ -64,6 +64,7 @@ export function MessageList({
   onDownloadAudio,
   onQuizMe,
   onChangeLevel,
+  onLookupWord,
   downloadingId,
   onQuickSwitch,
   onHighlightSentence,
@@ -84,6 +85,13 @@ export function MessageList({
   onDownloadAudio?: (item: MessageItem) => void;
   onQuizMe?: () => void;
   onChangeLevel?: (msg: MessageItem, direction: "simpler" | "deeper") => void;
+  onLookupWord?: (
+    rawText: string,
+    rect: { top: number; left: number; bottom: number; width: number },
+    contextText: string,
+    sourceHash: string,
+    sourceTitle: string
+  ) => void;
   downloadingId?: string | null;
   onQuickSwitch: (prompt: string) => void;
   onHighlightSentence?: (sentence: string, item?: MessageItem) => void;
@@ -227,24 +235,81 @@ export function MessageList({
             </div>
 
             {canTapSentence && onHighlightSentence ? (
-              <div className="max-w-[70ch] space-y-1">
+              <div
+                className="max-w-[70ch] space-y-1 select-text"
+                onMouseUp={() => {
+                  if (!onLookupWord) return;
+                  const sel = window.getSelection();
+                  const text = sel?.toString().trim() || "";
+                  if (!text || !sel || sel.rangeCount === 0) return;
+                  const r = sel.getRangeAt(0).getBoundingClientRect();
+                  if (r.width === 0 && r.height === 0) return;
+                  onLookupWord(
+                    text,
+                    { top: r.top, left: r.left, bottom: r.bottom, width: r.width },
+                    msg.sourceOcrText || msg.text,
+                    msg.sourceId || "answer",
+                    msg.sourceTitle || "Answer"
+                  );
+                }}
+                onTouchEnd={() => {
+                  if (!onLookupWord) return;
+                  window.setTimeout(() => {
+                    const sel = window.getSelection();
+                    const text = sel?.toString().trim() || "";
+                    if (!text || !sel || sel.rangeCount === 0) return;
+                    const r = sel.getRangeAt(0).getBoundingClientRect();
+                    if (r.width === 0 && r.height === 0) return;
+                    onLookupWord(
+                      text,
+                      { top: r.top, left: r.left, bottom: r.bottom, width: r.width },
+                      msg.sourceOcrText || msg.text,
+                      msg.sourceId || "answer",
+                      msg.sourceTitle || "Answer"
+                    );
+                  }, 120);
+                }}
+              >
                 {splitIntoSentences(msg.text).map((sentence, idx) => (
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => onHighlightSentence(sentence, msg)}
-                    title="Tap to highlight the matching line in What I read"
-                    className="mr-1 inline cursor-pointer rounded px-0.5 text-left transition-colors hover:bg-[var(--kumkum-soft)] focus:bg-[var(--kumkum-soft)]"
+                    onClick={() => {
+                      const sel = window.getSelection()?.toString().trim();
+                      if (sel) return;
+                      onHighlightSentence(sentence, msg);
+                    }}
+                    title="Tap to highlight the matching line in What I read, or select up to 4 words for meaning"
+                    className="mr-1 inline cursor-pointer select-text rounded px-0.5 text-left transition-colors hover:bg-[var(--kumkum-soft)] focus:bg-[var(--kumkum-soft)]"
                   >
                     {sentence}
                   </button>
                 ))}
                 <p className="pt-1.5 text-[11px] text-[var(--ink-muted)]">
-                  Tap any sentence to highlight its matching line in What I read.
+                  Tap a sentence to highlight its source line, or select up to 4 words for meaning.
                 </p>
               </div>
             ) : (
-              <p className="max-w-[70ch] whitespace-pre-wrap">{msg.text}</p>
+              <p
+                className="max-w-[70ch] whitespace-pre-wrap select-text"
+                onMouseUp={() => {
+                  if (!onLookupWord) return;
+                  const sel = window.getSelection();
+                  const text = sel?.toString().trim() || "";
+                  if (!text || !sel || sel.rangeCount === 0) return;
+                  const r = sel.getRangeAt(0).getBoundingClientRect();
+                  if (r.width === 0 && r.height === 0) return;
+                  onLookupWord(
+                    text,
+                    { top: r.top, left: r.left, bottom: r.bottom, width: r.width },
+                    msg.sourceOcrText || msg.text,
+                    msg.sourceId || "answer",
+                    msg.sourceTitle || "Answer"
+                  );
+                }}
+              >
+                {msg.text}
+              </p>
             )}
 
             {/* Share a story & Download audio row */}
