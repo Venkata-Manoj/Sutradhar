@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { computeDayStreak, READING_TRAIL_KEY, type ReadingTrailEntry } from "@/lib/reading-trail";
+import { REVIEW_DAYS_KEY } from "@/lib/review-deck";
 
 export function HeaderStreakBadge() {
   const [streak, setStreak] = useState(0);
@@ -10,13 +11,16 @@ export function HeaderStreakBadge() {
     const refresh = () => {
       try {
         const raw = window.localStorage.getItem(READING_TRAIL_KEY);
-        if (!raw) {
-          setStreak(0);
-          return;
-        }
-        const entries = JSON.parse(raw) as ReadingTrailEntry[];
+        const rawReviewDays = window.localStorage.getItem(REVIEW_DAYS_KEY);
+        const reviewDays: string[] = rawReviewDays ? JSON.parse(rawReviewDays) : [];
+        const entries: ReadingTrailEntry[] = raw ? JSON.parse(raw) : [];
         const hasQuiz = Array.isArray(entries) && entries.some((e) => Boolean(e.quizScore));
-        setStreak(hasQuiz ? computeDayStreak(entries) : 0);
+        const hasReview = Array.isArray(reviewDays) && reviewDays.length > 0;
+        setStreak(
+          hasQuiz || hasReview
+            ? computeDayStreak(Array.isArray(entries) ? entries : [], Date.now(), Array.isArray(reviewDays) ? reviewDays : [])
+            : 0
+        );
       } catch {
         setStreak(0);
       }
@@ -24,9 +28,11 @@ export function HeaderStreakBadge() {
 
     refresh();
     window.addEventListener("sutradhar:trail-updated", refresh);
+    window.addEventListener("sutradhar:review-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {
       window.removeEventListener("sutradhar:trail-updated", refresh);
+      window.removeEventListener("sutradhar:review-updated", refresh);
       window.removeEventListener("storage", refresh);
     };
   }, []);

@@ -46,7 +46,11 @@ function utcDayKey(isoDate: string): string | null {
   ).padStart(2, "0")}`;
 }
 
-export function computeDayStreak(entries: ReadingTrailEntry[], nowMs = Date.now()): number {
+export function computeDayStreak(
+  entries: ReadingTrailEntry[],
+  nowMs = Date.now(),
+  extraReviewDates: string[] = []
+): number {
   const days = new Set<string>();
   for (const e of entries) {
     const k1 = utcDayKey(e.createdAt);
@@ -55,6 +59,10 @@ export function computeDayStreak(entries: ReadingTrailEntry[], nowMs = Date.now(
       const k2 = utcDayKey(e.lastReviewedAt);
       if (k2) days.add(k2);
     }
+  }
+  for (const d of extraReviewDates) {
+    const kd = utcDayKey(d);
+    if (kd) days.add(kd);
   }
   if (days.size === 0) return 0;
 

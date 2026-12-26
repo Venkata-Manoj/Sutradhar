@@ -494,6 +494,15 @@ import {
   upsertTrailEntry,
 } from "../lib/reading-trail.ts";
 import {
+  addCustomCardToDeck,
+  addWrongQuestionsToDeck,
+  applyReviewResult,
+  countActiveCardsBySource,
+  exportReviewDeckJson,
+  getDueReviewCards,
+  importReviewDeckJson,
+} from "../lib/review-deck.ts";
+import {
   buildChapterCombinedText,
   extractChapterMetaFromContext,
   extractPageCitations,
@@ -1267,5 +1276,82 @@ test("M2: fetchWithSingleRetry retries once with backoff and calls onRetry", asy
       { delayMs: 10, sleepFn: async () => {} }
     )
   );
+});
+
+// ---------------------------------------------------------------------------
+// 9. Phase N Regression Tests (Spaced Repetition Review Deck)
+// ---------------------------------------------------------------------------
+
+test("N: review deck schedules boxes (1d -> 3d -> 7d -> 14d -> graduate), resets wrong to box 1, counts streak, and round-trips JSON", () => {
+  const day0 = "2026-12-26T08:00:00.000Z";
+  const deck0 = addWrongQuestionsToDeck([], {
+    sourceHash: "hash_book_1",
+    sourceTitle: "history.pdf (pp.1-3)",
+    languageId: "en-IN",
+    wrongQuestions: [
+      {
+        question: "Who wrote the letter?",
+        options: ["Meera", "Raghav", "Kiran"],
+        correctIndex: 0,
+        sourceLine: "[p.1] Meera wrote the letter.",
+        pageNumber: 1,
+      },
+    ],
+    nowIso: day0,
+  });
+  assert.equal(deck0.length, 1);
+  assert.equal(deck0[0].box, 1);
+  assert.equal(deck0[0].graduated, false);
+  assert.equal(getDueReviewCards(deck0, Date.parse("2026-12-26T20:00:00.000Z")).length, 0);
+  assert.equal(getDueReviewCards(deck0, Date.parse("2026-12-27T09:00:00.000Z")).length, 1);
+  assert.deepEqual(countActiveCardsBySource(deck0), { hash_book_1: 1 });
+
+  const id = deck0[0].id;
+  // Right on day 1 -> box 2 (due in 3 days = Dec 30)
+  const deck1 = applyReviewResult(deck0, id, true, "2026-12-27T09:00:00.000Z");
+  assert.equal(deck1[0].box, 2);
+  assert.equal(getDueReviewCards(deck1, Date.parse("2026-12-29T09:00:00.000Z")).length, 0);
+  assert.equal(getDueReviewCards(deck1, Date.parse("2026-12-30T10:00:00.000Z")).length, 1);
+
+  // Wrong on day 4 -> back to box 1 (due tomorrow = Dec 31)
+  const deckWrong = applyReviewResult(deck1, id, false, "2026-12-30T10:00:00.000Z");
+  assert.equal(deckWrong[0].box, 1);
+  assert.equal(getDueReviewCards(deckWrong, Date.parse("2026-12-31T10:01:00.000Z")).length, 1);
+
+  // Advance box 1 -> 2 -> 3 -> 4 -> graduate
+  const b2 = applyReviewResult(deckWrong, id, true, "2026-12-31T10:00:00.000Z");
+  const b3 = applyReviewResult(b2, id, true, "2027-01-03T10:00:00.000Z");
+  assert.equal(b3[0].box, 3);
+  const b4 = applyReviewResult(b3, id, true, "2027-01-10T10:00:00.000Z");
+  assert.equal(b4[0].box, 4);
+  const grad = applyReviewResult(b4, id, true, "2027-01-24T10:00:00.000Z");
+  assert.equal(grad[0].graduated, true);
+  assert.equal(getDueReviewCards(grad, Date.parse("2028-01-01T00:00:00.000Z")).length, 0);
+  assert.deepEqual(countActiveCardsBySource(grad), {});
+
+  // Export & import JSON round-trip
+  const exported = exportReviewDeckJson(deck0);
+  const imported = importReviewDeckJson(exported, []);
+  assert.equal(imported.error, null);
+  assert.equal(imported.added, 1);
+  assert.equal(imported.deck[0].question, "Who wrote the letter?");
+
+  // Reviewing adds to day streak
+  const streak = computeDayStreak([], Date.parse("2026-12-27T12:00:00Z"), ["2026-12-26", "2026-12-27"]);
+  assert.equal(streak, 2);
+
+  // Custom word card is immediately due
+  const withWord = addCustomCardToDeck([], {
+    sourceHash: "h1",
+    sourceTitle: "Word",
+    languageId: "en-IN",
+    question: "Meaning of 'baoli'?",
+    options: ["Stepwell", "Lamp", "Gate"],
+    correctIndex: 0,
+    sourceLine: "The baoli stored monsoon water.",
+    nowIso: day0,
+    dueImmediately: true,
+  });
+  assert.equal(getDueReviewCards(withWord, Date.parse(day0)).length, 1);
 });
 

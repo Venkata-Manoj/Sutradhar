@@ -36,6 +36,18 @@ import {
   type ChapterTaskKind,
 } from "@/lib/pdf-chapter";
 import { ReadingTrail } from "./ReadingTrail";
+import { ReviewDeckCard } from "./ReviewDeckCard";
+import {
+  addWrongQuestionsToDeck,
+  applyReviewResult,
+  countActiveCardsBySource,
+  exportReviewDeckJson,
+  getDueReviewCards,
+  importReviewDeckJson,
+  REVIEW_DAYS_KEY,
+  REVIEW_DECK_KEY,
+  type ReviewCard,
+} from "@/lib/review-deck";
 import { TracePanel } from "./TracePanel";
 import { WhatIReadPanel, findBestMatchingLineIndex } from "./WhatIReadPanel";
 import {
@@ -243,6 +255,9 @@ export function OmniComposer() {
   const [activeQuizHash, setActiveQuizHash] = useState<string | null>(null);
   const lastQuizOptionsRef = useRef<{ savedPageText?: string; hash?: string; languageId?: string } | undefined>(undefined);
   const [readingTrail, setReadingTrail] = useState<ReadingTrailEntry[]>([]);
+  const [reviewDeck, setReviewDeck] = useState<ReviewCard[]>([]);
+  const [reviewDays, setReviewDays] = useState<string[]>([]);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -288,16 +303,29 @@ export function OmniComposer() {
       // Ignore storage restrictions
     }
 
-    // Load localStorage Reading Trail (no DB / no login)
+    // Load localStorage Reading Trail & spaced-repetition Review Deck (no DB / no login)
     try {
       const rawTrail = window.localStorage.getItem(READING_TRAIL_KEY);
       if (rawTrail) {
         const parsed = JSON.parse(rawTrail) as ReadingTrailEntry[];
         if (Array.isArray(parsed)) setReadingTrail(parsed);
       }
+      const rawDeck = window.localStorage.getItem(REVIEW_DECK_KEY);
+      if (rawDeck) {
+        const parsedDeck = JSON.parse(rawDeck) as ReviewCard[];
+        if (Array.isArray(parsedDeck)) setReviewDeck(parsedDeck);
+      }
+      const rawDays = window.localStorage.getItem(REVIEW_DAYS_KEY);
+      if (rawDays) {
+        const parsedDays = JSON.parse(rawDays) as string[];
+        if (Array.isArray(parsedDays)) setReviewDays(parsedDays);
+      }
     } catch {
       // Ignore storage restrictions
     }
+
+    const onOpenReview = () => setReviewOpen(true);
+    window.addEventListener("sutradhar:open-review", onOpenReview);
 
     // Track first user interaction to satisfy browser autoplay rules
     const markInteracted = () => {
@@ -529,6 +557,7 @@ export function OmniComposer() {
 
     return () => {
       window.removeEventListener("omni:load-sample", onLoadSample);
+      window.removeEventListener("sutradhar:open-review", onOpenReview);
       requestAbortRef.current?.abort();
       evalAbortRef.current?.abort();
       controller.dispose();
@@ -1708,17 +1737,79 @@ export function OmniComposer() {
     }
   }
 
-  function handleQuizComplete(score: number, total: number) {
+  function persistReviewDeck(next: ReviewCard[]) {
+    setReviewDeck(next);
+    try {
+      window.localStorage.setItem(REVIEW_DECK_KEY, JSON.stringify(next));
+      window.dispatchEvent(new CustomEvent("sutradhar:review-updated"));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  function recordReviewDay(isoDate: string) {
+    const dayKey = isoDate.slice(0, 10);
+    setReviewDays((prev) => {
+      if (prev.includes(dayKey)) return prev;
+      const next = [...prev, dayKey].slice(-365);
+      try {
+        window.localStorage.setItem(REVIEW_DAYS_KEY, JSON.stringify(next));
+        window.dispatchEvent(new CustomEvent("sutradhar:review-updated"));
+      } catch {
+        // Ignore quota errors
+      }
+      return next;
+    });
+  }
+
+  function handleReviewAnswer(cardId: string, correct: boolean) {
+    const nowIso = new Date().toISOString();
+    persistReviewDeck(applyReviewResult(reviewDeck, cardId, correct, nowIso));
+    recordReviewDay(nowIso);
+  }
+
+  function handleExportDeck() {
+    const json = exportReviewDeckJson(reviewDeck);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `sutradhar-review-deck-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 5_000);
+    setNotice(`Exported ${reviewDeck.length} review ${reviewDeck.length === 1 ? "card" : "cards"}.`);
+  }
+
+  async function handleImportDeck(file: File) {
+    setError(null);
+    const raw = await file.text().catch(() => "");
+    const res = importReviewDeckJson(raw, reviewDeck);
+    if (res.error) {
+      setError(res.error);
+      return;
+    }
+    persistReviewDeck(res.deck);
+    setNotice(`Imported ${res.added} new review ${res.added === 1 ? "card" : "cards"}.`);
+  }
+
+  function handleQuizComplete(
+    score: number,
+    total: number,
+    wrongQuestions: QuizQuestionItem[] = []
+  ) {
     const hash = activeQuizHash || visualContext?.imageHash;
     if (!hash) return;
     const chapterInfo =
       chapterMeta ?? extractChapterMetaFromContext(visualContext);
+    const sourceTitle = chapterInfo
+      ? `${chapterInfo.fileName} (${chapterInfo.pageRange})`
+      : visualContext?.fileName || "Book page";
     setReadingTrail((prev) => {
       const next = recordQuizScoreInTrail(prev, {
         imageHash: hash,
-        titleGuess: chapterInfo
-          ? `${chapterInfo.fileName} (${chapterInfo.pageRange})`
-          : visualContext?.fileName || "Book page",
+        titleGuess: sourceTitle,
         pageRange: chapterInfo?.pageRange,
         ocrText: visualContext?.ocrText || "",
         languageId: outputLanguageId,
@@ -1733,6 +1824,17 @@ export function OmniComposer() {
       }
       return next;
     });
+
+    // Save every wrong question to local Leitner review deck (0 API calls)
+    if (wrongQuestions.length > 0) {
+      const nextDeck = addWrongQuestionsToDeck(reviewDeck, {
+        sourceHash: hash,
+        sourceTitle,
+        languageId: outputLanguageId,
+        wrongQuestions,
+      });
+      persistReviewDeck(nextDeck);
+    }
   }
 
   async function finalizeChapter(
@@ -2823,6 +2925,15 @@ export function OmniComposer() {
                 </div>
               )}
 
+              {/* Spaced-repetition Review Deck card */}
+              {reviewOpen && (
+                <ReviewDeckCard
+                  dueCards={getDueReviewCards(reviewDeck)}
+                  onAnswer={handleReviewAnswer}
+                  onClose={() => setReviewOpen(false)}
+                />
+              )}
+
               {/* Render quiz card directly below the quiz trigger inside the guide column */}
               <BookQuizCard
                 key={quizRunId}
@@ -3197,9 +3308,12 @@ export function OmniComposer() {
         </section>
       )}
 
-      {/* Reading Trail (always visible when entries exist, localStorage only) */}
+      {/* Reading Trail (always visible when entries or deck exist, localStorage only) */}
       <ReadingTrail
         entries={readingTrail}
+        reviewDays={reviewDays}
+        reviewCountByHash={countActiveCardsBySource(reviewDeck)}
+        deckCount={reviewDeck.length}
         onQuizAgain={(entry) => {
           selectGuideMode("book");
           void handleStartQuiz({
@@ -3208,6 +3322,12 @@ export function OmniComposer() {
             languageId: entry.languageId,
           });
         }}
+        onOpenReview={() => {
+          setReviewOpen(true);
+          document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+        onExportDeck={handleExportDeck}
+        onImportDeck={(f) => void handleImportDeck(f)}
         onClearTrail={handleClearTrail}
       />
 

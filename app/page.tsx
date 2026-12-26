@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowDownIcon, ArrowRightIcon, GatewayMark } from "@/components/Icons";
 import { FaqAccordion } from "@/components/FaqAccordion";
+import { HeaderReviewBadge } from "@/components/HeaderReviewBadge";
 import { HeaderStreakBadge } from "@/components/HeaderStreakBadge";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { HeroDemo } from "@/components/HeroDemo";
@@ -60,6 +61,7 @@ export default function HomePage() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <HeaderReviewBadge />
             <HeaderStreakBadge />
             <ThemeSwitcher />
             <a
