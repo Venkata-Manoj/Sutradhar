@@ -10,6 +10,13 @@ import {
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
 import {
+  batchSentencesForBridge,
+  bridgeSentenceKey,
+  buildBridgeAudioQueue,
+  isTransliterationPairSupported,
+  unpackBridgeBatchResponse,
+} from "../lib/bridge.ts";
+import {
   alignReadAloud,
   buildCoachEncouragement,
   computeWpm,
@@ -2013,5 +2020,79 @@ test("T2: read-aloud coach aligns English, Hindi and Telugu with skipped, extra 
     buildCoachEncouragement({ accuracyPct: 72, practiceCount: 2, kidMode: true }),
     /practice these 2 words together/i
   );
+});
+
+// ---------------------------------------------------------------------------
+// 24. Phase T3 Regression Tests (Bridge mode batching, cache keys, translit)
+// ---------------------------------------------------------------------------
+
+test("T3: bridge batches sentences under 1000-char cap, unpacks aligned translations, interleaves audio, and enforces Indic-English translit pairs", () => {
+  const sentences = [
+    "First sentence in English.",
+    "Second sentence explaining the lion.",
+    "Third sentence about the deep well.",
+  ];
+  const batches = batchSentencesForBridge(sentences, 70);
+  assert.ok(batches.length >= 2);
+  for (const b of batches) assert.ok(b.joined.length <= 70);
+
+  const unpacked = unpackBridgeBatchResponse("పహల వాక్యం. ||| రెండవ వాక్యం.", 2);
+  assert.equal(unpacked.length, 2);
+  assert.equal(unpacked[0], "పహల వాక్యం.");
+  assert.equal(unpacked[1], "రెండవ వాక్యం.");
+
+  assert.equal(
+    bridgeSentenceKey(sentences[0], "te-IN"),
+    bridgeSentenceKey(sentences[0], "te-IN")
+  );
+  assert.notEqual(
+    bridgeSentenceKey(sentences[0], "te-IN"),
+    bridgeSentenceKey(sentences[0], "hi-IN")
+  );
+
+  const queue = buildBridgeAudioQueue({
+    originals: [sentences[0], sentences[1]],
+    translations: { 0: "మొదటి వాక్యం.", 1: "రెండవ వాక్యం." },
+    pageLanguageCode: "en-IN",
+    targetLanguageCode: "te-IN",
+  });
+  assert.equal(queue.length, 4);
+  assert.equal(queue[0].languageCode, "en-IN");
+  assert.equal(queue[1].languageCode, "te-IN");
+  assert.equal(queue[2].languageCode, "en-IN");
+  assert.equal(queue[3].languageCode, "te-IN");
+
+  // Transliteration pair support per docs.sarvam.ai
+  assert.equal(isTransliterationPairSupported("te-IN", "en-IN"), true);
+  assert.equal(isTransliterationPairSupported("en-IN", "hi-IN"), true);
+  assert.equal(isTransliterationPairSupported("te-IN", "hi-IN"), false); // Indic-to-Indic unsupported
+  assert.equal(isTransliterationPairSupported("en-IN", "en-IN"), false);
+});
+
+// ---------------------------------------------------------------------------
+// 25. Phase T4 Source-Level Proofs for Phase S UI Fixes
+// ---------------------------------------------------------------------------
+
+test("T4: verifies Phase S UI contracts in ReadingReceiptCard, TeachBackCard, OmniComposer, and MessageList", async () => {
+  const { readFileSync } = await import("node:fs");
+  const receiptSrc = readFileSync("components/ReadingReceiptCard.tsx", "utf8");
+  const teachBackSrc = readFileSync("components/TeachBackCard.tsx", "utf8");
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  const msgSrc = readFileSync("components/MessageList.tsx", "utf8");
+
+  // 1. Translate this line hidden for same-language English, rendered below original
+  assert.ok(receiptSrc.includes("Translate this line"));
+  assert.ok(receiptSrc.includes("[\\u0900-\\u0D7F]"));
+
+  // 2. Teach it back Try again preserves draft text
+  assert.ok(teachBackSrc.includes("Try again"));
+  assert.match(teachBackSrc, /onClick=\{\(\) => setResult\(null\)\}/);
+
+  // 3. Kid mode off restores prior reading level
+  assert.ok(composerSrc.includes("preKidLevelRef"));
+
+  // 4. Show Sarvam flow strip emits Prism whenever routeMs > 0 (not just prism_auto)
+  assert.match(msgSrc, /typeof msg\.stats\?\.routeMs === "number" && msg\.stats\.routeMs > 0/);
+  assert.ok(msgSrc.includes("ttsFirstAudioMs"));
 });
 
