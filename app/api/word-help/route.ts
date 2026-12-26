@@ -13,8 +13,8 @@ import {
 import { getSession, loadGlobalOcrCacheAsync, loadSessionAsync } from "@/lib/session-store";
 import {
   buildWordCacheKey,
-  findVerifiedPageExample,
   normalizeSelectedPhrase,
+  resolveWordExample,
 } from "@/lib/word-help";
 
 export const runtime = "nodejs";
@@ -25,6 +25,7 @@ interface CachedWordHelp {
   languageId: string;
   meaning: string;
   example: string;
+  exampleIsExact?: boolean;
 }
 
 const WORD_CACHE_TTL_SEC = 7 * 24 * 60 * 60; // 7 days
@@ -252,8 +253,8 @@ export async function POST(request: Request) {
       throw new Error("Could not find a meaning for that phrase.");
     }
 
-    // 4. Verify example quote actually appears on the page, or find the real line locally
-    const verifiedExample = findVerifiedPageExample(
+    // 4. Pick the exact verbatim sentence from page text; use model example only when no page text exists
+    const resolvedEx = resolveWordExample(
       word,
       authoritativeText,
       typeof parsed.example === "string" ? parsed.example : ""
@@ -263,7 +264,8 @@ export async function POST(request: Request) {
       word,
       languageId,
       meaning,
-      example: verifiedExample,
+      example: resolvedEx.example,
+      exampleIsExact: resolvedEx.isExact,
     };
     await saveCachedWord(cacheKey, entry);
 

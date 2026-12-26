@@ -215,6 +215,12 @@ export function _getSessionCountForTests(): number {
 // ---------------------------------------------------------------------------
 
 const REDIS_TTL_SEC = Math.floor(SESSION_TTL_MS / 1000);
+const DEFAULT_OCR_CACHE_TTL_SEC = 7 * 24 * 60 * 60; // 7 days
+
+export function getOcrCacheTtlSec(): number {
+  const raw = Number(process.env.OCR_CACHE_TTL_SEC);
+  return Number.isFinite(raw) && raw >= 60 ? Math.floor(raw) : DEFAULT_OCR_CACHE_TTL_SEC;
+}
 
 function getUpstashConfig(): { url: string; token: string } | null {
   const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
@@ -317,7 +323,7 @@ export async function saveGlobalOcrCacheAsync(ctx: VisualContext): Promise<void>
         "Content-Type": "application/json",
       },
       body: JSON.stringify([
-        ["SET", getGlobalOcrCacheKey(normHash), JSON.stringify(normalized), "EX", REDIS_TTL_SEC],
+        ["SET", getGlobalOcrCacheKey(normHash), JSON.stringify(normalized), "EX", getOcrCacheTtlSec()],
       ]),
       cache: "no-store",
     });

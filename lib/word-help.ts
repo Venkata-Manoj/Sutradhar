@@ -51,6 +51,51 @@ function normalizeForQuoteMatch(text: string): string {
 }
 
 /**
+ * Finds the exact verbatim sentence from `pageText` that contains `word`,
+ * returning "" if none exists. Never returns a paraphrase.
+ */
+export function findExactPageSentence(word: string, pageText: string): string {
+  const cleanPage = (pageText || "").trim();
+  if (!cleanPage) return "";
+  const normWord = normalizeForQuoteMatch(word);
+  if (!normWord) return "";
+
+  const sentences = cleanPage
+    .split(/(?<=[.!?।])\s+|\r?\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4 && !/^\[p\.?\s*\d+\]$/i.test(s));
+
+  const hit = sentences.find((c) => normalizeForQuoteMatch(c).includes(normWord));
+  if (!hit) return "";
+  return hit.length > 260 ? `${hit.slice(0, 257).trim()}...` : hit;
+}
+
+/**
+ * Verifies a word-help example:
+ * - When `pageText` is present: returns the exact verbatim sentence from the page
+ *   containing `word` (`isExact: true`), never the model's paraphrase.
+ * - When `pageText` is absent: falls back to the model's example without quotes (`isExact: false`).
+ */
+export function resolveWordExample(
+  word: string,
+  pageText: string,
+  modelExample?: string | null
+): { example: string; isExact: boolean } {
+  const cleanPage = (pageText || "").trim();
+  if (cleanPage) {
+    return {
+      example: findExactPageSentence(word, cleanPage),
+      isExact: true,
+    };
+  }
+  const fallback = (modelExample || "").trim();
+  return {
+    example: fallback.length > 220 ? `${fallback.slice(0, 217).trim()}...` : fallback,
+    isExact: false,
+  };
+}
+
+/**
  * Ensures any displayed example quote actually comes from the page text.
  * If the model's example is missing or fabricated, finds the real matching
  * line/sentence from `pageText` locally, or returns "" if none exists.
@@ -60,29 +105,7 @@ export function findVerifiedPageExample(
   pageText: string,
   modelExample?: string | null
 ): string {
-  const cleanPage = (pageText || "").trim();
-  if (!cleanPage) return "";
-
-  const normPage = normalizeForQuoteMatch(cleanPage);
-  const candidate = (modelExample || "").trim();
-  if (candidate) {
-    const normCand = normalizeForQuoteMatch(candidate);
-    if (normCand.length >= 6 && normPage.includes(normCand)) {
-      return candidate.length > 200 ? `${candidate.slice(0, 197).trim()}...` : candidate;
-    }
-  }
-
-  // Fallback: locate a real sentence/line on the page containing the word
-  const normWord = normalizeForQuoteMatch(word);
-  if (!normWord) return "";
-  const chunks = cleanPage
-    .split(/(?<=[.!?।])\s+|\r?\n+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 4 && !/^\[p\.?\s*\d+\]$/i.test(s));
-
-  const hit = chunks.find((c) => normalizeForQuoteMatch(c).includes(normWord));
-  if (!hit) return "";
-  return hit.length > 200 ? `${hit.slice(0, 197).trim()}...` : hit;
+  return resolveWordExample(word, pageText, modelExample).example;
 }
 
 export function upsertSavedWord(words: SavedWord[], incoming: SavedWord): SavedWord[] {

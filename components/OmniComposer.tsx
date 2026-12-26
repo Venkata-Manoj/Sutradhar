@@ -236,6 +236,7 @@ export function OmniComposer() {
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
   const [lastSubmitText, setLastSubmitText] = useState("");
 
@@ -468,6 +469,7 @@ export function OmniComposer() {
                     personaVersion: t.personaConfigVersion,
                     languageId: lOpt.id,
                     languageLabel: lOpt.label,
+                    readingLevel: t.readingLevel,
                     theme: pMeta.theme,
                     routing: t.routing,
                     visualContextUsed: t.visualContextUsed,
@@ -1881,6 +1883,7 @@ export function OmniComposer() {
       const data = (await res.json()) as {
         meaning?: string;
         example?: string;
+        exampleIsExact?: boolean;
         cached?: boolean;
         error?: string;
       };
@@ -1898,6 +1901,7 @@ export function OmniComposer() {
               loading: false,
               meaning: data.meaning,
               example: data.example || "",
+              exampleIsExact: data.exampleIsExact,
               cached: Boolean(data.cached),
             }
           : prev
@@ -1967,8 +1971,18 @@ export function OmniComposer() {
     persistSavedWords(savedWords.filter((w) => w.id !== wordId));
   }
 
+  function showToast(msg: string) {
+    setToastMsg(msg);
+    setNotice(msg);
+    window.setTimeout(() => {
+      setToastMsg((cur) => (cur === msg ? null : cur));
+    }, 3500);
+  }
+
   function handleExportDeck() {
     const json = exportReviewDeckJson(reviewDeck);
+    const msg = `Exported ${reviewDeck.length} ${reviewDeck.length === 1 ? "card" : "cards"}.`;
+    showToast(msg);
     const blob = new Blob([json], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1978,7 +1992,6 @@ export function OmniComposer() {
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 5_000);
-    setNotice(`Exported ${reviewDeck.length} review ${reviewDeck.length === 1 ? "card" : "cards"}.`);
   }
 
   async function handleImportDeck(file: File) {
@@ -2553,7 +2566,10 @@ export function OmniComposer() {
         {/* 2-Pane Sarvam Playground Split */}
         <div className="grid lg:grid-cols-12">
           {/* LEFT RAIL: Source, Voice Selector, Language & Controls */}
-          <aside className="space-y-5 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)]/55 p-4 sm:p-5 lg:col-span-4 lg:border-b-0 lg:border-r">
+          <aside
+            id="studio-left-rail"
+            className="space-y-5 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)]/55 p-4 sm:p-5 lg:col-span-4 lg:border-b-0 lg:border-r"
+          >
             {/* 1. Source Upload & Preview */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -3619,6 +3635,16 @@ export function OmniComposer() {
         onSpeak={(word) => handleSpeakWord(word, outputLanguageId)}
         onSave={handleSaveCurrentWord}
       />
+
+      {toastMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2 text-xs font-medium text-[var(--leaf-text)] shadow-md"
+        >
+          {toastMsg}
+        </div>
+      )}
 
       <CameraCaptureModal
         open={cameraModalOpen}

@@ -9,6 +9,7 @@ export interface WordHelpPopoverState {
   loading: boolean;
   meaning?: string;
   example?: string;
+  exampleIsExact?: boolean;
   cached?: boolean;
   error?: string;
   saved?: boolean;
@@ -49,13 +50,22 @@ export function WordHelpPopover({
 
   if (!state) return null;
 
-  // Position cleanly above or below the selected word; flip above whenever space below is tight
+  // Collision-aware placement: prefer below then above, and avoid overlapping the left rail controls on desktop
   const viewportW = typeof window !== "undefined" ? window.innerWidth : 390;
   const viewportH = typeof window !== "undefined" ? window.innerHeight : 760;
-  const popWidth = Math.min(300, viewportW - 24);
-  const estimatedHeight = 200;
+  const popWidth = Math.min(312, viewportW - 24);
+  const estimatedHeight = 210;
+
+  let minLeft = 12;
+  if (typeof window !== "undefined" && viewportW >= 1024) {
+    const railRect = document.getElementById("studio-left-rail")?.getBoundingClientRect();
+    if (railRect && railRect.width > 0 && railRect.right + 12 + popWidth <= viewportW - 12) {
+      minLeft = Math.max(minLeft, railRect.right + 12);
+    }
+  }
+
   const centerX = state.rect.left + state.rect.width / 2;
-  const left = Math.max(12, Math.min(viewportW - popWidth - 12, centerX - popWidth / 2));
+  const left = Math.max(minLeft, Math.min(viewportW - popWidth - 12, centerX - popWidth / 2));
 
   const spaceBelow = viewportH - state.rect.bottom;
   const spaceAbove = state.rect.top;
@@ -63,6 +73,8 @@ export function WordHelpPopover({
   const style: React.CSSProperties = {
     width: `${popWidth}px`,
     left: `${left}px`,
+    maxHeight: `${Math.max(150, viewportH - 24)}px`,
+    overflowY: "auto",
     ...(flipAbove
       ? { bottom: `${Math.max(12, viewportH - state.rect.top + 10)}px` }
       : { top: `${Math.max(12, Math.min(viewportH - estimatedHeight, state.rect.bottom + 10))}px` }),
@@ -133,7 +145,14 @@ export function WordHelpPopover({
           <p className="leading-snug text-[var(--ink-primary)]">{state.meaning}</p>
           {state.example && (
             <p className="rounded-[8px] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[11px] text-[var(--ink-secondary)]">
-              &ldquo;{state.example}&rdquo;
+              {state.exampleIsExact === false ? (
+                <>
+                  <span className="font-medium text-[var(--ink-primary)]">Example: </span>
+                  {state.example}
+                </>
+              ) : (
+                <>&ldquo;{state.example}&rdquo;</>
+              )}
             </p>
           )}
           <div className="pt-1">

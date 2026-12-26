@@ -488,8 +488,10 @@ import { gradeQuizAnswers, resolveQuizSource, shuffleQuizOptions } from "../lib/
 import {
   buildWordCacheKey,
   buildWordReviewQuestion,
+  findExactPageSentence,
   findVerifiedPageExample,
   normalizeSelectedPhrase,
+  resolveWordExample,
   upsertSavedWord,
 } from "../lib/word-help.ts";
 import {
@@ -544,6 +546,7 @@ import {
   appendConversationTurns,
   getGlobalOcrCacheKey,
   getInteractionPair,
+  getOcrCacheTtlSec,
   getOrCreateSession,
   loadGlobalOcrCacheAsync,
   MAX_TURNS_PER_SESSION,
@@ -1532,10 +1535,10 @@ test("Q4 & Q5: word-help verifies real page example and Easy prompt forbids inve
     findVerifiedPageExample("rasgullas", pageText, "She gave him rasgullas through her mother."),
     "Her mother gave me rasgullas before the evening train."
   );
-  // Real quote passes (even with curly quotes/extra whitespace)
+  // Exact verbatim sentence from the page is always returned (ignoring extra spaces in model output)
   assert.equal(
     findVerifiedPageExample("platform", pageText, "We walked to the   platform."),
-    "We walked to the   platform."
+    "We walked to the platform."
   );
   // Word not on page -> no example
   assert.equal(findVerifiedPageExample("telescope", pageText, "Looked through a telescope."), "");
@@ -1544,5 +1547,30 @@ test("Q4 & Q5: word-help verifies real page example and Easy prompt forbids inve
   const easyRule = getReadingLevelPromptInstruction("easy");
   assert.match(easyRule, /who did what/i);
   assert.match(easyRule, /For example/i);
+});
+
+// ---------------------------------------------------------------------------
+// 13. Phase R0 Regression Tests
+// ---------------------------------------------------------------------------
+
+test("R0: OCR cache TTL defaults to 7 days and word help returns exact verbatim page sentence", () => {
+  assert.equal(getOcrCacheTtlSec(), 7 * 24 * 60 * 60);
+
+  const page =
+    "When I reached their house, her mother gave me rasgullas and her father asked me about my job at the software company.";
+  // Even if model paraphrases, real verbatim sentence is returned with isExact: true
+  const res = resolveWordExample(
+    "rasgullas",
+    page,
+    "Her mother gave me rasgullas when I reached their house."
+  );
+  assert.equal(res.isExact, true);
+  assert.equal(res.example, page);
+  assert.equal(findExactPageSentence("rasgullas", page), page);
+
+  // When there is NO page text, fall back to model example marked isExact: false
+  const noPage = resolveWordExample("rasgullas", "", "A sweet cottage cheese ball.");
+  assert.equal(noPage.isExact, false);
+  assert.equal(noPage.example, "A sweet cottage cheese ball.");
 });
 

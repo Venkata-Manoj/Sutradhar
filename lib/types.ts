@@ -159,6 +159,7 @@ export interface ConversationTurn {
   personaId: PersonaId;
   personaConfigVersion: string;
   language: string;
+  readingLevel?: "easy" | "standard" | "deep";
   sourceType?: "text" | "image" | "pdf";
   visualContextUsed?: boolean;
   visionStatus?: VisionStatus;

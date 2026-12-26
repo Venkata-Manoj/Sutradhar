@@ -435,6 +435,7 @@ export async function POST(request: Request) {
           personaId: config.id,
           personaConfigVersion: config.version,
           language: langOption.id,
+          readingLevel: body?.guideMode === "book" ? readingLevel : undefined,
           visualContextUsed,
           visionStatus: activeVisual?.visionStatus,
           imageHash: activeVisual?.imageHash,
