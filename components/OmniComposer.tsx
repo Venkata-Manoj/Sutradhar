@@ -58,6 +58,7 @@ import {
 } from "@/lib/settings";
 import { SettingsSheet } from "./SettingsSheet";
 import type { ShareCardPayload } from "@/lib/share-card";
+import { ReadAloudCoachCard } from "./ReadAloudCoachCard";
 import { TeachBackCard } from "./TeachBackCard";
 import type { TeachBackResult } from "@/lib/teach-back";
 import { ReadingTrail } from "./ReadingTrail";
@@ -100,6 +101,7 @@ import {
   localDayKey,
   READING_TRAIL_KEY,
   recordQuizScoreInTrail,
+  recordReadAloudInTrail,
   upsertTrailEntry,
   type ReadingTrailEntry,
 } from "@/lib/reading-trail";
@@ -325,6 +327,7 @@ export function OmniComposer() {
   const [rememberPoints, setRememberPoints] = useState<string[]>([]);
   const [rememberLoading, setRememberLoading] = useState(false);
   const [teachBackOpen, setTeachBackOpen] = useState(false);
+  const [readAloudOpen, setReadAloudOpen] = useState(false);
   const [lastTeachBack, setLastTeachBack] = useState<TeachBackResult | null>(null);
   const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
   const lastQuizWasRetryRef = useRef(false);
@@ -3635,6 +3638,14 @@ export function OmniComposer() {
                     Teach it back
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => setReadAloudOpen((v) => !v)}
+                    className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
+                  >
+                    Read it yourself
+                  </button>
+
                   {chapterMeta && (
                     <>
                       <button
@@ -3680,6 +3691,63 @@ export function OmniComposer() {
                     </>
                   )}
                 </div>
+              )}
+
+              {readAloudOpen && visualContext?.ocrText?.trim() && (
+                <ReadAloudCoachCard
+                  sourceText={visualContext.ocrText}
+                  pageLanguageCode={visualContext.language || ocrLanguage || "en-IN"}
+                  sourceTitle={visualContext.fileName || "Book page"}
+                  kidMode={userSettings.kidMode}
+                  history={
+                    readingTrail.find((e) => e.imageHash === visualContext.imageHash)
+                      ?.readAloudHistory ?? []
+                  }
+                  onCompleteAttempt={(attempt) => {
+                    if (!visualContext) return;
+                    setReadingTrail((prev) => {
+                      const next = recordReadAloudInTrail(prev, {
+                        imageHash: visualContext.imageHash,
+                        titleGuess: visualContext.fileName || "Book page",
+                        ocrText: visualContext.ocrText,
+                        languageId: outputLanguageId,
+                        accuracyPct: attempt.accuracyPct,
+                        wpm: attempt.wpm,
+                        nowIso: attempt.date,
+                      });
+                      try {
+                        window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+                      } catch {
+                        // ignore storage quota errors
+                      }
+                      return next;
+                    });
+                    setToastMsg(`Read aloud ${attempt.accuracyPct} percent, ${attempt.wpm} wpm`);
+                  }}
+                  onSaveWord={(word, example) => {
+                    setSavedWords((prev) => {
+                      const next = upsertSavedWord(prev, {
+                        id: `w_${Date.now()}`,
+                        word,
+                        meaning: "Saved from Read it yourself practice",
+                        example,
+                        languageId: outputLanguageId,
+                        sourceHash: visualContext.imageHash,
+                        sourceTitle: visualContext.fileName || "Book page",
+                        savedAt: new Date().toISOString(),
+                      });
+                      try {
+                        window.localStorage.setItem(SAVED_WORDS_KEY, JSON.stringify(next));
+                      } catch {
+                        // ignore
+                      }
+                      return next;
+                    });
+                    setToastMsg(`Saved "${word}" to My words`);
+                  }}
+                  onUnauthorized={() => setNeedsUnlock(true)}
+                  onClose={() => setReadAloudOpen(false)}
+                />
               )}
 
               {teachBackOpen && visualContext?.ocrText?.trim() && (

@@ -237,6 +237,14 @@ export function ReadingTrail({
                     {typeof entry.teachBackScore === "number" && (
                       <span>· Taught back {entry.teachBackScore}/10</span>
                     )}
+                    {entry.readAloudHistory && entry.readAloudHistory.length > 0 && (() => {
+                      const last = entry.readAloudHistory[entry.readAloudHistory.length - 1];
+                      return (
+                        <span>
+                          · Read aloud {last.accuracyPct} percent, {last.wpm} wpm
+                        </span>
+                      );
+                    })()}
                     {status.dueNow > 0 ? (
                       <button
                         type="button"
@@ -251,6 +259,24 @@ export function ReadingTrail({
                       </span>
                     ) : null}
                   </p>
+                  {entry.readAloudHistory && entry.readAloudHistory.length > 0 && (
+                    <div
+                      className="mt-1.5 flex items-end gap-1"
+                      aria-label={`Last ${entry.readAloudHistory.length} read-aloud tries`}
+                    >
+                      {entry.readAloudHistory.slice(-5).map((t, i) => (
+                        <span
+                          key={i}
+                          className="inline-block w-3.5 rounded-t bg-[var(--sarvam-blue)]/75"
+                          style={{ height: `${Math.max(5, Math.round((t.accuracyPct / 100) * 18))}px` }}
+                          title={`${t.accuracyPct}% · ${t.wpm} wpm`}
+                        />
+                      ))}
+                      <span className="ml-1 text-[10px] text-[var(--ink-muted)]">
+                        last {Math.min(5, entry.readAloudHistory.length)} tries
+                      </span>
+                    </div>
+                  )}
                 </div>
                 {dueForReview && (
                   <button

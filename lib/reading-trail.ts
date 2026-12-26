@@ -13,6 +13,11 @@ export interface ReadingTrailEntry {
     total: number;
   };
   teachBackScore?: number;
+  readAloudHistory?: Array<{
+    accuracyPct: number;
+    wpm: number;
+    date: string;
+  }>;
   receipt?: {
     score: number;
     total: number;
@@ -197,5 +202,48 @@ export function recordQuizScoreInTrail(
     createdAt: nowIso,
     lastReviewedAt: nowIso,
     quizScore: { score: params.score, total: params.total },
+  });
+}
+
+/**
+ * Records a completed Read-aloud coach attempt in the Reading Trail, keeping
+ * the last 5 tries per source and updating lastReviewedAt so it counts toward the streak.
+ */
+export function recordReadAloudInTrail(
+  entries: ReadingTrailEntry[],
+  params: {
+    imageHash: string;
+    titleGuess?: string;
+    ocrText: string;
+    languageId: string;
+    accuracyPct: number;
+    wpm: number;
+    nowIso?: string;
+  }
+): ReadingTrailEntry[] {
+  const nowIso = params.nowIso ?? new Date().toISOString();
+  const attempt = {
+    accuracyPct: Math.max(0, Math.min(100, Math.round(params.accuracyPct))),
+    wpm: Math.max(0, Math.round(params.wpm)),
+    date: nowIso,
+  };
+  const existing = entries.find((e) => e.imageHash === params.imageHash);
+  if (existing) {
+    const nextHistory = [...(existing.readAloudHistory ?? []), attempt].slice(-5);
+    return entries.map((e) =>
+      e.imageHash === params.imageHash
+        ? { ...e, readAloudHistory: nextHistory, lastReviewedAt: nowIso }
+        : e
+    );
+  }
+  return upsertTrailEntry(entries, {
+    id: `rt_${params.imageHash.slice(0, 12)}`,
+    imageHash: params.imageHash,
+    titleGuess: guessPageTitle(params.ocrText, params.titleGuess || "Scanned page"),
+    ocrText: params.ocrText.slice(0, 4_000),
+    languageId: params.languageId,
+    createdAt: nowIso,
+    lastReviewedAt: nowIso,
+    readAloudHistory: [attempt],
   });
 }

@@ -10,6 +10,11 @@ import {
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
 import {
+  alignReadAloud,
+  buildCoachEncouragement,
+  computeWpm,
+} from "../lib/read-aloud-coach.ts";
+import {
   buildSentenceChunkList,
   clampSentenceIndex,
   estimateWordHighlightIndex,
@@ -1957,5 +1962,56 @@ test("T1: read-along splits Indic/English sentences, strips [p.N], estimates wor
   assert.equal(clampSentenceIndex(-2, 3), 0);
   assert.equal(clampSentenceIndex(5, 3), 2);
   assert.equal(clampSentenceIndex(1, 3), 1);
+});
+
+// ---------------------------------------------------------------------------
+// 23. Phase T2 Regression Tests (Read-aloud coach EN/HI/TE alignment)
+// ---------------------------------------------------------------------------
+
+test("T2: read-aloud coach aligns English, Hindi and Telugu with skipped, extra and misread words", () => {
+  // English: extra "very" after "rabbit", misread "deep" -> "dark", skipped "stone"
+  const en = alignReadAloud(
+    "The rabbit led him to a deep and stone well.",
+    "The rabbit very led him to a dark and well."
+  );
+  assert.equal(en.totalWords, 10);
+  assert.equal(en.skippedCount, 1);
+  assert.equal(en.misreadCount, 1);
+  assert.equal(en.extraCount, 1);
+  assert.equal(en.words.find((w) => w.normalized === "stone")?.status, "skipped");
+  assert.equal(en.words.find((w) => w.normalized === "deep")?.status, "misread");
+  assert.equal(en.accuracyPct, 80);
+
+  // Hindi: extra "वहाँ" after "खरगोश", skipped "गहरे", misread "कुएँ" -> "तालाब"
+  const hi = alignReadAloud(
+    "खरगोश उसे एक गहरे पत्थर के कुएँ के पास ले गया।",
+    "खरगोश वहाँ उसे एक पत्थर के तालाब के पास ले गया।"
+  );
+  assert.equal(hi.skippedCount, 1);
+  assert.equal(hi.misreadCount, 1);
+  assert.equal(hi.extraCount, 1);
+  assert.equal(hi.words.find((w) => w.normalized === "गहरे")?.status, "skipped");
+  assert.equal(hi.words.find((w) => w.normalized === "कुएँ")?.status, "misread");
+
+  // Telugu: extra "చాలా" after "కుందేలు", skipped "లోతైన", misread "నీటిలో" -> "బయట"
+  const te = alignReadAloud(
+    "కుందేలు ఆ సింహాన్ని ఒక లోతైన రాతి బావిలో నీటిలో చూపింది.",
+    "కుందేలు చాలా ఆ సింహాన్ని ఒక రాతి బావిలో బయట చూపింది."
+  );
+  assert.equal(te.skippedCount, 1);
+  assert.equal(te.misreadCount, 1);
+  assert.equal(te.extraCount, 1);
+  assert.equal(te.words.find((w) => w.normalized === "లోతైన")?.status, "skipped");
+  assert.equal(te.words.find((w) => w.normalized === "నీటిలో")?.status, "misread");
+
+  assert.equal(computeWpm(60, 60_000), 60);
+  assert.match(
+    buildCoachEncouragement({ accuracyPct: 85, practiceCount: 3, kidMode: false }),
+    /Great reading\. Practice these 3 words\./
+  );
+  assert.match(
+    buildCoachEncouragement({ accuracyPct: 72, practiceCount: 2, kidMode: true }),
+    /practice these 2 words together/i
+  );
 });
 

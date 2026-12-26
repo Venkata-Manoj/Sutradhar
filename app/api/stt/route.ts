@@ -49,7 +49,10 @@ export async function POST(request: Request) {
     const currentLanguage = isAllowedTtsLanguageCode(currentLangRaw) ? currentLangRaw : undefined;
     const modeRaw = (formData.get("mode") as string | null)?.trim() || "transcribe";
     const mode =
-      modeRaw === "codemix" || modeRaw === "translate" || modeRaw === "translit"
+      modeRaw === "codemix" ||
+      modeRaw === "translate" ||
+      modeRaw === "translit" ||
+      modeRaw === "verbatim"
         ? modeRaw
         : "transcribe";
 
