@@ -50,6 +50,13 @@ import {
 } from "@/lib/reading-receipt";
 import { ReadingReceiptCard } from "./ReadingReceiptCard";
 import { ShareCardModal } from "./ShareCardModal";
+import {
+  DEFAULT_USER_SETTINGS,
+  normalizeUserSettings,
+  SETTINGS_STORAGE_KEY,
+  type UserSettings,
+} from "@/lib/settings";
+import { SettingsSheet } from "./SettingsSheet";
 import type { ShareCardPayload } from "@/lib/share-card";
 import { TeachBackCard } from "./TeachBackCard";
 import type { TeachBackResult } from "@/lib/teach-back";
@@ -146,23 +153,24 @@ interface StreamDonePayload extends StreamMetaPayload {
   totalMs: number;
 }
 
-async function compressImageIfNeeded(file: File): Promise<File> {
+async function compressImageIfNeeded(file: File, dataSaver = false): Promise<File> {
   if (!file.type.startsWith("image/")) return file;
   if (typeof createImageBitmap !== "function") return file;
 
   try {
     const bitmap = await createImageBitmap(file);
     const maxEdge = Math.max(bitmap.width, bitmap.height);
-    // Keep images already <= 2000px and <= 4 MB untouched
-    if (maxEdge <= MAX_IMAGE_DIM && file.size <= TARGET_UPLOAD_BYTES) {
+    const dimLimit = dataSaver ? 1280 : MAX_IMAGE_DIM;
+    const sizeTarget = dataSaver ? 1.2 * 1024 * 1024 : TARGET_UPLOAD_BYTES;
+    if (maxEdge <= dimLimit && file.size <= sizeTarget) {
       bitmap.close();
       return file;
     }
 
     const scaleSteps = [1, 0.85, 0.7].map((factor) =>
-      Math.min(1, (MAX_IMAGE_DIM * factor) / maxEdge)
+      Math.min(1, (dimLimit * factor) / maxEdge)
     );
-    const qualitySteps = [0.85, 0.74, 0.62, 0.5];
+    const qualitySteps = dataSaver ? [0.62, 0.5, 0.4] : [0.85, 0.74, 0.62, 0.5];
     let bestBlob: Blob | null = null;
 
     for (const scale of scaleSteps) {
@@ -179,7 +187,7 @@ async function compressImageIfNeeded(file: File): Promise<File> {
         );
         if (!blob) continue;
         bestBlob = blob;
-        if (blob.size <= TARGET_UPLOAD_BYTES) {
+        if (blob.size <= sizeTarget) {
           bitmap.close();
           const cleanName = file.name.replace(/\.[^.]+$/, "") + ".jpg";
           return new File([blob], cleanName, { type: "image/jpeg" });
@@ -241,6 +249,9 @@ export function OmniComposer() {
 
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [showSarvamFlow, setShowSarvamFlow] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [userSettings, setUserSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
+  const voiceSpeedRef = useRef(1.0);
   const [dragActive, setDragActive] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -359,6 +370,15 @@ export function OmniComposer() {
       }
       const savedLevel = window.localStorage.getItem(READING_LEVEL_KEY);
       if (savedLevel) setReadingLevel(normalizeReadingLevel(savedLevel));
+      const rawSettings = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (rawSettings) {
+        const parsed = normalizeUserSettings(JSON.parse(rawSettings) as Partial<UserSettings>);
+        setUserSettings(parsed);
+        voiceSpeedRef.current = parsed.voiceSpeed;
+        document.documentElement.dataset.easyFont = parsed.easyReadingFont ? "true" : "false";
+        if (parsed.dataSaver || !parsed.autoPlayVoice) setVoiceEnabled(false);
+        if (parsed.kidMode) setReadingLevel("easy");
+      }
     } catch {
       // Ignore storage restrictions
     }
@@ -579,6 +599,7 @@ export function OmniComposer() {
             personaId: chunk.personaId,
             languageCode: chunk.languageCode,
             sequence: chunk.sequence,
+            pace: voiceSpeedRef.current,
             codec: "mp3",
           }),
           signal,
@@ -658,6 +679,27 @@ export function OmniComposer() {
     } catch {
       // Ignore storage restrictions
     }
+  }
+
+  function updateUserSettings(patch: Partial<UserSettings>) {
+    setUserSettings((prev) => {
+      const next = normalizeUserSettings({ ...prev, ...patch });
+      voiceSpeedRef.current = next.voiceSpeed;
+      document.documentElement.dataset.easyFont = next.easyReadingFont ? "true" : "false";
+      if (next.dataSaver || !next.autoPlayVoice) {
+        setVoiceEnabled(false);
+        audioControllerRef.current?.cancel("fallback");
+      } else if (patch.autoPlayVoice === true && !next.dataSaver) {
+        setVoiceEnabled(true);
+      }
+      if (next.kidMode) selectReadingLevel("easy");
+      try {
+        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }
 
   function selectReadingLevel(next: ReadingLevel) {
@@ -749,7 +791,7 @@ export function OmniComposer() {
       return;
     }
 
-    const processed = await compressImageIfNeeded(raw);
+    const processed = await compressImageIfNeeded(raw, userSettings.dataSaver);
     const hash = await computeFileHash(processed);
 
     if (lastPreviewUrlRef.current) {
@@ -1800,8 +1842,8 @@ export function OmniComposer() {
           languageId: targetLang,
           activeSourceHash: targetHash ?? undefined,
           sampleId: options?.savedPageText ? undefined : (activeSampleId ?? undefined),
-          questionCount: options?.questionCount,
-          readingLevel,
+          questionCount: options?.questionCount ?? userSettings.quizLength,
+          readingLevel: userSettings.kidMode ? "easy" : readingLevel,
           focusLines: options?.focusLines,
           savedPageText: options?.savedPageText,
         }),
@@ -2753,6 +2795,14 @@ export function OmniComposer() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Open reading settings"
+              className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] sm:min-h-[32px]"
+            >
+              Settings
+            </button>
+            <button
+              type="button"
               onClick={() => setQrModalOpen(true)}
               className="hidden min-h-[36px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] sm:inline-flex sm:min-h-[32px]"
             >
@@ -3046,12 +3096,13 @@ export function OmniComposer() {
                   Reading level
                 </span>
                 <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Reading level">
-                  {READING_LEVELS.map((lvl) => {
-                    const active = readingLevel === lvl.id;
+                  {READING_LEVELS.filter((lvl) => !(userSettings.kidMode && lvl.id === "deep")).map((lvl) => {
+                    const active = (userSettings.kidMode ? "easy" : readingLevel) === lvl.id;
                     return (
                       <button
                         key={lvl.id}
                         type="button"
+                        disabled={userSettings.kidMode && lvl.id !== "easy"}
                         aria-pressed={active}
                         onClick={() => selectReadingLevel(lvl.id)}
                         title={lvl.shortHint}
@@ -3334,8 +3385,8 @@ export function OmniComposer() {
                   activeLabel={activeMeta?.label || activePersonaMeta.displayName}
                   copiedId={copiedId}
                   isBusy={isBusy}
-                  canHighlightSource={Boolean(visualContext?.ocrText?.trim())}
-                  showSarvamFlow={showSarvamFlow}
+                  canHighlightSource={userSettings.showCitations && Boolean(visualContext?.ocrText?.trim())}
+                  showSarvamFlow={!userSettings.kidMode && showSarvamFlow}
                   sttLatencyMs={sttLatencyMs}
                   translateLatencyMs={translateLatencyMs}
                   onCopy={(id, text) => void handleCopy(id, text)}
@@ -3487,6 +3538,8 @@ export function OmniComposer() {
                 questions={quizQuestions}
                 loading={quizLoading}
                 error={quizError}
+                kidMode={userSettings.kidMode}
+                showCitations={userSettings.showCitations}
                 onClose={() => {
                   setQuizQuestions([]);
                   setQuizError(null);
@@ -4003,26 +4056,35 @@ export function OmniComposer() {
         }
       />
 
-      {/* Collapsible Developer / Trace Panel */}
-      <TracePanel
-        sessionId={sessionId}
-        turnCount={Math.floor(messages.length / 2)}
-        interactionId={activeMeta?.interactionId}
-        routing={lastRouting}
-        activeLanguageLabel={selectedLangOption.label}
-        voicePreset={activeMeta?.voicePreset}
-        modelName={activeMeta?.model}
-        apiStatus={apiStatus}
-        visualContextUsed={Boolean(visualContext)}
-        visionStatus={visualContext?.visionStatus ?? "text_only"}
-        visionCached={Boolean(visualContext?.cached)}
-        untrustedWarning={Boolean(visualContext?.untrustedWarning)}
-        visionUncertainty={visualContext?.uncertainty ?? []}
-        stats={lastStats}
-        ttsStatus={ttsStatus}
-        sttLatencyMs={sttLatencyMs}
-        translateLatencyMs={translateLatencyMs}
-        evaluation={lastEval}
+      {/* Collapsible Developer / Trace Panel (hidden in Kid mode) */}
+      {!userSettings.kidMode && (
+        <TracePanel
+          sessionId={sessionId}
+          turnCount={Math.floor(messages.length / 2)}
+          interactionId={activeMeta?.interactionId}
+          routing={lastRouting}
+          activeLanguageLabel={selectedLangOption.label}
+          voicePreset={activeMeta?.voicePreset}
+          modelName={activeMeta?.model}
+          apiStatus={apiStatus}
+          visualContextUsed={Boolean(visualContext)}
+          visionStatus={visualContext?.visionStatus ?? "text_only"}
+          visionCached={Boolean(visualContext?.cached)}
+          untrustedWarning={Boolean(visualContext?.untrustedWarning)}
+          visionUncertainty={visualContext?.uncertainty ?? []}
+          stats={lastStats}
+          ttsStatus={ttsStatus}
+          sttLatencyMs={sttLatencyMs}
+          translateLatencyMs={translateLatencyMs}
+          evaluation={lastEval}
+        />
+      )}
+
+      <SettingsSheet
+        open={settingsOpen}
+        settings={userSettings}
+        onChange={updateUserSettings}
+        onClose={() => setSettingsOpen(false)}
       />
 
       {/* Sticky mini audio player on mobile while audio is active */}

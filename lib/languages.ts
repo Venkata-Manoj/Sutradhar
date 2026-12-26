@@ -138,6 +138,17 @@ export const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
     requestAliases: ["telugu", "తెలుగు"],
   },
   {
+    id: "tenglish",
+    label: "Tenglish",
+    nativeLabel: "తెంగ్లిష్",
+    greeting: "నమస్కారం · Namaskaram",
+    ttsLanguageCode: "te-IN",
+    promptInstruction:
+      "Respond in natural, respectful Tenglish: conversational Telugu mixed with everyday English nouns. Write Telugu words in Telugu script and keep English terms in Latin script so speech synthesis sounds natural.",
+    verified: true,
+    requestAliases: ["tenglish", "తెంగ్లిష్"],
+  },
+  {
     id: "kn-IN",
     label: "Kannada",
     nativeLabel: "ಕನ್ನಡ",

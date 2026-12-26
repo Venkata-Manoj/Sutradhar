@@ -154,6 +154,14 @@ body {
   overflow-x: clip;
 }
 
+:root[data-easy-font="true"] .persona-response-surface,
+:root[data-easy-font="true"] textarea {
+  font-family: var(--font-atkinson), var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.85;
+  letter-spacing: 0.01em;
+}
+
 button,
 a,
 select,

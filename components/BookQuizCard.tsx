@@ -15,6 +15,8 @@ export function BookQuizCard({
   questions,
   loading,
   error,
+  kidMode = false,
+  showCitations = true,
   onClose,
   onRetry,
   onNewQuestions,
@@ -24,6 +26,8 @@ export function BookQuizCard({
   questions: QuizQuestionItem[];
   loading: boolean;
   error: string | null;
+  kidMode?: boolean;
+  showCitations?: boolean;
   onClose: () => void;
   onRetry?: () => void;
   onNewQuestions?: () => void;
@@ -156,7 +160,7 @@ export function BookQuizCard({
             >
               <p className="text-sm font-medium text-[var(--ink-primary)]">
                 {qi + 1}. {q.question}
-                {q.pageNumber ? (
+                {showCitations && q.pageNumber ? (
                   <span className="ml-1.5 text-xs font-normal text-[var(--ink-muted)]">
                     (p.{q.pageNumber})
                   </span>
@@ -203,10 +207,14 @@ export function BookQuizCard({
                     }
                   >
                     {isCorrect
-                      ? "Correct."
-                      : `Correct answer: ${q.options[q.correctIndex] || ""}`}
+                      ? kidMode
+                        ? "Great job! You got it."
+                        : "Correct."
+                      : kidMode
+                        ? `Nice try! Look here: ${q.options[q.correctIndex] || ""}`
+                        : `Correct answer: ${q.options[q.correctIndex] || ""}`}
                   </p>
-                  {q.sourceLine && (
+                  {showCitations && q.sourceLine && (
                     <button
                       type="button"
                       onClick={() => onHighlightSourceLine?.(q.sourceLine)}

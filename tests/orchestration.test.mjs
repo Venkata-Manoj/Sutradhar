@@ -494,6 +494,7 @@ import {
   resolveWordExample,
   upsertSavedWord,
 } from "../lib/word-help.ts";
+import { clampVoiceSpeed, normalizeUserSettings } from "../lib/settings.ts";
 import { SAMPLE_INPUTS } from "../lib/sample-inputs.ts";
 import { clipSingleQuoteLine, formatShareCardAsText } from "../lib/share-card.ts";
 import {
@@ -1729,5 +1730,26 @@ test("R6: bookshelf includes 3 public-domain Indian Book Page passages with sour
     assert.ok(b.sourceCredit?.toLowerCase().includes("public domain"));
     assert.ok(b.text.length >= 120);
   }
+});
+
+// ---------------------------------------------------------------------------
+// 19. Phase R8 Regression Tests (Settings)
+// ---------------------------------------------------------------------------
+
+test("R8: user settings normalize defaults and clamp Bulbul pace safely", () => {
+  const defaults = normalizeUserSettings(undefined);
+  assert.equal(defaults.autoPlayVoice, true);
+  assert.equal(defaults.quizLength, 3);
+  assert.equal(defaults.showCitations, true);
+  assert.equal(defaults.voiceSpeed, 1.0);
+
+  assert.equal(clampVoiceSpeed(0.2), 0.75);
+  assert.equal(clampVoiceSpeed(2.5), 1.4);
+  assert.equal(clampVoiceSpeed(1.15), 1.15);
+
+  const custom = normalizeUserSettings({ quizLength: 5, kidMode: true, voiceSpeed: 1.25 });
+  assert.equal(custom.quizLength, 5);
+  assert.equal(custom.kidMode, true);
+  assert.equal(custom.voiceSpeed, 1.25);
 });
 

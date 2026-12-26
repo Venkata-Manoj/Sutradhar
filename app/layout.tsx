@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/react";
 import {
+  Atkinson_Hyperlegible,
   JetBrains_Mono,
   Noto_Sans,
   Noto_Sans_Bengali,
@@ -91,6 +92,13 @@ const notoMalayalam = Noto_Sans_Malayalam({
   display: "swap",
 });
 
+const atkinson = Atkinson_Hyperlegible({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  variable: "--font-atkinson",
+  display: "swap",
+});
+
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
@@ -158,6 +166,7 @@ export default function RootLayout({
     notoTelugu.variable,
     notoKannada.variable,
     notoMalayalam.variable,
+    atkinson.variable,
     jetbrainsMono.variable,
   ].join(" ");
 

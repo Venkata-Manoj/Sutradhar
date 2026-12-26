@@ -86,6 +86,7 @@ export async function POST(request: Request) {
     languageCode?: string;
     codec?: "mp3" | "wav";
     sequence?: number;
+    pace?: number;
   } | null;
 
   const rawText = body?.text?.trim();
@@ -133,13 +134,18 @@ export async function POST(request: Request) {
   const codec = body?.codec === "wav" ? "wav" : "mp3";
   const sequence = typeof body?.sequence === "number" ? body.sequence : 0;
 
+  const requestedPace =
+    typeof body?.pace === "number" && Number.isFinite(body.pace)
+      ? Math.max(0.6, Math.min(1.5, body.pace))
+      : config.voicePreset.pace;
+
   try {
     const result = await withBoundedTtsLock(request.signal, async () => {
       const upstream = await callLatestTtsStream({
         text: sanitized,
         languageCode: requestedLang,
         speaker: config.voicePreset.speaker,
-        pace: config.voicePreset.pace,
+        pace: requestedPace,
         pitch: config.voicePreset.pitch,
         loudness: config.voicePreset.loudness,
         outputAudioCodec: codec,
