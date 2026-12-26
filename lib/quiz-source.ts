@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import { SAMPLE_INPUTS_BY_ID } from "./sample-inputs.ts";
 import type { SessionRecord } from "./types.ts";
 
@@ -7,6 +6,8 @@ export interface QuizSourceInput {
   activeSourceHash?: string | null;
   sampleId?: string | null;
   savedPageText?: string | null;
+  /** Server-supplied SHA-256 verifier (keeps this module browser-safe). */
+  verifySavedHash?: (text: string, expectedHash: string) => boolean;
 }
 
 export interface ResolvedQuizSource {
@@ -20,13 +21,13 @@ export interface ResolvedQuizSource {
  * from a previous upload after switching to a new sample or document.
  */
 export function resolveQuizSource(input: QuizSourceInput): ResolvedQuizSource | null {
-  // 1. Explicit Reading Trail re-quiz text: ONLY accept if sha256(savedPageText) matches activeSourceHash
+  // 1. Explicit Reading Trail re-quiz text: ONLY accept if verifySavedHash confirms sha256(savedPageText) === activeSourceHash
   const saved = input.savedPageText?.trim();
   const hash = input.activeSourceHash?.trim().toLowerCase();
   if (saved && saved.length >= 20) {
-    if (!hash) return null;
-    const computed = crypto.createHash("sha256").update(saved).digest("hex").toLowerCase();
-    if (computed !== hash) return null;
+    if (!hash || !input.verifySavedHash || !input.verifySavedHash(saved, hash)) {
+      return null;
+    }
     return {
       sourceId: hash,
       text: saved.slice(0, 8_000),

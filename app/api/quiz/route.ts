@@ -65,6 +65,10 @@ export async function POST(request: Request) {
       activeSourceHash: body?.activeSourceHash,
       sampleId: body?.sampleId,
       savedPageText: body?.savedPageText,
+      verifySavedHash: (text, expectedHash) => {
+        const actual = crypto.createHash("sha256").update(text).digest("hex").toLowerCase();
+        return actual === expectedHash;
+      },
     });
 
     // Safety net: recover OCR text from global SHA-256 cache if session missed across instances
