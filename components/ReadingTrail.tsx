@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { getOutputLanguage } from "@/lib/languages";
 import { getReadingLevelLabel } from "@/lib/reading-level";
 import { summarizeSourceReviewStatus, type ReviewCard } from "@/lib/review-deck";
@@ -42,10 +42,22 @@ export function ReadingTrail({
   onClearTrail: () => void;
 }) {
   const importRef = useRef<HTMLInputElement>(null);
+  const [viewMode, setViewMode] = useState<"list" | "shelf">("list");
 
   if (entries.length === 0 && deckCount === 0 && savedWords.length === 0) return null;
 
   const streak = computeDayStreak(entries, Date.now(), reviewDays);
+  const scoredEntries = entries.filter((e) => e.quizScore && e.quizScore.total > 0);
+  const avgPct =
+    scoredEntries.length > 0
+      ? Math.round(
+          (scoredEntries.reduce(
+            (acc, e) => acc + (e.quizScore!.score / e.quizScore!.total) * 100,
+            0
+          ) /
+            scoredEntries.length)
+        )
+      : null;
 
   return (
     <section
@@ -58,6 +70,37 @@ export function ReadingTrail({
           <span className="rounded-full bg-[var(--neel-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--neel-text)]">
             {streak} day streak
           </span>
+          {avgPct !== null && (
+            <span className="rounded-full bg-[var(--leaf-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--leaf-text)]">
+              Avg {avgPct}%
+            </span>
+          )}
+          {entries.length > 0 && (
+            <div className="inline-flex rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-0.5 text-[10px]">
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`cursor-pointer rounded-full px-2.5 py-0.5 font-medium ${
+                  viewMode === "list"
+                    ? "bg-[var(--sarvam-blue)] text-white"
+                    : "text-[var(--ink-secondary)]"
+                }`}
+              >
+                List
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("shelf")}
+                className={`cursor-pointer rounded-full px-2.5 py-0.5 font-medium ${
+                  viewMode === "shelf"
+                    ? "bg-[var(--sarvam-blue)] text-white"
+                    : "text-[var(--ink-secondary)]"
+                }`}
+              >
+                My shelf
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -105,7 +148,61 @@ export function ReadingTrail({
         </div>
       </div>
 
-      {entries.length > 0 && (
+      {entries.length > 0 && viewMode === "shelf" && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {entries.map((entry) => {
+            const status = summarizeSourceReviewStatus(reviewDeck, entry.imageHash);
+            const teaser =
+              entry.receipt?.missed[0]?.pageLine ||
+              entry.receipt?.mixedUp[0]?.correctLine ||
+              "";
+            return (
+              <div
+                key={entry.id}
+                className="flex flex-col justify-between gap-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3.5 text-xs"
+              >
+                <div className="space-y-1">
+                  <p className="font-semibold text-[var(--ink-primary)]">{entry.titleGuess}</p>
+                  <p className="text-[11px] text-[var(--ink-secondary)]">
+                    {entry.quizScore
+                      ? `Quiz ${entry.quizScore.score}/${entry.quizScore.total}`
+                      : "Not quizzed"}
+                    {typeof entry.teachBackScore === "number"
+                      ? ` · Taught ${entry.teachBackScore}/10`
+                      : ""}
+                    {status.totalActive > 0 ? ` · ${status.totalActive} in deck` : ""}
+                  </p>
+                  {teaser && (
+                    <p className="line-clamp-2 rounded-[8px] bg-[var(--surface-subtle)] px-2 py-1 text-[10px] italic text-[var(--ink-secondary)]">
+                      &ldquo;{teaser}&rdquo;
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onQuizAgain(entry)}
+                    className="btn-sutra-secondary min-h-[28px] cursor-pointer rounded-full px-3 text-[10px] font-medium"
+                  >
+                    Quiz again
+                  </button>
+                  {status.dueNow > 0 && onOpenReview && (
+                    <button
+                      type="button"
+                      onClick={onOpenReview}
+                      className="cursor-pointer rounded-full border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-2.5 py-1 text-[10px] font-medium text-[var(--kumkum-text)]"
+                    >
+                      {status.dueNow} due
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {entries.length > 0 && viewMode === "list" && (
         <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
           {entries.map((entry) => {
             const langLabel = getOutputLanguage(entry.languageId).label;

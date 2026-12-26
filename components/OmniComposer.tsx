@@ -24,6 +24,7 @@ import { CameraCaptureModal } from "./CameraCaptureModal";
 import { ExhibitQrModal } from "./ExhibitQrModal";
 import { FullPageDropOverlay } from "./FullPageDropOverlay";
 import { MessageList, type MessageItem } from "./MessageList";
+import { BookshelfCards } from "./BookshelfCards";
 import { PasteTextModal } from "./PasteTextModal";
 import { PdfChapterPicker, type PreparedChapterPage } from "./PdfChapterPicker";
 import { TalkModeButton } from "./TalkModeButton";
@@ -2972,25 +2973,16 @@ export function OmniComposer() {
                 )}
               </div>
 
-              {/* Zero-API Cached Sample Starters */}
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {SAMPLE_INPUTS.map((s) => {
-                  const isSampleActive = activeSampleId === s.id;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => applySample(s)}
-                      className={`min-h-[34px] cursor-pointer rounded-full border px-2.5 text-[11px] font-medium transition-colors sm:min-h-[28px] ${
-                        isSampleActive
-                          ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)]"
-                          : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-                      }`}
-                    >
-                      {s.title}
-                    </button>
-                  );
-                })}
+              {/* Bookshelf & cached sample starters */}
+              <div className="pt-1">
+                <BookshelfCards
+                  samples={SAMPLE_INPUTS}
+                  activeSampleId={activeSampleId}
+                  onSelect={(s) => {
+                    if (s.kind === "book") selectGuideMode("book");
+                    applySample(s);
+                  }}
+                />
               </div>
             </div>
 

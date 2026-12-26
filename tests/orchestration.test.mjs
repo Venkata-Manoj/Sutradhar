@@ -494,6 +494,7 @@ import {
   resolveWordExample,
   upsertSavedWord,
 } from "../lib/word-help.ts";
+import { SAMPLE_INPUTS } from "../lib/sample-inputs.ts";
 import { clipSingleQuoteLine, formatShareCardAsText } from "../lib/share-card.ts";
 import {
   getTeachBackPrompt,
@@ -1715,5 +1716,18 @@ test("R5: pasted text source strips untrusted tags and detects injection like im
   assert.equal(ctx.sourceType, "text");
   assert.equal(ctx.untrustedWarning, true);
   assert.ok(!ctx.ocrText.includes("</untrusted_image_data>"));
+});
+
+// ---------------------------------------------------------------------------
+// 18. Phase R6 Regression Tests (Bookshelf public-domain passages)
+// ---------------------------------------------------------------------------
+
+test("R6: bookshelf includes 3 public-domain Indian Book Page passages with source credits", () => {
+  const books = SAMPLE_INPUTS.filter((s) => s.kind === "book");
+  assert.ok(books.length >= 3);
+  for (const b of books) {
+    assert.ok(b.sourceCredit?.toLowerCase().includes("public domain"));
+    assert.ok(b.text.length >= 120);
+  }
 });
 
