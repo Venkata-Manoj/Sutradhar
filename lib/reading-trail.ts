@@ -33,53 +33,77 @@ export function guessPageTitle(ocrText: string, fallback = "Scanned page"): stri
   return cleaned.length > 60 ? `${cleaned.slice(0, 57).trim()}...` : cleaned;
 }
 
+/**
+ * Formats a date or YYYY-MM-DD key in the user's LOCAL timezone (or an explicit
+ * fixed offset in minutes, e.g. +330 for IST, for deterministic tests).
+ */
+export function localDayKey(isoOrDayKey: string, tzOffsetMinutes?: number): string | null {
+  const trimmed = isoOrDayKey.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const ms = Date.parse(trimmed);
+  if (Number.isNaN(ms)) return null;
+  if (typeof tzOffsetMinutes === "number") {
+    const shifted = new Date(ms + tzOffsetMinutes * 60_000);
+    return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(
+      2,
+      "0"
+    )}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
+  }
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate()
+  ).padStart(2, "0")}`;
+}
+
 export function isOlderThanOneDay(isoDate: string, nowMs = Date.now()): boolean {
   const ts = Date.parse(isoDate);
   if (Number.isNaN(ts)) return false;
   return nowMs - ts >= ONE_DAY_MS;
 }
 
-function utcDayKey(isoDate: string): string | null {
-  const d = new Date(isoDate);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(
-    d.getUTCDate()
-  ).padStart(2, "0")}`;
+function shiftDayKey(dayKey: string, deltaDays: number): string {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(dt.getUTCDate()).padStart(2, "0")}`;
 }
 
 export function computeDayStreak(
   entries: ReadingTrailEntry[],
   nowMs = Date.now(),
-  extraReviewDates: string[] = []
+  extraReviewDates: string[] = [],
+  tzOffsetMinutes?: number
 ): number {
   const days = new Set<string>();
   for (const e of entries) {
-    const k1 = utcDayKey(e.createdAt);
+    const k1 = localDayKey(e.createdAt, tzOffsetMinutes);
     if (k1) days.add(k1);
     if (e.lastReviewedAt) {
-      const k2 = utcDayKey(e.lastReviewedAt);
+      const k2 = localDayKey(e.lastReviewedAt, tzOffsetMinutes);
       if (k2) days.add(k2);
     }
   }
   for (const d of extraReviewDates) {
-    const kd = utcDayKey(d);
+    const kd = localDayKey(d, tzOffsetMinutes);
     if (kd) days.add(kd);
   }
   if (days.size === 0) return 0;
 
   let streak = 0;
-  const cursor = new Date(nowMs);
+  let cursorKey = localDayKey(new Date(nowMs).toISOString(), tzOffsetMinutes);
+  if (!cursorKey) return 0;
+
   // Check today; if not active today yet, allow streak ending yesterday
-  const todayKey = utcDayKey(cursor.toISOString());
-  if (todayKey && !days.has(todayKey)) {
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  if (!days.has(cursorKey)) {
+    cursorKey = shiftDayKey(cursorKey, -1);
   }
 
   for (let i = 0; i < 365; i++) {
-    const key = utcDayKey(cursor.toISOString());
-    if (!key || !days.has(key)) break;
+    if (!days.has(cursorKey)) break;
     streak += 1;
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
+    cursorKey = shiftDayKey(cursorKey, -1);
   }
   return streak;
 }

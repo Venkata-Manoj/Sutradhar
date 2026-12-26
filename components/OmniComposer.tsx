@@ -48,7 +48,6 @@ import {
   addCustomCardToDeck,
   addWrongQuestionsToDeck,
   applyReviewResult,
-  countActiveCardsBySource,
   exportReviewDeckJson,
   getDueReviewCards,
   importReviewDeckJson,
@@ -73,6 +72,7 @@ import { TracePanel } from "./TracePanel";
 import { WhatIReadPanel, findBestMatchingLineIndex } from "./WhatIReadPanel";
 import {
   guessPageTitle,
+  localDayKey,
   READING_TRAIL_KEY,
   recordQuizScoreInTrail,
   upsertTrailEntry,
@@ -282,6 +282,7 @@ export function OmniComposer() {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [savedWords, setSavedWords] = useState<SavedWord[]>([]);
   const [wordPopover, setWordPopover] = useState<WordHelpPopoverState | null>(null);
+  const [speakingWord, setSpeakingWord] = useState<string | null>(null);
   const wordMetaRef = useRef<{ sourceHash: string; sourceTitle: string }>({
     sourceHash: "none",
     sourceTitle: "Source",
@@ -1799,7 +1800,7 @@ export function OmniComposer() {
   }
 
   function recordReviewDay(isoDate: string) {
-    const dayKey = isoDate.slice(0, 10);
+    const dayKey = localDayKey(isoDate) ?? isoDate.slice(0, 10);
     setReviewDays((prev) => {
       if (prev.includes(dayKey)) return prev;
       const next = [...prev, dayKey].slice(-365);
@@ -1868,6 +1869,8 @@ export function OmniComposer() {
           word,
           languageId: outputLanguageId,
           sourceHash,
+          sessionId: sessionIdRef.current || undefined,
+          sampleId: activeSampleId ?? undefined,
           contextText,
         }),
       });
@@ -1932,12 +1935,15 @@ export function OmniComposer() {
   function handleSpeakWord(word: string, languageId: string = outputLanguageId) {
     const lang = getOutputLanguage(languageId);
     const pMeta = PERSONAS_BY_ID[selectedPersona];
-    void audioControllerRef.current?.start({
-      chunks: [word],
-      personaId: pMeta.id,
-      languageCode: lang.ttsLanguageCode,
-      speaker: activeMeta?.voicePreset || "ashok_hi_news",
-    });
+    setSpeakingWord(word);
+    void audioControllerRef.current
+      ?.start({
+        chunks: [word],
+        personaId: pMeta.id,
+        languageCode: lang.ttsLanguageCode,
+        speaker: activeMeta?.voicePreset || "ashok_hi_news",
+      })
+      .finally(() => setSpeakingWord((cur) => (cur === word ? null : cur)));
   }
 
   function handleAddWordToReview(word: SavedWord) {
@@ -2813,7 +2819,13 @@ export function OmniComposer() {
                         }`}
                       >
                         <span className="block">{lvl.label}</span>
-                        <span className="block text-[9px] font-normal opacity-80">
+                        <span
+                          className={`block text-[10px] font-normal ${
+                            active
+                              ? "text-[var(--neel-text)]"
+                              : "text-[var(--ink-muted)]"
+                          }`}
+                        >
                           {lvl.shortHint}
                         </span>
                       </button>
@@ -3558,7 +3570,7 @@ export function OmniComposer() {
       <ReadingTrail
         entries={readingTrail}
         reviewDays={reviewDays}
-        reviewCountByHash={countActiveCardsBySource(reviewDeck)}
+        reviewDeck={reviewDeck}
         deckCount={reviewDeck.length}
         savedWords={savedWords}
         onQuizAgain={(entry) => {
@@ -3599,6 +3611,10 @@ export function OmniComposer() {
 
       <WordHelpPopover
         state={wordPopover}
+        isSpeaking={
+          Boolean(wordPopover && speakingWord === wordPopover.word) &&
+          (ttsStatus === "synthesizing" || ttsStatus === "playing")
+        }
         onClose={() => setWordPopover(null)}
         onSpeak={(word) => handleSpeakWord(word, outputLanguageId)}
         onSave={handleSaveCurrentWord}

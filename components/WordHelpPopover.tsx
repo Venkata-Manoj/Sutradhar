@@ -16,11 +16,13 @@ export interface WordHelpPopoverState {
 
 export function WordHelpPopover({
   state,
+  isSpeaking = false,
   onClose,
   onSpeak,
   onSave,
 }: {
   state: WordHelpPopoverState | null;
+  isSpeaking?: boolean;
   onClose: () => void;
   onSpeak: (word: string) => void;
   onSave: () => void;
@@ -47,21 +49,23 @@ export function WordHelpPopover({
 
   if (!state) return null;
 
-  // Position cleanly above or below the selected word so it never covers it
+  // Position cleanly above or below the selected word; flip above whenever space below is tight
   const viewportW = typeof window !== "undefined" ? window.innerWidth : 390;
   const viewportH = typeof window !== "undefined" ? window.innerHeight : 760;
   const popWidth = Math.min(300, viewportW - 24);
+  const estimatedHeight = 200;
   const centerX = state.rect.left + state.rect.width / 2;
   const left = Math.max(12, Math.min(viewportW - popWidth - 12, centerX - popWidth / 2));
 
   const spaceBelow = viewportH - state.rect.bottom;
-  const showBelow = spaceBelow >= 170 || state.rect.top < 170;
+  const spaceAbove = state.rect.top;
+  const flipAbove = spaceBelow < estimatedHeight && spaceAbove >= 140;
   const style: React.CSSProperties = {
     width: `${popWidth}px`,
     left: `${left}px`,
-    ...(showBelow
-      ? { top: `${Math.min(viewportH - 160, state.rect.bottom + 10)}px` }
-      : { bottom: `${Math.max(12, viewportH - state.rect.top + 10)}px` }),
+    ...(flipAbove
+      ? { bottom: `${Math.max(12, viewportH - state.rect.top + 10)}px` }
+      : { top: `${Math.max(12, Math.min(viewportH - estimatedHeight, state.rect.bottom + 10))}px` }),
   };
 
   return (
@@ -78,23 +82,35 @@ export function WordHelpPopover({
             {state.word}
           </p>
           {state.cached && !state.loading && (
-            <span className="text-[10px] text-[var(--leaf-text)]">Cached</span>
+            <span className="mt-0.5 inline-block rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--leaf-text)]">
+              Cached
+            </span>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => onSpeak(state.word)}
-            aria-label={`Hear pronunciation of ${state.word}`}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--sarvam-blue)]"
+            aria-label={
+              isSpeaking
+                ? `Playing pronunciation of ${state.word}`
+                : `Hear pronunciation of ${state.word}`
+            }
+            aria-pressed={isSpeaking}
+            className={`flex h-7 cursor-pointer items-center justify-center gap-1 rounded-full border px-2 text-[10px] font-medium transition-colors ${
+              isSpeaking
+                ? "border-[var(--sarvam-blue)] bg-[#4250d5] text-white"
+                : "border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--sarvam-blue)]"
+            }`}
           >
-            <VolumeIcon className="h-3.5 w-3.5" />
+            <VolumeIcon className={`h-3.5 w-3.5 ${isSpeaking ? "animate-pulse" : ""}`} />
+            {isSpeaking && <span>Playing</span>}
           </button>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close word help"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
           >
             <CloseIcon className="h-3.5 w-3.5" />
           </button>
@@ -116,7 +132,7 @@ export function WordHelpPopover({
         <div className="space-y-1.5 text-xs">
           <p className="leading-snug text-[var(--ink-primary)]">{state.meaning}</p>
           {state.example && (
-            <p className="rounded-[8px] bg-[var(--surface-subtle)]/80 px-2.5 py-1.5 text-[11px] text-[var(--ink-secondary)]">
+            <p className="rounded-[8px] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[11px] text-[var(--ink-secondary)]">
               &ldquo;{state.example}&rdquo;
             </p>
           )}
@@ -125,7 +141,11 @@ export function WordHelpPopover({
               type="button"
               disabled={state.saved}
               onClick={onSave}
-              className="btn-sutra-secondary min-h-[30px] cursor-pointer rounded-full px-3 text-[11px] font-medium disabled:opacity-60"
+              className={
+                state.saved
+                  ? "min-h-[30px] cursor-default rounded-full border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3 text-[11px] font-medium text-[var(--ink-secondary)]"
+                  : "btn-sutra-secondary min-h-[30px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
+              }
             >
               {state.saved ? "Saved to My words" : "Save word"}
             </button>

@@ -150,10 +150,20 @@ export function stripUntrustedTags(raw: string): string {
 }
 
 /**
- * Strips any stray [[OMNI_META:{...}]] header and internal XML tags if a model emits one.
+ * Strips any leaked leading internal prefix such as
+ * `[Previously answered as simple_explainer in en-IN]: ` or a stray leading `[p.2] `.
+ */
+export function stripLeadingInternalTag(raw: string): string {
+  return raw
+    .replace(/^\s*\[Previously answered as [^\]]{1,80}\]\s*:?\s*/i, "")
+    .replace(/^\s*\[p\.?\s*\d{1,4}\]\s*/i, "");
+}
+
+/**
+ * Strips any stray [[OMNI_META:{...}]] header, leading internal prefix, and XML tags.
  */
 export function stripLeakedMetaHeader(raw: string): string {
-  return stripUntrustedTags(
-    raw.replace(/^\s*\[\[OMNI_META:\{[\s\S]*?\}\]\]\s*/, "")
+  return stripLeadingInternalTag(
+    stripUntrustedTags(raw.replace(/^\s*\[\[OMNI_META:\{[\s\S]*?\}\]\]\s*/, ""))
   );
 }

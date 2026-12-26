@@ -67,24 +67,24 @@
     --surface-rail: #191a1f;
     --ink-primary: #fcfcfc;
     --ink-secondary: #d4d4d8;
-    --ink-muted: #a1a1aa;
+    --ink-muted: #b4b8c2;
     --border-hairline: #2f333e;
     --border-strong: #454a57;
 
     --neel-soft: #1d2248;
     --neel-border: #3a4691;
-    --neel-text: #d2dff9;
-    --turmeric-text: #f9bb9e;
-    --turmeric-deep: #ffcb79;
+    --neel-text: #dce6fc;
+    --turmeric-text: #ffcbae;
+    --turmeric-deep: #ffcf86;
     --kumkum-soft: #331c10;
-    --kumkum-border: #783a19;
-    --kumkum-text: #fddcce;
+    --kumkum-border: #8c4823;
+    --kumkum-text: #ffe6dc;
     --error-soft: #381614;
     --error-border: #781a11;
-    --error-text: #f8d1c6;
+    --error-text: #fde0d8;
     --leaf-soft: #1b2810;
-    --leaf-border: #385418;
-    --leaf-text: #c8e4b0;
+    --leaf-border: #486b20;
+    --leaf-text: #d5efc0;
 
     --sarvam-blue: #81a0e9;
     --btn-primary-bg: #fcfcfc;
@@ -103,24 +103,24 @@
   --surface-rail: #191a1f;
   --ink-primary: #fcfcfc;
   --ink-secondary: #d4d4d8;
-  --ink-muted: #a1a1aa;
+  --ink-muted: #b4b8c2;
   --border-hairline: #2f333e;
   --border-strong: #454a57;
 
   --neel-soft: #1d2248;
   --neel-border: #3a4691;
-  --neel-text: #d2dff9;
-  --turmeric-text: #f9bb9e;
-  --turmeric-deep: #ffcb79;
+  --neel-text: #dce6fc;
+  --turmeric-text: #ffcbae;
+  --turmeric-deep: #ffcf86;
   --kumkum-soft: #331c10;
-  --kumkum-border: #783a19;
-  --kumkum-text: #fddcce;
+  --kumkum-border: #8c4823;
+  --kumkum-text: #ffe6dc;
   --error-soft: #381614;
   --error-border: #781a11;
-  --error-text: #f8d1c6;
+  --error-text: #fde0d8;
   --leaf-soft: #1b2810;
-  --leaf-border: #385418;
-  --leaf-text: #c8e4b0;
+  --leaf-border: #486b20;
+  --leaf-text: #d5efc0;
 
   --sarvam-blue: #81a0e9;
   --btn-primary-bg: #fcfcfc;

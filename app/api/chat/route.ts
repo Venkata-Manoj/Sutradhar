@@ -23,7 +23,7 @@ import {
   setVisualContext,
   updateSessionPreferences,
 } from "@/lib/session-store";
-import { stripLeakedMetaHeader, stripUntrustedTags } from "@/lib/tts-utils";
+import { stripLeakedMetaHeader, stripLeadingInternalTag, stripUntrustedTags } from "@/lib/tts-utils";
 import type { ConversationTurn } from "@/lib/types";
 import { buildUntrustedVisualBlock, structureVisionOutput } from "@/lib/visual-context";
 
@@ -204,9 +204,10 @@ export async function POST(request: Request) {
     if (turn.role === "user") {
       messages.push({ role: "user", content: snippet });
     } else {
+      // Send plain assistant history with NO persona/language tag prefix so the model never copies it
       messages.push({
         role: "assistant",
-        content: `[Previously answered as ${turn.personaId} in ${turn.language}]: ${snippet}`,
+        content: stripLeadingInternalTag(snippet),
       });
     }
   }
@@ -335,12 +336,30 @@ export async function POST(request: Request) {
           }
           return;
         }
+        // Hold back leading `[Previously answered...]: ` or `[p.N] ` prefixes split across SSE frames
+        if (trimmedStart.startsWith("[")) {
+          const closeIdx = trimmedStart.indexOf("]");
+          if (closeIdx >= 0) {
+            const afterBracket = trimmedStart.slice(closeIdx + 1);
+            // Wait one char past `]` so we catch optional `: ` cleanly
+            if (/^\[Previously answered/i.test(trimmedStart) && afterBracket.length < 2 && prefixBuffer.length < 140) {
+              return;
+            }
+            prefixResolved = true;
+            emitToken(stripLeakedMetaHeader(prefixBuffer));
+            prefixBuffer = "";
+            return;
+          }
+          if (prefixBuffer.length < 140) {
+            return;
+          }
+        }
         const probe = "[[OMNI_META:";
         if (trimmedStart.length < probe.length && probe.startsWith(trimmedStart)) {
           return;
         }
         prefixResolved = true;
-        emitToken(prefixBuffer);
+        emitToken(stripLeakedMetaHeader(prefixBuffer));
         prefixBuffer = "";
       };
 

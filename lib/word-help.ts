@@ -32,11 +32,57 @@ export function buildWordCacheKey(params: {
   word: string;
   languageId: string;
   sourceHash: string;
+  contextHash?: string;
 }): string {
   const normWord = params.word.trim().toLowerCase().replace(/\s+/g, "_");
   const normLang = params.languageId.trim().toLowerCase();
   const normHash = (params.sourceHash || "none").trim().toLowerCase().slice(0, 32);
-  return `omni:word:${normHash}:${normLang}:${normWord}`;
+  const ctxSuffix = params.contextHash ? `:${params.contextHash.slice(0, 12)}` : "";
+  return `omni:word:${normHash}${ctxSuffix}:${normLang}:${normWord}`;
+}
+
+function normalizeForQuoteMatch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201C\u201D'"`]/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Ensures any displayed example quote actually comes from the page text.
+ * If the model's example is missing or fabricated, finds the real matching
+ * line/sentence from `pageText` locally, or returns "" if none exists.
+ */
+export function findVerifiedPageExample(
+  word: string,
+  pageText: string,
+  modelExample?: string | null
+): string {
+  const cleanPage = (pageText || "").trim();
+  if (!cleanPage) return "";
+
+  const normPage = normalizeForQuoteMatch(cleanPage);
+  const candidate = (modelExample || "").trim();
+  if (candidate) {
+    const normCand = normalizeForQuoteMatch(candidate);
+    if (normCand.length >= 6 && normPage.includes(normCand)) {
+      return candidate.length > 200 ? `${candidate.slice(0, 197).trim()}...` : candidate;
+    }
+  }
+
+  // Fallback: locate a real sentence/line on the page containing the word
+  const normWord = normalizeForQuoteMatch(word);
+  if (!normWord) return "";
+  const chunks = cleanPage
+    .split(/(?<=[.!?।])\s+|\r?\n+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4 && !/^\[p\.?\s*\d+\]$/i.test(s));
+
+  const hit = chunks.find((c) => normalizeForQuoteMatch(c).includes(normWord));
+  if (!hit) return "";
+  return hit.length > 200 ? `${hit.slice(0, 197).trim()}...` : hit;
 }
 
 export function upsertSavedWord(words: SavedWord[], incoming: SavedWord): SavedWord[] {

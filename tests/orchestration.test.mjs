@@ -9,7 +9,7 @@ import {
   shouldConsultPrismRouter,
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
-import { chunkTextForTts, sanitizeTextForTts, stripLeakedMetaHeader, stripUntrustedTags } from "../lib/tts-utils.ts";
+import { chunkTextForTts, sanitizeTextForTts, stripLeakedMetaHeader, stripLeadingInternalTag, stripUntrustedTags } from "../lib/tts-utils.ts";
 import {
   buildFallbackVisualContext,
   buildUntrustedVisualBlock,
@@ -488,6 +488,7 @@ import { gradeQuizAnswers, resolveQuizSource, shuffleQuizOptions } from "../lib/
 import {
   buildWordCacheKey,
   buildWordReviewQuestion,
+  findVerifiedPageExample,
   normalizeSelectedPhrase,
   upsertSavedWord,
 } from "../lib/word-help.ts";
@@ -502,6 +503,7 @@ import {
   computeDayStreak,
   guessPageTitle,
   isOlderThanOneDay,
+  localDayKey,
   recordQuizScoreInTrail,
   upsertTrailEntry,
 } from "../lib/reading-trail.ts";
@@ -513,6 +515,8 @@ import {
   exportReviewDeckJson,
   getDueReviewCards,
   importReviewDeckJson,
+  startOfLocalDayPlusDaysIso,
+  summarizeSourceReviewStatus,
 } from "../lib/review-deck.ts";
 import {
   buildChapterCombinedText,
@@ -1295,6 +1299,7 @@ test("M2: fetchWithSingleRetry retries once with backoff and calls onRetry", asy
 // ---------------------------------------------------------------------------
 
 test("N: review deck schedules boxes (1d -> 3d -> 7d -> 14d -> graduate), resets wrong to box 1, counts streak, and round-trips JSON", () => {
+  const UTC = 0;
   const day0 = "2026-12-26T08:00:00.000Z";
   const deck0 = addWrongQuestionsToDeck([], {
     sourceHash: "hash_book_1",
@@ -1310,33 +1315,34 @@ test("N: review deck schedules boxes (1d -> 3d -> 7d -> 14d -> graduate), resets
       },
     ],
     nowIso: day0,
+    tzOffsetMinutes: UTC,
   });
   assert.equal(deck0.length, 1);
   assert.equal(deck0[0].box, 1);
   assert.equal(deck0[0].graduated, false);
   assert.equal(getDueReviewCards(deck0, Date.parse("2026-12-26T20:00:00.000Z")).length, 0);
-  assert.equal(getDueReviewCards(deck0, Date.parse("2026-12-27T09:00:00.000Z")).length, 1);
+  assert.equal(getDueReviewCards(deck0, Date.parse("2026-12-27T00:05:00.000Z")).length, 1);
   assert.deepEqual(countActiveCardsBySource(deck0), { hash_book_1: 1 });
 
   const id = deck0[0].id;
-  // Right on day 1 -> box 2 (due in 3 days = Dec 30)
-  const deck1 = applyReviewResult(deck0, id, true, "2026-12-27T09:00:00.000Z");
+  // Right on day 1 -> box 2 (due at start of Dec 30)
+  const deck1 = applyReviewResult(deck0, id, true, "2026-12-27T09:00:00.000Z", UTC);
   assert.equal(deck1[0].box, 2);
-  assert.equal(getDueReviewCards(deck1, Date.parse("2026-12-29T09:00:00.000Z")).length, 0);
-  assert.equal(getDueReviewCards(deck1, Date.parse("2026-12-30T10:00:00.000Z")).length, 1);
+  assert.equal(getDueReviewCards(deck1, Date.parse("2026-12-29T23:55:00.000Z")).length, 0);
+  assert.equal(getDueReviewCards(deck1, Date.parse("2026-12-30T00:05:00.000Z")).length, 1);
 
-  // Wrong on day 4 -> back to box 1 (due tomorrow = Dec 31)
-  const deckWrong = applyReviewResult(deck1, id, false, "2026-12-30T10:00:00.000Z");
+  // Wrong on day 4 -> back to box 1 (due at start of Dec 31)
+  const deckWrong = applyReviewResult(deck1, id, false, "2026-12-30T10:00:00.000Z", UTC);
   assert.equal(deckWrong[0].box, 1);
-  assert.equal(getDueReviewCards(deckWrong, Date.parse("2026-12-31T10:01:00.000Z")).length, 1);
+  assert.equal(getDueReviewCards(deckWrong, Date.parse("2026-12-31T00:05:00.000Z")).length, 1);
 
   // Advance box 1 -> 2 -> 3 -> 4 -> graduate
-  const b2 = applyReviewResult(deckWrong, id, true, "2026-12-31T10:00:00.000Z");
-  const b3 = applyReviewResult(b2, id, true, "2027-01-03T10:00:00.000Z");
+  const b2 = applyReviewResult(deckWrong, id, true, "2026-12-31T10:00:00.000Z", UTC);
+  const b3 = applyReviewResult(b2, id, true, "2027-01-03T10:00:00.000Z", UTC);
   assert.equal(b3[0].box, 3);
-  const b4 = applyReviewResult(b3, id, true, "2027-01-10T10:00:00.000Z");
+  const b4 = applyReviewResult(b3, id, true, "2027-01-10T10:00:00.000Z", UTC);
   assert.equal(b4[0].box, 4);
-  const grad = applyReviewResult(b4, id, true, "2027-01-24T10:00:00.000Z");
+  const grad = applyReviewResult(b4, id, true, "2027-01-24T10:00:00.000Z", UTC);
   assert.equal(grad[0].graduated, true);
   assert.equal(getDueReviewCards(grad, Date.parse("2028-01-01T00:00:00.000Z")).length, 0);
   assert.deepEqual(countActiveCardsBySource(grad), {});
@@ -1349,7 +1355,7 @@ test("N: review deck schedules boxes (1d -> 3d -> 7d -> 14d -> graduate), resets
   assert.equal(imported.deck[0].question, "Who wrote the letter?");
 
   // Reviewing adds to day streak
-  const streak = computeDayStreak([], Date.parse("2026-12-27T12:00:00Z"), ["2026-12-26", "2026-12-27"]);
+  const streak = computeDayStreak([], Date.parse("2026-12-27T12:00:00Z"), ["2026-12-26", "2026-12-27"], UTC);
   assert.equal(streak, 2);
 
   // Custom word card is immediately due
@@ -1429,5 +1435,114 @@ test("P: word help normalizes phrases (<=4 words), builds cache key, dedups save
   assert.equal(q.options.length, 3);
   assert.equal(q.options[q.correctIndex], "A stepped water well");
   assert.equal(q.options.includes("A ceremonial oil lamp"), true);
+});
+
+// ---------------------------------------------------------------------------
+// 12. Phase Q Regression Tests (Q1-Q5)
+// ---------------------------------------------------------------------------
+
+test("Q1: stripLeadingInternalTag removes leaked [Previously answered...] and [p.N] prefixes", () => {
+  assert.equal(
+    stripLeadingInternalTag("[Previously answered as simple_explainer in en-IN]: Khushi smiled."),
+    "Khushi smiled."
+  );
+  assert.equal(stripLeadingInternalTag("[p.2] Her mother gave me rasgullas."), "Her mother gave me rasgullas.");
+  assert.equal(
+    stripLeakedMetaHeader("[Previously answered as expert_guide in te-IN]: Hello world"),
+    "Hello world"
+  );
+});
+
+test("Q2 & Q3: local IST day keys, start-of-next-day due math, review summary, and duplicate-free import", () => {
+  const IST = 330; // +05:30
+  // 2026-12-26 01:00 IST == 2026-12-25 19:30 UTC
+  assert.equal(localDayKey("2026-12-25T19:30:00.000Z", IST), "2026-12-26");
+  // Streak across 2026-12-25 23:00 IST and 2026-12-26 01:00 IST counts as 2 days in IST
+  const streakIst = computeDayStreak(
+    [
+      {
+        id: "1",
+        imageHash: "h1",
+        titleGuess: "P1",
+        ocrText: "Text",
+        languageId: "en-IN",
+        createdAt: "2026-12-25T17:30:00.000Z", // Dec 25 23:00 IST
+      },
+      {
+        id: "2",
+        imageHash: "h2",
+        titleGuess: "P2",
+        ocrText: "Text",
+        languageId: "en-IN",
+        createdAt: "2026-12-25T19:30:00.000Z", // Dec 26 01:00 IST
+      },
+    ],
+    Date.parse("2026-12-26T04:00:00.000Z"), // Dec 26 09:30 IST
+    [],
+    IST
+  );
+  assert.equal(streakIst, 2);
+
+  // Card missed at 9 PM IST Dec 26 is due at 00:00 IST Dec 27 (18:30 UTC Dec 26)
+  const missedAt9PmIst = "2026-12-26T15:30:00.000Z";
+  assert.equal(startOfLocalDayPlusDaysIso(missedAt9PmIst, 1, IST), "2026-12-26T18:30:00.000Z");
+
+  const deck = addWrongQuestionsToDeck([], {
+    sourceHash: "src_ist",
+    sourceTitle: "novel.pdf",
+    languageId: "en-IN",
+    wrongQuestions: [
+      { question: "Who gave rasgullas?", options: ["Her mother", "Khushi", "Friend"], correctIndex: 0, sourceLine: "Her mother gave me rasgullas." },
+      { question: "What was given?", options: ["Rasgullas", "Tea", "Mango"], correctIndex: 0, sourceLine: "Her mother gave me rasgullas." },
+    ],
+    nowIso: missedAt9PmIst,
+    tzOffsetMinutes: IST,
+  });
+
+  // Still Dec 26 23:00 IST -> not due yet, label says next due tomorrow
+  const lateSameDay = summarizeSourceReviewStatus(
+    deck,
+    "src_ist",
+    Date.parse("2026-12-26T17:30:00.000Z"),
+    IST
+  );
+  assert.deepEqual(lateSameDay, { totalActive: 2, dueNow: 0, nextDueLabel: "tomorrow" });
+
+  // Dec 27 00:05 IST -> both due now
+  const earlyNextDay = summarizeSourceReviewStatus(
+    deck,
+    "src_ist",
+    Date.parse("2026-12-26T18:35:00.000Z"),
+    IST
+  );
+  assert.deepEqual(earlyNextDay, { totalActive: 2, dueNow: 2, nextDueLabel: "now" });
+
+  // Export then re-import into the same deck produces ZERO duplicates
+  const exported = exportReviewDeckJson(deck);
+  const reimported = importReviewDeckJson(exported, deck);
+  assert.equal(reimported.error, null);
+  assert.equal(reimported.added, 0);
+  assert.equal(reimported.deck.length, deck.length);
+});
+
+test("Q4 & Q5: word-help verifies real page example and Easy prompt forbids invented examples", () => {
+  const pageText = "[p.2]\nHer mother gave me rasgullas before the evening train.\nWe walked to the platform.";
+  // Fabricated quote is replaced with the real page line
+  assert.equal(
+    findVerifiedPageExample("rasgullas", pageText, "She gave him rasgullas through her mother."),
+    "Her mother gave me rasgullas before the evening train."
+  );
+  // Real quote passes (even with curly quotes/extra whitespace)
+  assert.equal(
+    findVerifiedPageExample("platform", pageText, "We walked to the   platform."),
+    "We walked to the   platform."
+  );
+  // Word not on page -> no example
+  assert.equal(findVerifiedPageExample("telescope", pageText, "Looked through a telescope."), "");
+
+  // Easy prompt rule
+  const easyRule = getReadingLevelPromptInstruction("easy");
+  assert.match(easyRule, /who did what/i);
+  assert.match(easyRule, /For example/i);
 });
 

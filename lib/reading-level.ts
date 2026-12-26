@@ -44,7 +44,7 @@ export function stepReadingLevel(
 
 export function getReadingLevelPromptInstruction(level: ReadingLevel): string {
   if (level === "easy") {
-    return "READING LEVEL — EASY (age 8 to 10): Use short sentences, everyday words, and include one simple example grounded in the page text.";
+    return "READING LEVEL — EASY (age 8 to 10): Use short sentences and everyday words. Keep who did what exactly as written on the page (do not switch who gave, took, or said something). Do NOT write a 'For example' sentence or invent any example that is not written on the page.";
   }
   if (level === "deep") {
     return "READING LEVEL — DEEP (college): Focus on themes, the author's choices, structure, and broader context grounded strictly in the text.";

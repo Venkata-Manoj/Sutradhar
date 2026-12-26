@@ -27,10 +27,46 @@ export const BOX_INTERVAL_DAYS: Record<1 | 2 | 3 | 4, number> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function addDaysIso(fromIso: string, days: number): string {
+/**
+ * Returns the ISO timestamp for 00:00:00.000 of the LOCAL calendar day that is
+ * `days` ahead of `fromIso` (so a card missed at 9 PM is due right when the
+ * next local day begins). Accepts optional `tzOffsetMinutes` (e.g. 330 for IST)
+ * for deterministic tests.
+ */
+export function startOfLocalDayPlusDaysIso(
+  fromIso: string,
+  days: number,
+  tzOffsetMinutes?: number
+): string {
   const base = Date.parse(fromIso);
   const startMs = Number.isNaN(base) ? Date.now() : base;
-  return new Date(startMs + days * DAY_MS).toISOString();
+  if (typeof tzOffsetMinutes === "number") {
+    const shifted = new Date(startMs + tzOffsetMinutes * 60_000);
+    const utcMidnightShifted = Date.UTC(
+      shifted.getUTCFullYear(),
+      shifted.getUTCMonth(),
+      shifted.getUTCDate() + days,
+      0,
+      0,
+      0,
+      0
+    );
+    return new Date(utcMidnightShifted - tzOffsetMinutes * 60_000).toISOString();
+  }
+  const d = new Date(startMs);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, 0, 0, 0, 0).toISOString();
+}
+
+function localDayDiff(fromMs: number, toMs: number, tzOffsetMinutes?: number): number {
+  const toStart = (ms: number) => {
+    if (typeof tzOffsetMinutes === "number") {
+      const s = new Date(ms + tzOffsetMinutes * 60_000);
+      return Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate());
+    }
+    const d = new Date(ms);
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  };
+  return Math.round((toStart(toMs) - toStart(fromMs)) / DAY_MS);
 }
 
 function normalizeQuestionKey(sourceHash: string, question: string): string {
@@ -66,10 +102,11 @@ export function addWrongQuestionsToDeck(
     languageId: string;
     wrongQuestions: WrongQuizQuestionInput[];
     nowIso?: string;
+    tzOffsetMinutes?: number;
   }
 ): ReviewCard[] {
   const nowIso = params.nowIso ?? new Date().toISOString();
-  const dueAt = addDaysIso(nowIso, BOX_INTERVAL_DAYS[1]);
+  const dueAt = startOfLocalDayPlusDaysIso(nowIso, BOX_INTERVAL_DAYS[1], params.tzOffsetMinutes);
   const byKey = new Map<string, ReviewCard>();
   for (const card of deck) {
     byKey.set(normalizeQuestionKey(card.sourceHash, card.question), card);
@@ -136,7 +173,9 @@ export function addCustomCardToDeck(
     box: 1,
     graduated: false,
     addedAt: existing?.addedAt ?? nowIso,
-    dueAt: params.dueImmediately ? nowIso : addDaysIso(nowIso, BOX_INTERVAL_DAYS[1]),
+    dueAt: params.dueImmediately
+      ? nowIso
+      : startOfLocalDayPlusDaysIso(nowIso, BOX_INTERVAL_DAYS[1]),
   };
   const rest = deck.filter(
     (c) => normalizeQuestionKey(c.sourceHash, c.question) !== key
@@ -153,7 +192,8 @@ export function applyReviewResult(
   deck: ReviewCard[],
   cardId: string,
   correct: boolean,
-  nowIso: string = new Date().toISOString()
+  nowIso: string = new Date().toISOString(),
+  tzOffsetMinutes?: number
 ): ReviewCard[] {
   return deck.map((card) => {
     if (card.id !== cardId) return card;
@@ -163,7 +203,7 @@ export function applyReviewResult(
         ...card,
         box: 1,
         graduated: false,
-        dueAt: addDaysIso(nowIso, BOX_INTERVAL_DAYS[1]),
+        dueAt: startOfLocalDayPlusDaysIso(nowIso, BOX_INTERVAL_DAYS[1], tzOffsetMinutes),
         lastReviewedAt: nowIso,
       };
     }
@@ -173,7 +213,7 @@ export function applyReviewResult(
         ...card,
         box: 2,
         graduated: false,
-        dueAt: addDaysIso(nowIso, BOX_INTERVAL_DAYS[2]),
+        dueAt: startOfLocalDayPlusDaysIso(nowIso, BOX_INTERVAL_DAYS[2], tzOffsetMinutes),
         lastReviewedAt: nowIso,
       };
     }
@@ -182,7 +222,7 @@ export function applyReviewResult(
         ...card,
         box: 3,
         graduated: false,
-        dueAt: addDaysIso(nowIso, BOX_INTERVAL_DAYS[3]),
+        dueAt: startOfLocalDayPlusDaysIso(nowIso, BOX_INTERVAL_DAYS[3], tzOffsetMinutes),
         lastReviewedAt: nowIso,
       };
     }
@@ -191,7 +231,7 @@ export function applyReviewResult(
         ...card,
         box: 4,
         graduated: false,
-        dueAt: addDaysIso(nowIso, BOX_INTERVAL_DAYS[4]),
+        dueAt: startOfLocalDayPlusDaysIso(nowIso, BOX_INTERVAL_DAYS[4], tzOffsetMinutes),
         lastReviewedAt: nowIso,
       };
     }
@@ -224,6 +264,38 @@ export function countActiveCardsBySource(deck: ReviewCard[]): Record<string, num
     counts[card.sourceHash] = (counts[card.sourceHash] || 0) + 1;
   }
   return counts;
+}
+
+export interface SourceReviewSummary {
+  totalActive: number;
+  dueNow: number;
+  nextDueLabel: string;
+}
+
+export function summarizeSourceReviewStatus(
+  deck: ReviewCard[],
+  sourceHash: string,
+  nowMs: number = Date.now(),
+  tzOffsetMinutes?: number
+): SourceReviewSummary {
+  const active = deck.filter((c) => !c.graduated && c.sourceHash === sourceHash);
+  if (active.length === 0) return { totalActive: 0, dueNow: 0, nextDueLabel: "" };
+
+  const dueNow = active.filter((c) => {
+    const dueMs = Date.parse(c.dueAt);
+    return Number.isNaN(dueMs) ? true : dueMs <= nowMs;
+  }).length;
+
+  if (dueNow > 0) {
+    return { totalActive: active.length, dueNow, nextDueLabel: "now" };
+  }
+
+  const earliestDueMs = Math.min(...active.map((c) => Date.parse(c.dueAt)));
+  const dayDelta = localDayDiff(nowMs, earliestDueMs, tzOffsetMinutes);
+  const nextDueLabel =
+    dayDelta <= 0 ? "today" : dayDelta === 1 ? "tomorrow" : `in ${dayDelta} days`;
+
+  return { totalActive: active.length, dueNow: 0, nextDueLabel };
 }
 
 export function exportReviewDeckJson(deck: ReviewCard[]): string {

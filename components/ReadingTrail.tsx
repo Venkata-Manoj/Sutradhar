@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { getOutputLanguage } from "@/lib/languages";
 import { getReadingLevelLabel } from "@/lib/reading-level";
+import { summarizeSourceReviewStatus, type ReviewCard } from "@/lib/review-deck";
 import type { SavedWord } from "@/lib/word-help";
 import { VolumeIcon } from "./Icons";
 import {
@@ -14,7 +15,7 @@ import {
 export function ReadingTrail({
   entries,
   reviewDays = [],
-  reviewCountByHash = {},
+  reviewDeck = [],
   deckCount = 0,
   savedWords = [],
   onQuizAgain,
@@ -28,7 +29,7 @@ export function ReadingTrail({
 }: {
   entries: ReadingTrailEntry[];
   reviewDays?: string[];
-  reviewCountByHash?: Record<string, number>;
+  reviewDeck?: ReviewCard[];
   deckCount?: number;
   savedWords?: SavedWord[];
   onQuizAgain: (entry: ReadingTrailEntry) => void;
@@ -60,7 +61,7 @@ export function ReadingTrail({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {onExportDeck && deckCount > 0 && (
+          {onExportDeck && (deckCount > 0 || savedWords.length > 0) && (
             <button
               type="button"
               onClick={onExportDeck}
@@ -113,7 +114,7 @@ export function ReadingTrail({
               month: "short",
             });
             const dueForReview = isOlderThanOneDay(entry.lastReviewedAt || entry.createdAt);
-            const reviewCount = reviewCountByHash[entry.imageHash] || 0;
+            const status = summarizeSourceReviewStatus(reviewDeck, entry.imageHash);
 
             return (
               <div
@@ -124,7 +125,7 @@ export function ReadingTrail({
                   <p className="truncate font-medium text-[var(--ink-primary)]">
                     {entry.titleGuess}
                   </p>
-                  <p className="flex flex-wrap items-center gap-1 text-[11px] text-[var(--ink-muted)]">
+                  <p className="flex flex-wrap items-center gap-1 text-[11px] text-[var(--ink-secondary)]">
                     <span>{dateLabel}</span>
                     {entry.pageRange ? <span>· {entry.pageRange}</span> : null}
                     <span>· {langLabel}</span>
@@ -136,15 +137,19 @@ export function ReadingTrail({
                         ? `· Quiz ${entry.quizScore.score}/${entry.quizScore.total}`
                         : "· Not quizzed yet"}
                     </span>
-                    {reviewCount > 0 && (
+                    {status.dueNow > 0 ? (
                       <button
                         type="button"
                         onClick={onOpenReview}
-                        className="ml-1 cursor-pointer rounded-full bg-[var(--kumkum-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--kumkum-text)] hover:opacity-90"
+                        className="ml-1 cursor-pointer rounded-full border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--kumkum-text)]"
                       >
-                        {reviewCount} to review
+                        {status.dueNow} due now
                       </button>
-                    )}
+                    ) : status.totalActive > 0 ? (
+                      <span className="ml-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)]">
+                        {status.totalActive} in deck, next due {status.nextDueLabel}
+                      </span>
+                    ) : null}
                   </p>
                 </div>
                 {dueForReview && (
