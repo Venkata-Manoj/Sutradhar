@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { getOutputLanguage } from "@/lib/languages";
+import { getReadingLevelLabel } from "@/lib/reading-level";
 import {
   computeDayStreak,
   isOlderThanOneDay,
@@ -117,6 +118,9 @@ export function ReadingTrail({
                     <span>{dateLabel}</span>
                     {entry.pageRange ? <span>· {entry.pageRange}</span> : null}
                     <span>· {langLabel}</span>
+                    {entry.readingLevel ? (
+                      <span>· {getReadingLevelLabel(entry.readingLevel)}</span>
+                    ) : null}
                     <span>
                       {entry.quizScore
                         ? `· Quiz ${entry.quizScore.score}/${entry.quizScore.total}`

@@ -35,6 +35,13 @@ import {
   MAX_CHAPTER_CHARS,
   type ChapterTaskKind,
 } from "@/lib/pdf-chapter";
+import {
+  normalizeReadingLevel,
+  READING_LEVEL_KEY,
+  READING_LEVELS,
+  stepReadingLevel,
+  type ReadingLevel,
+} from "@/lib/reading-level";
 import { ReadingTrail } from "./ReadingTrail";
 import { ReviewDeckCard } from "./ReviewDeckCard";
 import {
@@ -248,6 +255,7 @@ export function OmniComposer() {
   >([]);
   const [comparing, setComparing] = useState(false);
   const [guideMode, setGuideMode] = useState<"plaque" | "book">("plaque");
+  const [readingLevel, setReadingLevel] = useState<ReadingLevel>("standard");
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestionItem[]>([]);
   const [quizLoading, setQuizLoading] = useState(false);
   const [quizError, setQuizError] = useState<string | null>(null);
@@ -299,6 +307,8 @@ export function OmniComposer() {
       if (savedMode === "book" || savedMode === "plaque") {
         setGuideMode(savedMode);
       }
+      const savedLevel = window.localStorage.getItem(READING_LEVEL_KEY);
+      if (savedLevel) setReadingLevel(normalizeReadingLevel(savedLevel));
     } catch {
       // Ignore storage restrictions
     }
@@ -589,6 +599,15 @@ export function OmniComposer() {
     setGuideMode(next);
     try {
       window.localStorage.setItem(GUIDE_MODE_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  function selectReadingLevel(next: ReadingLevel) {
+    setReadingLevel(next);
+    try {
+      window.localStorage.setItem(READING_LEVEL_KEY, next);
     } catch {
       // Ignore storage restrictions
     }
@@ -1005,10 +1024,12 @@ export function OmniComposer() {
       overrideLanguageId?: string;
       taskKind?: ChapterTaskKind;
       taskPageNumber?: number;
+      overrideReadingLevel?: ReadingLevel;
     } = {}
   ) {
     userInteractedRef.current = true;
     const effectiveLangId = options.overrideLanguageId ?? outputLanguageId;
+    const effectiveReadingLevel = options.overrideReadingLevel ?? readingLevel;
     if (options.overrideLanguageId && !languageLocked) {
       setOutputLanguageId(options.overrideLanguageId);
     }
@@ -1240,6 +1261,7 @@ export function OmniComposer() {
           autoRoutingEnabled,
           outputLanguageId: effectiveLangId,
           guideMode,
+          readingLevel: effectiveReadingLevel,
           isFirstTurnWithImage,
           taskKind: options.taskKind,
           taskPageNumber: options.taskPageNumber,
@@ -1355,6 +1377,7 @@ export function OmniComposer() {
         sourceId: activeCtx?.imageHash,
         sourceTitle: activeCtx?.fileName,
         sourceOcrText: activeCtx?.ocrText,
+        readingLevel: guideMode === "book" ? effectiveReadingLevel : undefined,
         stats,
       };
 
@@ -1390,6 +1413,7 @@ export function OmniComposer() {
             ? `${chapterInfo.fileName} (${chapterInfo.pageRange})`
             : guessPageTitle(activeCtx.ocrText, activeCtx.fileName || "Scanned page"),
           pageRange: chapterInfo?.pageRange,
+          readingLevel: effectiveReadingLevel,
           ocrText: activeCtx.ocrText.slice(0, 4_000),
           languageId: donePayload.languageId,
           createdAt: new Date().toISOString(),
@@ -1719,6 +1743,7 @@ export function OmniComposer() {
           activeSourceHash: targetHash ?? undefined,
           sampleId: options?.savedPageText ? undefined : (activeSampleId ?? undefined),
           questionCount: options?.questionCount,
+          readingLevel,
           savedPageText: options?.savedPageText,
         }),
       });
@@ -1811,6 +1836,7 @@ export function OmniComposer() {
         imageHash: hash,
         titleGuess: sourceTitle,
         pageRange: chapterInfo?.pageRange,
+        readingLevel: guideMode === "book" ? readingLevel : undefined,
         ocrText: visualContext?.ocrText || "",
         languageId: outputLanguageId,
         score,
@@ -1901,6 +1927,7 @@ export function OmniComposer() {
       imageHash: saveJson.imageHash,
       titleGuess: `${fileName} (${built.pageRange})`,
       pageRange: built.pageRange,
+      readingLevel,
       ocrText: built.combined.slice(0, 4_000),
       languageId: outputLanguageId,
       createdAt: new Date().toISOString(),
@@ -2595,7 +2622,40 @@ export function OmniComposer() {
               </div>
             </div>
 
-            {/* 3. Language Selector */}
+            {/* 3. Reading Level (Book Page mode) */}
+            {guideMode === "book" && (
+              <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
+                <span className="block text-xs font-semibold text-[var(--ink-primary)]">
+                  Reading level
+                </span>
+                <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Reading level">
+                  {READING_LEVELS.map((lvl) => {
+                    const active = readingLevel === lvl.id;
+                    return (
+                      <button
+                        key={lvl.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => selectReadingLevel(lvl.id)}
+                        title={lvl.shortHint}
+                        className={`min-h-[38px] cursor-pointer rounded-[10px] border px-2 py-1 text-center text-[11px] font-medium transition-colors ${
+                          active
+                            ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)] font-semibold"
+                            : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+                        }`}
+                      >
+                        <span className="block">{lvl.label}</span>
+                        <span className="block text-[9px] font-normal opacity-80">
+                          {lvl.shortHint}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 4. Language Selector */}
             <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
                 <GlobeIcon className="h-3.5 w-3.5 text-[var(--sarvam-blue)]" />
@@ -2849,6 +2909,21 @@ export function OmniComposer() {
                   onQuizMe={
                     guideMode === "plaque" && visualContext?.ocrText?.trim()
                       ? () => void handleStartQuiz()
+                      : undefined
+                  }
+                  onChangeLevel={
+                    guideMode === "book"
+                      ? (msg, direction) => {
+                          const currentLvl = msg.readingLevel ?? readingLevel;
+                          const nextLvl = stepReadingLevel(currentLvl, direction);
+                          if (!nextLvl) return;
+                          selectReadingLevel(nextLvl);
+                          const label = direction === "simpler" ? "Explain simpler" : "Go deeper";
+                          void submitTurn(label, false, {
+                            overrideLanguageId: msg.languageId,
+                            overrideReadingLevel: nextLvl,
+                          });
+                        }
                       : undefined
                   }
                   downloadingId={downloadingId}

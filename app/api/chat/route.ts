@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { normalizeReadingLevel } from "@/lib/reading-level";
 import { resolveHiddenTaskInstruction } from "@/lib/pdf-chapter";
 import { buildPersonaSystemPrompt, getPersonaConfig } from "@/config/personas";
 import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
     autoRoutingEnabled?: boolean;
     outputLanguageId?: string;
     guideMode?: "plaque" | "book";
+    readingLevel?: string;
     isFirstTurnWithImage?: boolean;
     taskKind?: string;
     taskPageNumber?: number;
@@ -167,12 +169,15 @@ export async function POST(request: Request) {
     switchedPersona: routing.switched,
   });
 
+  const readingLevel = normalizeReadingLevel(body?.readingLevel);
+
   // 2. Context-preserving prompt across persona switches
   const systemPrompt = buildPersonaSystemPrompt(
     config,
     langOption.promptInstruction,
     `${langOption.label} (${langOption.nativeLabel})`,
-    body?.guideMode === "book" ? "book" : "plaque"
+    body?.guideMode === "book" ? "book" : "plaque",
+    readingLevel
   );
 
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];

@@ -485,6 +485,12 @@ import {
   verifyPasscodeValue,
 } from "../lib/security.ts";
 import { gradeQuizAnswers, resolveQuizSource, shuffleQuizOptions } from "../lib/quiz-source.ts";
+import {
+  getQuizLevelInstruction,
+  getReadingLevelPromptInstruction,
+  normalizeReadingLevel,
+  stepReadingLevel,
+} from "../lib/reading-level.ts";
 import { cacheAnswerKey, lookupCachedSampleAnswer } from "../lib/sample-cache.ts";
 import {
   computeDayStreak,
@@ -1353,5 +1359,28 @@ test("N: review deck schedules boxes (1d -> 3d -> 7d -> 14d -> graduate), resets
     dueImmediately: true,
   });
   assert.equal(getDueReviewCards(withWord, Date.parse(day0)).length, 1);
+});
+
+// ---------------------------------------------------------------------------
+// 10. Phase O Regression Tests (Reading Level)
+// ---------------------------------------------------------------------------
+
+test("O: reading level steps cleanly, normalizes defaults, and tailors chat/quiz prompts", () => {
+  assert.equal(normalizeReadingLevel(undefined), "standard");
+  assert.equal(normalizeReadingLevel("invalid"), "standard");
+  assert.equal(normalizeReadingLevel("easy"), "easy");
+  assert.equal(normalizeReadingLevel("deep"), "deep");
+
+  assert.equal(stepReadingLevel("deep", "simpler"), "standard");
+  assert.equal(stepReadingLevel("standard", "simpler"), "easy");
+  assert.equal(stepReadingLevel("easy", "simpler"), null);
+  assert.equal(stepReadingLevel("easy", "deeper"), "standard");
+  assert.equal(stepReadingLevel("standard", "deeper"), "deep");
+  assert.equal(stepReadingLevel("deep", "deeper"), null);
+
+  assert.match(getReadingLevelPromptInstruction("easy"), /age 8 to 10/i);
+  assert.match(getReadingLevelPromptInstruction("deep"), /themes/i);
+  assert.match(getQuizLevelInstruction("easy"), /who.*what/i);
+  assert.match(getQuizLevelInstruction("deep"), /why/i);
 });
 

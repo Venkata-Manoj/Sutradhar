@@ -1,5 +1,6 @@
 "use client";
 
+import { getReadingLevelLabel, type ReadingLevel } from "@/lib/reading-level";
 import { CheckIcon, CopyIcon, PlayIcon } from "./Icons";
 import { PERSONAS_BY_ID } from "@/lib/personas-meta";
 import type {
@@ -30,6 +31,7 @@ export interface MessageItem {
   sourceTitle?: string;
   sourceThumbUrl?: string | null;
   sourceOcrText?: string;
+  readingLevel?: ReadingLevel;
   cachedAudioUrl?: string;
   stats?: TurnLatencyStats;
   evaluation?: EvaluationResult | null;
@@ -61,6 +63,7 @@ export function MessageList({
   onShare,
   onDownloadAudio,
   onQuizMe,
+  onChangeLevel,
   downloadingId,
   onQuickSwitch,
   onHighlightSentence,
@@ -80,6 +83,7 @@ export function MessageList({
   onShare?: (item: MessageItem) => void;
   onDownloadAudio?: (item: MessageItem) => void;
   onQuizMe?: () => void;
+  onChangeLevel?: (msg: MessageItem, direction: "simpler" | "deeper") => void;
   downloadingId?: string | null;
   onQuickSwitch: (prompt: string) => void;
   onHighlightSentence?: (sentence: string, item?: MessageItem) => void;
@@ -185,6 +189,14 @@ export function MessageList({
                     </span>
                   </>
                 )}
+                {msg.readingLevel && (
+                  <>
+                    <span className="text-[var(--ink-muted)]" aria-hidden="true">·</span>
+                    <span className="text-[11px] text-[var(--ink-muted)]">
+                      {getReadingLevelLabel(msg.readingLevel)}
+                    </span>
+                  </>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -263,6 +275,26 @@ export function MessageList({
                 >
                   {downloadingId === msg.id ? "Preparing MP3…" : "Download audio"}
                 </button>
+              )}
+              {onChangeLevel && (
+                <>
+                  <button
+                    type="button"
+                    disabled={isBusy || (msg.readingLevel ?? "standard") === "easy"}
+                    onClick={() => onChangeLevel(msg, "simpler")}
+                    className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--sarvam-blue)] hover:text-[var(--sarvam-blue)] disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    Explain simpler
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy || (msg.readingLevel ?? "standard") === "deep"}
+                    onClick={() => onChangeLevel(msg, "deeper")}
+                    className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--sarvam-blue)] hover:text-[var(--sarvam-blue)] disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    Go deeper
+                  </button>
+                </>
               )}
               {onQuizMe && msg.id === lastAssistantId && (
                 <button

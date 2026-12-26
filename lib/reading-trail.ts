@@ -5,6 +5,7 @@ export interface ReadingTrailEntry {
   ocrText: string;
   languageId: string;
   pageRange?: string;
+  readingLevel?: "easy" | "standard" | "deep";
   createdAt: string;
   lastReviewedAt?: string;
   quizScore?: {
@@ -118,6 +119,7 @@ export function recordQuizScoreInTrail(
     imageHash: string;
     titleGuess?: string;
     pageRange?: string;
+    readingLevel?: "easy" | "standard" | "deep";
     ocrText: string;
     languageId: string;
     score: number;
@@ -139,6 +141,7 @@ export function recordQuizScoreInTrail(
                   ? params.titleGuess
                   : e.titleGuess,
             pageRange: e.pageRange ?? params.pageRange,
+            readingLevel: params.readingLevel ?? e.readingLevel,
             quizScore: { score: params.score, total: params.total },
             lastReviewedAt: nowIso,
           }
@@ -154,6 +157,7 @@ export function recordQuizScoreInTrail(
       ? params.titleGuess!.trim()
       : guessPageTitle(params.ocrText, params.titleGuess || "Scanned page"),
     pageRange: params.pageRange,
+    readingLevel: params.readingLevel,
     ocrText: params.ocrText.slice(0, 4_000),
     languageId: params.languageId,
     createdAt: nowIso,

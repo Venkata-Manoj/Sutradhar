@@ -1,3 +1,4 @@
+import { getReadingLevelPromptInstruction, type ReadingLevel } from "@/lib/reading-level";
 import { OUTPUT_LANGUAGES } from "@/lib/languages";
 import { PERSONAS_BY_ID } from "@/lib/personas-meta";
 import type {
@@ -199,7 +200,8 @@ export function buildPersonaSystemPrompt(
   persona: PersonaConfig,
   languageInstruction: string,
   languageLabel: string,
-  guideMode: "plaque" | "book" = "plaque"
+  guideMode: "plaque" | "book" = "plaque",
+  readingLevel: ReadingLevel = "standard"
 ): string {
   const examplesBlock = persona.fewShotExamples
     .map((ex) => `Example User: ${ex.user}\nExample Assistant: ${ex.assistant}`)
@@ -219,7 +221,7 @@ export function buildPersonaSystemPrompt(
     : persona.systemInstructions;
 
   const modeRule = isBook
-    ? "\nBOOK PAGE GROUNDING:\nUse names, characters, and events from the page text only. Do not use museum, plaque, or exhibit terminology. Do not invent plot details, documents, or props that are not present in the page text. If the text includes page markers like [p.12], cite relevant page numbers inline like (p.12)."
+    ? `\nBOOK PAGE GROUNDING:\nUse names, characters, and events from the page text only. Do not use museum, plaque, or exhibit terminology. Do not invent plot details, documents, or props that are not present in the page text. If the text includes page markers like [p.12], cite relevant page numbers inline like (p.12).\n${getReadingLevelPromptInstruction(readingLevel)}`
     : "";
 
   return [
