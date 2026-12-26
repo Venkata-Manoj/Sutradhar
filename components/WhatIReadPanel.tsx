@@ -2,6 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDownIcon } from "./Icons";
+import {
+  batchSentencesForBridge,
+  bridgeSentenceKey,
+  buildBridgeAudioQueue,
+  isTransliterationPairSupported,
+  unpackBridgeBatchResponse,
+} from "@/lib/bridge";
 import { getOutputLanguage } from "@/lib/languages";
 import {
   splitReadAlongSentences,
@@ -46,6 +53,7 @@ export function WhatIReadPanel({
   readAlong = null,
   dataSaver = false,
   onReadPageAloud,
+  onPlayBridgeAudio,
   onClearHighlight,
   onTranslated,
   onLookupWord,
@@ -60,6 +68,15 @@ export function WhatIReadPanel({
   readAlong?: ReadAlongState | null;
   dataSaver?: boolean;
   onReadPageAloud?: (startIndex?: number) => void;
+  onPlayBridgeAudio?: (
+    items: Array<{
+      sentenceIndex: number;
+      kind: "original" | "translated";
+      text: string;
+      languageCode: string;
+    }>,
+    sourceHash: string
+  ) => void;
   onClearHighlight?: () => void;
   onTranslated?: (latencyMs: number) => void;
   onLookupWord?: (
@@ -73,16 +90,26 @@ export function WhatIReadPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
+  const [bridgeMode, setBridgeMode] = useState(false);
+  const [bridgeTranslations, setBridgeTranslations] = useState<Record<string, string>>({});
+  const [bridgeLoading, setBridgeLoading] = useState(false);
+  const [showMyScript, setShowMyScript] = useState(false);
+  const [bridgeTranslit, setBridgeTranslit] = useState<Record<string, string>>({});
+  const [translitLoading, setTranslitLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const lineRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset per-source translation UI when a new source loads
+  // Reset per-source translation & bridge UI when a new source loads
   useEffect(() => {
     setShowTranslation(false);
+    setBridgeMode(false);
+    setShowMyScript(false);
     setError(null);
     setLoading(false);
+    setBridgeLoading(false);
+    setTranslitLoading(false);
   }, [resetKey]);
 
   useEffect(() => {
@@ -105,7 +132,131 @@ export function WhatIReadPanel({
   const currentTranslation = translations[cacheKey];
   const sourceCode = visualContext.language || ocrLanguageCode || "en-IN";
   const sameLanguage =
-    outputLanguageId !== "hinglish" && sourceCode === langOption.ttsLanguageCode;
+    outputLanguageId !== "hinglish" &&
+    outputLanguageId !== "tenglish" &&
+    sourceCode === langOption.ttsLanguageCode;
+  const canTransliterate = isTransliterationPairSupported(
+    sourceCode,
+    langOption.ttsLanguageCode
+  );
+  const bridgeTargetId = `bridge:${visualContext.imageHash}`;
+  const isBridgeReading = readAlong?.targetId === bridgeTargetId;
+
+  async function toggleBridge(nextChecked: boolean) {
+    setBridgeMode(nextChecked);
+    setError(null);
+    if (!nextChecked || sameLanguage) return;
+
+    const missingIdx: number[] = [];
+    const missingTexts: string[] = [];
+    for (let i = 0; i < pageSentences.length; i++) {
+      const k = bridgeSentenceKey(pageSentences[i], outputLanguageId);
+      if (!bridgeTranslations[k]) {
+        missingIdx.push(i);
+        missingTexts.push(pageSentences[i]);
+      }
+    }
+    if (missingTexts.length === 0) return;
+
+    setBridgeLoading(true);
+    try {
+      const batches = batchSentencesForBridge(missingTexts);
+      const updates: Record<string, string> = {};
+      for (const batch of batches) {
+        const res = await fetch("/api/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: batch.joined,
+            sourceLanguageCode: sourceCode,
+            targetLanguageId: outputLanguageId,
+          }),
+        });
+        if (res.status === 401) {
+          onUnauthorized?.();
+          throw new Error("Enter the demo access passcode to use Bridge mode.");
+        }
+        const data = (await res.json()) as {
+          translatedText?: string;
+          latencyMs?: number;
+          error?: string;
+        };
+        if (!res.ok) throw new Error(data.error || "Bridge translation failed.");
+        const unpacked = unpackBridgeBatchResponse(
+          data.translatedText || "",
+          batch.indices.length
+        );
+        for (let bi = 0; bi < batch.indices.length; bi++) {
+          const origIdx = missingIdx[batch.indices[bi]];
+          const k = bridgeSentenceKey(pageSentences[origIdx], outputLanguageId);
+          if (unpacked[bi]) updates[k] = unpacked[bi];
+        }
+        if (typeof data.latencyMs === "number") onTranslated?.(data.latencyMs);
+      }
+      setBridgeTranslations((prev) => ({ ...prev, ...updates }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load Bridge translations.");
+    } finally {
+      setBridgeLoading(false);
+    }
+  }
+
+  async function toggleMyScript(nextChecked: boolean) {
+    setShowMyScript(nextChecked);
+    setError(null);
+    if (!nextChecked || !canTransliterate) return;
+
+    const missingIdx: number[] = [];
+    const missingTexts: string[] = [];
+    for (let i = 0; i < pageSentences.length; i++) {
+      const k = bridgeSentenceKey(pageSentences[i], `tl:${langOption.ttsLanguageCode}`);
+      if (!bridgeTranslit[k]) {
+        missingIdx.push(i);
+        missingTexts.push(pageSentences[i]);
+      }
+    }
+    if (missingTexts.length === 0) return;
+
+    setTranslitLoading(true);
+    try {
+      const batches = batchSentencesForBridge(missingTexts);
+      const updates: Record<string, string> = {};
+      for (const batch of batches) {
+        const res = await fetch("/api/transliterate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: batch.joined,
+            sourceLanguageCode: sourceCode,
+            targetLanguageCode: langOption.ttsLanguageCode,
+          }),
+        });
+        if (res.status === 401) {
+          onUnauthorized?.();
+          throw new Error("Enter the demo access passcode to transliterate.");
+        }
+        const data = (await res.json()) as { transliteratedText?: string; error?: string };
+        if (!res.ok) throw new Error(data.error || "Transliteration failed.");
+        const unpacked = unpackBridgeBatchResponse(
+          data.transliteratedText || "",
+          batch.indices.length
+        );
+        for (let bi = 0; bi < batch.indices.length; bi++) {
+          const origIdx = missingIdx[batch.indices[bi]];
+          const k = bridgeSentenceKey(
+            pageSentences[origIdx],
+            `tl:${langOption.ttsLanguageCode}`
+          );
+          if (unpacked[bi]) updates[k] = unpacked[bi];
+        }
+      }
+      setBridgeTranslit((prev) => ({ ...prev, ...updates }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not transliterate right now.");
+    } finally {
+      setTranslitLoading(false);
+    }
+  }
 
   async function toggleTranslation(nextChecked: boolean) {
     setShowTranslation(nextChecked);
@@ -214,15 +365,60 @@ export function WhatIReadPanel({
                 Already in {langOption.label}
               </p>
             ) : (
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
-                <input
-                  type="checkbox"
-                  checked={showTranslation}
-                  onChange={(e) => void toggleTranslation(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--sarvam-blue)]"
-                />
-                <span>Show original + translation ({langOption.label} via Mayura)</span>
-              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={bridgeMode}
+                    onChange={(e) => void toggleBridge(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--sarvam-blue)]"
+                  />
+                  <span>Bridge</span>
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={showTranslation}
+                    onChange={(e) => void toggleTranslation(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--sarvam-blue)]"
+                  />
+                  <span>Show original + translation ({langOption.label} via Mayura)</span>
+                </label>
+                {bridgeMode && canTransliterate && (
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={showMyScript}
+                      onChange={(e) => void toggleMyScript(e.target.checked)}
+                      className="h-4 w-4 accent-[var(--sarvam-blue)]"
+                    />
+                    <span>Show in my script</span>
+                  </label>
+                )}
+                {bridgeMode && onPlayBridgeAudio && !bridgeLoading && (
+                  <button
+                    type="button"
+                    disabled={dataSaver}
+                    onClick={() => {
+                      const map: Record<number, string> = {};
+                      for (let i = 0; i < pageSentences.length; i++) {
+                        const k = bridgeSentenceKey(pageSentences[i], outputLanguageId);
+                        if (bridgeTranslations[k]) map[i] = bridgeTranslations[k];
+                      }
+                      const queue = buildBridgeAudioQueue({
+                        originals: pageSentences,
+                        translations: map,
+                        pageLanguageCode: sourceCode,
+                        targetLanguageCode: langOption.ttsLanguageCode,
+                      });
+                      onPlayBridgeAudio(queue, visualContext.imageHash);
+                    }}
+                    className="cursor-pointer rounded-full border border-[var(--neel-border)] bg-[var(--neel-soft)] px-3 py-1 text-[11px] font-medium text-[var(--neel-text)] disabled:opacity-45"
+                  >
+                    {isBridgeReading ? "Playing Bridge…" : "Play Bridge audio"}
+                  </button>
+                )}
+              </div>
             )}
             <div className="flex items-center gap-2">
               {typeof highlightedLineIndex === "number" && highlightedLineIndex >= 0 && (
@@ -250,6 +446,47 @@ export function WhatIReadPanel({
             <p className="rounded-[8px] border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-3 py-2 text-xs text-[var(--kumkum-text)]">
               {error}
             </p>
+          )}
+
+          {!sameLanguage && bridgeMode && (
+            <div className="space-y-2 rounded-[10px] border border-[var(--neel-border)] bg-[var(--surface-canvas)] p-3">
+              <p className="text-[11px] font-semibold text-[var(--ink-secondary)]">
+                Bridge view · original sentence + {langOption.label} underneath
+                {bridgeLoading ? " · translating…" : ""}
+                {translitLoading ? " · transliterating…" : ""}
+              </p>
+              <div className="max-h-72 space-y-2 overflow-auto">
+                {pageSentences.map((sentence, idx) => {
+                  const tKey = bridgeSentenceKey(sentence, outputLanguageId);
+                  const tlKey = bridgeSentenceKey(sentence, `tl:${langOption.ttsLanguageCode}`);
+                  const trans = bridgeTranslations[tKey];
+                  const translit = bridgeTranslit[tlKey];
+                  const pairActive =
+                    isBridgeReading &&
+                    Math.floor((readAlong?.sentenceIndex ?? -1) / 2) === idx;
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-[8px] border px-3 py-2 text-xs transition-colors ${
+                        pairActive
+                          ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)]"
+                          : "border-[var(--border-hairline)] bg-[var(--surface-panel)]"
+                      }`}
+                    >
+                      <p className="font-medium text-[var(--ink-primary)]">{sentence}</p>
+                      {showMyScript && canTransliterate && translit && (
+                        <p className="mt-0.5 italic text-[var(--ink-muted)]">{translit}</p>
+                      )}
+                      {trans ? (
+                        <p className="mt-1 text-[var(--neel-text)]">{trans}</p>
+                      ) : bridgeLoading ? (
+                        <div className="skeleton-shimmer mt-1.5 h-3 w-3/4 rounded" />
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           <div

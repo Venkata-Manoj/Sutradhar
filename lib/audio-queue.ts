@@ -174,6 +174,7 @@ export class AudioPlaybackController {
     chunks: string[];
     personaId: PersonaId;
     languageCode: string;
+    languageCodes?: string[];
     speaker: string;
   }): Promise<boolean> {
     this.cancel("cancelled");
@@ -186,7 +187,7 @@ export class AudioPlaybackController {
         sequence,
         text,
         personaId: params.personaId,
-        languageCode: params.languageCode,
+        languageCode: params.languageCodes?.[sequence] || params.languageCode,
         speaker: params.speaker,
       }));
 

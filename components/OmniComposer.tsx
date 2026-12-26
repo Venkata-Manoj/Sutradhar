@@ -1661,6 +1661,7 @@ export function OmniComposer() {
     startIndex?: number;
     personaId: PersonaId;
     languageCode: string;
+    languageCodes?: string[];
     speaker: string;
   }) {
     if (userSettings.dataSaver) {
@@ -1695,6 +1696,7 @@ export function OmniComposer() {
       chunks,
       personaId: params.personaId,
       languageCode: params.languageCode,
+      languageCodes: params.languageCodes?.slice(startIndex),
       speaker: params.speaker,
     });
   }
@@ -4268,6 +4270,18 @@ export function OmniComposer() {
         readAlong={readAlongState}
         dataSaver={userSettings.dataSaver}
         onReadPageAloud={(idx) => handleReadPageAloud(idx ?? 0)}
+        onPlayBridgeAudio={(items, hash) => {
+          if (items.length === 0) return;
+          startReadAlong({
+            targetId: `bridge:${hash}`,
+            sentences: items.map((it) => it.text),
+            startIndex: 0,
+            personaId: selectedPersona,
+            languageCode: items[0].languageCode,
+            languageCodes: items.map((it) => it.languageCode),
+            speaker: activeMeta?.voicePreset || "ashok_hi_news",
+          });
+        }}
         onClearHighlight={() => setHighlightedLineIndex(null)}
         onTranslated={(ms) => setTranslateLatencyMs(ms)}
         onLookupWord={(rawText, rect, contextText, sourceHash, sourceTitle) =>
