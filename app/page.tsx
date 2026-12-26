@@ -81,12 +81,12 @@ export default function HomePage() {
         <section className="kolam-bg mx-auto max-w-6xl px-4 pb-10 pt-10 sm:px-8 sm:pb-14 sm:pt-16">
           <div className="relative z-10 grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-7">
-              <h1 className="max-w-[16ch] text-[2.25rem] font-semibold leading-[1.08] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[3.1rem] lg:text-[3.45rem]">
-                Every plaque has a story. Hear it your way.
+              <h1 className="max-w-[18ch] text-[2.2rem] font-semibold leading-[1.08] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[3.05rem] lg:text-[3.35rem]">
+                Read any page in your language. Then actually remember it.
               </h1>
               <p className="mt-4 max-w-[52ch] text-base leading-[1.65] text-[var(--ink-secondary)] sm:text-[1.0625rem]">
-                Point at any plaque, sign or book page. Sutradhar explains it like a scholar, a
-                friend or a storyteller, in your language.
+                Snap a book page, PDF chapter or notes. Hear it explained, then quiz yourself,
+                teach it back and review.
               </p>
 
               <p className="mt-5 text-sm font-medium text-[var(--sarvam-blue)]">
@@ -133,7 +133,77 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="relative z-10 mt-12">
+          <div className="relative z-10 mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="paper-card rounded-[14px] border border-[var(--border-hairline)] p-4">
+              <p className="text-xs font-semibold text-[var(--ink-primary)]">Reading receipt</p>
+              <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+                Shows what you got right, missed, and mixed up with the exact page line.
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-1.5 text-[10px] font-medium">
+                <span className="rounded-full bg-[var(--leaf-soft)] px-2 py-0.5 text-[var(--leaf-text)]">
+                  Got it 3
+                </span>
+                <span className="rounded-full bg-[var(--error-soft)] px-2 py-0.5 text-[var(--error-text)]">
+                  Missed 1
+                </span>
+                <span className="rounded-full bg-[var(--kumkum-soft)] px-2 py-0.5 text-[var(--kumkum-text)]">
+                  Mixed up 1
+                </span>
+              </div>
+            </div>
+
+            <div className="paper-card rounded-[14px] border border-[var(--border-hairline)] p-4">
+              <p className="text-xs font-semibold text-[var(--ink-primary)]">Teach it back</p>
+              <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+                Explain the page by voice or text and get checked against the source.
+              </p>
+              <div className="mt-2.5 space-y-1.5 text-[10px] font-medium text-[var(--ink-secondary)]">
+                <div className="flex items-center gap-2">
+                  <span className="w-14">Recall</span>
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+                    <span className="block h-full w-4/5 rounded-full bg-[#4250d5]" />
+                  </span>
+                  <span className="font-mono-data">8/10</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-14">Accuracy</span>
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+                    <span className="block h-full w-[90%] rounded-full bg-[#496d21]" />
+                  </span>
+                  <span className="font-mono-data">9/10</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="paper-card rounded-[14px] border border-[var(--border-hairline)] p-4">
+              <p className="text-xs font-semibold text-[var(--ink-primary)]">Review deck</p>
+              <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+                Missed quiz answers return in boxes over 1, 3, 7 and 14 days.
+              </p>
+              <div className="mt-2.5 flex items-center gap-1 text-[10px] font-mono-data font-medium text-[var(--neel-text)]">
+                <span className="rounded bg-[var(--neel-soft)] px-1.5 py-0.5">1d</span>
+                <span aria-hidden="true">→</span>
+                <span className="rounded bg-[var(--neel-soft)] px-1.5 py-0.5">3d</span>
+                <span aria-hidden="true">→</span>
+                <span className="rounded bg-[var(--neel-soft)] px-1.5 py-0.5">7d</span>
+                <span aria-hidden="true">→</span>
+                <span className="rounded bg-[var(--neel-soft)] px-1.5 py-0.5">14d</span>
+              </div>
+            </div>
+
+            <div className="paper-card rounded-[14px] border border-[var(--border-hairline)] p-4">
+              <p className="text-xs font-semibold text-[var(--ink-primary)]">Local streak</p>
+              <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+                Tracks your daily reading, quizzes and reviews in your own browser.
+              </p>
+              <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--neel-border)] bg-[var(--neel-soft)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--neel-text)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--sarvam-blue)]" aria-hidden="true" />
+                <span>3 day streak · no login</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative z-10 mt-10">
             <SutraThreadSteps />
           </div>
         </section>
@@ -147,12 +217,11 @@ export default function HomePage() {
         <section id="studio" className="scroll-mt-20 mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
           <div className="mb-6">
             <h2 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-3xl">
-              Plaque, sign &amp; book page guide
+              Book page, chapter &amp; notes guide
             </h2>
             <p className="mt-1.5 max-w-[62ch] text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]">
-              Reads printed text via Document AI OCR (not unlabeled photo captioning). Ask a
-              question, then switch between Acharya, Mitra or Kathakaar while keeping the same
-              subject in memory.
+              Upload a page, pick a PDF chapter, or paste notes. Switch between Acharya, Mitra
+              and Kathakaar in any language while keeping the same passage in memory.
             </p>
           </div>
 
