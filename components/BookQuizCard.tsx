@@ -28,7 +28,12 @@ export function BookQuizCard({
   onRetry?: () => void;
   onNewQuestions?: () => void;
   onHighlightSourceLine?: (sourceLine: string) => void;
-  onComplete: (score: number, total: number, wrongQuestions: QuizQuestionItem[]) => void;
+  onComplete: (
+    score: number,
+    total: number,
+    wrongQuestions: QuizQuestionItem[],
+    selectedAnswers: Record<number, number>
+  ) => void;
 }) {
   const [selected, setSelected] = useState<Record<number, number>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -76,7 +81,7 @@ export function BookQuizCard({
     setSubmitted(true);
     const graded = gradeQuizAnswers(questions, selected);
     const wrongQuestions = questions.filter((_, i) => !graded.results[i]);
-    onComplete(graded.score, graded.total, wrongQuestions);
+    onComplete(graded.score, graded.total, wrongQuestions, selected);
   }
 
   return (

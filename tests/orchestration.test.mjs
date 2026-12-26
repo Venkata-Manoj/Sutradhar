@@ -495,6 +495,11 @@ import {
   upsertSavedWord,
 } from "../lib/word-help.ts";
 import {
+  buildReadingReceipt,
+  findExactPageLine,
+  validateFocusLines,
+} from "../lib/reading-receipt.ts";
+import {
   getQuizLevelInstruction,
   getReadingLevelPromptInstruction,
   normalizeReadingLevel,
@@ -1572,5 +1577,63 @@ test("R0: OCR cache TTL defaults to 7 days and word help returns exact verbatim 
   const noPage = resolveWordExample("rasgullas", "", "A sweet cottage cheese ball.");
   assert.equal(noPage.isExact, false);
   assert.equal(noPage.example, "A sweet cottage cheese ball.");
+});
+
+// ---------------------------------------------------------------------------
+// 14. Phase R1 & R2 Regression Tests (Reading Receipt & Retry Missed)
+// ---------------------------------------------------------------------------
+
+test("R1 & R2: receipt splits Got it / Missed / Mixed up, verifies page lines, and validates focusLines", () => {
+  const page =
+    "[p.1]\nHer mother gave me rasgullas before the evening train.\nHer father asked me about my job at the software company.\nWe reached the station at sunset.";
+
+  const receipt = buildReadingReceipt({
+    questions: [
+      {
+        question: "Who asked about the job?",
+        options: ["Her father", "Her mother", "Uncle"],
+        correctIndex: 0,
+        sourceLine: "Her father asked me about my job at the software company.",
+        pageNumber: 1,
+      },
+      {
+        question: "What did her mother give?",
+        options: ["Rasgullas", "Software company", "Samosa"],
+        correctIndex: 0,
+        sourceLine: "Her mother gave me rasgullas before the evening train.",
+        pageNumber: 1,
+      },
+      {
+        question: "When did we reach the station?",
+        options: ["At sunset", "Midnight", "At noon"],
+        correctIndex: 0,
+        sourceLine: "We reached the station at sunset.",
+        pageNumber: 1,
+      },
+    ],
+    // Q0 right, Q1 mixed up ("Software company" exists on another line!), Q2 missed ("Midnight" not on page)
+    selected: { 0: 0, 1: 1, 2: 1 },
+    pageText: page,
+  });
+
+  assert.equal(receipt.score, 1);
+  assert.equal(receipt.total, 3);
+  assert.equal(receipt.gotIt.length, 1);
+  assert.equal(receipt.mixedUp.length, 1);
+  assert.match(receipt.mixedUp[0].chosenLine, /software company/i);
+  assert.match(receipt.mixedUp[0].correctLine, /rasgullas/i);
+  assert.equal(receipt.missed.length, 1);
+  assert.match(receipt.missed[0].pageLine, /station at sunset/i);
+
+  // Exact page line verifier rejects fabricated quotes
+  assert.equal(findExactPageLine("A completely invented line", page), null);
+  assert.ok(findExactPageLine("Her mother gave me rasgullas", page));
+
+  // R2 focusLines validation accepts only real substrings from the source
+  const validated = validateFocusLines(
+    ["We reached the station at sunset.", "Injected fake line not in text"],
+    page
+  );
+  assert.deepEqual(validated, ["We reached the station at sunset."]);
 });
 

@@ -42,6 +42,11 @@ import {
   stepReadingLevel,
   type ReadingLevel,
 } from "@/lib/reading-level";
+import {
+  buildReadingReceipt,
+  type ReadingReceiptSummary,
+} from "@/lib/reading-receipt";
+import { ReadingReceiptCard } from "./ReadingReceiptCard";
 import { ReadingTrail } from "./ReadingTrail";
 import { ReviewDeckCard } from "./ReviewDeckCard";
 import {
@@ -276,7 +281,17 @@ export function OmniComposer() {
   const [quizError, setQuizError] = useState<string | null>(null);
   const [quizRunId, setQuizRunId] = useState(0);
   const [activeQuizHash, setActiveQuizHash] = useState<string | null>(null);
-  const lastQuizOptionsRef = useRef<{ savedPageText?: string; hash?: string; languageId?: string } | undefined>(undefined);
+  const [activeReceipt, setActiveReceipt] = useState<{
+    sourceHash: string;
+    sourceTitle: string;
+    receipt: ReadingReceiptSummary;
+  } | null>(null);
+  const [rememberPoints, setRememberPoints] = useState<string[]>([]);
+  const [rememberLoading, setRememberLoading] = useState(false);
+  const lastQuizWasRetryRef = useRef(false);
+  const lastQuizOptionsRef = useRef<
+    { savedPageText?: string; hash?: string; languageId?: string; focusLines?: string[] } | undefined
+  >(undefined);
   const [readingTrail, setReadingTrail] = useState<ReadingTrailEntry[]>([]);
   const [reviewDeck, setReviewDeck] = useState<ReviewCard[]>([]);
   const [reviewDays, setReviewDays] = useState<string[]>([]);
@@ -1753,10 +1768,12 @@ export function OmniComposer() {
     hash?: string;
     languageId?: string;
     questionCount?: 3 | 5;
+    focusLines?: string[];
   }) {
     const targetHash = options?.hash ?? visualContext?.imageHash ?? null;
     const targetLang = options?.languageId ?? outputLanguageId;
     lastQuizOptionsRef.current = options;
+    lastQuizWasRetryRef.current = Boolean(options?.focusLines?.length);
     setQuizRunId((id) => id + 1);
     setActiveQuizHash(targetHash);
     setQuizError(null);
@@ -1773,6 +1790,7 @@ export function OmniComposer() {
           sampleId: options?.savedPageText ? undefined : (activeSampleId ?? undefined),
           questionCount: options?.questionCount,
           readingLevel,
+          focusLines: options?.focusLines,
           savedPageText: options?.savedPageText,
         }),
       });
@@ -2006,10 +2024,66 @@ export function OmniComposer() {
     setNotice(`Imported ${res.added} new review ${res.added === 1 ? "card" : "cards"}.`);
   }
 
+  async function handleLoadRemember(sourceHash: string) {
+    setRememberLoading(true);
+    try {
+      const res = await fetch("/api/remember", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceHash,
+          sessionId: sessionIdRef.current || undefined,
+          sampleId: activeSampleId ?? undefined,
+          languageId: outputLanguageId,
+          readingLevel,
+        }),
+      });
+      const data = (await res.json()) as { points?: string[]; error?: string };
+      if (!res.ok || !data.points?.length) {
+        throw new Error(data.error || "Could not load 3 things to remember.");
+      }
+      setRememberPoints(data.points);
+      setActiveReceipt((prev) =>
+        prev && prev.sourceHash === sourceHash
+          ? { ...prev, receipt: { ...prev.receipt, rememberPoints: data.points } }
+          : prev
+      );
+      setReadingTrail((prev) => {
+        const next = prev.map((e) =>
+          e.imageHash === sourceHash && e.receipt
+            ? { ...e, receipt: { ...e.receipt, rememberPoints: data.points } }
+            : e
+        );
+        try {
+          window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load remember lines.");
+    } finally {
+      setRememberLoading(false);
+    }
+  }
+
+  function handleListenRemember(points: string[]) {
+    const lang = getOutputLanguage(outputLanguageId);
+    const pMeta = PERSONAS_BY_ID[selectedPersona];
+    void audioControllerRef.current?.start({
+      chunks: chunkTextForTts(points.join(" ")),
+      personaId: pMeta.id,
+      languageCode: lang.ttsLanguageCode,
+      speaker: activeMeta?.voicePreset || "ashok_hi_news",
+    });
+  }
+
   function handleQuizComplete(
     score: number,
     total: number,
-    wrongQuestions: QuizQuestionItem[] = []
+    wrongQuestions: QuizQuestionItem[] = [],
+    selectedAnswers: Record<number, number> = {}
   ) {
     const hash = activeQuizHash || visualContext?.imageHash;
     if (!hash) return;
@@ -2018,25 +2092,72 @@ export function OmniComposer() {
     const sourceTitle = chapterInfo
       ? `${chapterInfo.fileName} (${chapterInfo.pageRange})`
       : visualContext?.fileName || "Book page";
+    const pageText = visualContext?.ocrText || lastQuizOptionsRef.current?.savedPageText || "";
+
+    // Build Reading Receipt (Got it / Missed / Mixed up)
+    const receipt = buildReadingReceipt({
+      questions: quizQuestions,
+      selected: selectedAnswers,
+      pageText,
+    });
+    setActiveReceipt({ sourceHash: hash, sourceTitle, receipt });
+    setRememberPoints([]);
+
     setReadingTrail((prev) => {
-      const next = recordQuizScoreInTrail(prev, {
+      const updated = recordQuizScoreInTrail(prev, {
         imageHash: hash,
         titleGuess: sourceTitle,
         pageRange: chapterInfo?.pageRange,
         readingLevel: guideMode === "book" ? readingLevel : undefined,
-        ocrText: visualContext?.ocrText || "",
+        ocrText: pageText,
         languageId: outputLanguageId,
         score,
         total,
-      });
+      }).map((e) => (e.imageHash === hash ? { ...e, receipt } : e));
       try {
-        window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+        window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(updated));
         window.dispatchEvent(new CustomEvent("sutradhar:trail-updated"));
       } catch {
         // Ignore quota errors
       }
-      return next;
+      return updated;
     });
+
+    // If this was a "Retry what I missed" quiz, right answers promote matching review cards up 1 box
+    if (lastQuizWasRetryRef.current) {
+      const rightQs = new Set(
+        quizQuestions
+          .filter((_, i) => selectedAnswers[i] === quizQuestions[i].correctIndex)
+          .map((q) => q.question.trim().toLowerCase())
+      );
+      const rightLines = new Set(
+        quizQuestions
+          .filter((_, i) => selectedAnswers[i] === quizQuestions[i].correctIndex)
+          .map((q) => q.sourceLine.trim().toLowerCase())
+      );
+      let nextDeck = reviewDeck;
+      const nowIso = new Date().toISOString();
+      for (const card of reviewDeck) {
+        if (
+          card.sourceHash === hash &&
+          (rightQs.has(card.question.trim().toLowerCase()) ||
+            (card.sourceLine && rightLines.has(card.sourceLine.trim().toLowerCase())))
+        ) {
+          nextDeck = applyReviewResult(nextDeck, card.id, true, nowIso);
+        }
+      }
+      if (wrongQuestions.length > 0) {
+        nextDeck = addWrongQuestionsToDeck(nextDeck, {
+          sourceHash: hash,
+          sourceTitle,
+          languageId: outputLanguageId,
+          wrongQuestions,
+        });
+      }
+      persistReviewDeck(nextDeck);
+      recordReviewDay(nowIso);
+      return;
+    }
 
     // Save every wrong question to local Leitner review deck (0 API calls)
     if (wrongQuestions.length > 0) {
@@ -3223,6 +3344,30 @@ export function OmniComposer() {
                 onHighlightSourceLine={(line) => handleHighlightSentence(line)}
                 onComplete={handleQuizComplete}
               />
+
+              {activeReceipt && (
+                <ReadingReceiptCard
+                  receipt={activeReceipt.receipt}
+                  sourceTitle={activeReceipt.sourceTitle}
+                  outputLanguageId={outputLanguageId}
+                  rememberPoints={
+                    rememberPoints.length > 0
+                      ? rememberPoints
+                      : activeReceipt.receipt.rememberPoints || []
+                  }
+                  rememberLoading={rememberLoading}
+                  onLoadRemember={() => void handleLoadRemember(activeReceipt.sourceHash)}
+                  onListenRemember={handleListenRemember}
+                  onRetryMissed={(focusLines) =>
+                    void handleStartQuiz({
+                      hash: activeReceipt.sourceHash,
+                      languageId: outputLanguageId,
+                      focusLines,
+                    })
+                  }
+                  onClose={() => setActiveReceipt(null)}
+                />
+              )}
 
               {failedChapterPages.length > 0 && (
                 <div className="space-y-1.5 rounded-[10px] border border-[var(--error-border)] bg-[var(--error-soft)] px-4 py-2.5 text-xs text-[var(--error-text)]">

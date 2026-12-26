@@ -12,6 +12,16 @@ export interface ReadingTrailEntry {
     score: number;
     total: number;
   };
+  teachBackScore?: number;
+  receipt?: {
+    score: number;
+    total: number;
+    gotIt: Array<{ question: string; answer: string; pageNumber?: number }>;
+    missed: Array<{ question: string; correctAnswer: string; chosenAnswer: string; pageLine: string; pageNumber?: number }>;
+    mixedUp: Array<{ question: string; correctAnswer: string; chosenAnswer: string; correctLine: string; chosenLine: string; pageNumber?: number }>;
+    rememberPoints?: string[];
+    createdAt: string;
+  };
 }
 
 export const READING_TRAIL_KEY = "omni_reading_trail_v1";
