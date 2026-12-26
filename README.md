@@ -8,6 +8,12 @@ Live demo: [https://sutradhar-alpha.vercel.app](https://sutradhar-alpha.vercel.a
 
 ## Screenshots & Demo Video
 
+
+
+https://github.com/user-attachments/assets/7a7ed47d-bfee-4d50-85a8-20fadfa2eff2
+
+
+
 ![Dark theme](public/dark.png)
 
 ---
