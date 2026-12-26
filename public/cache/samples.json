@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "generatedAt": "2026-12-25T04:50:20.679Z",
+  "generatedAt": "2026-12-26T15:01:11.456Z",
   "samples": {
     "sample-exhibit": {
       "sampleId": "sample-exhibit",
@@ -666,6 +666,334 @@
           "replyText": "മാലബാർ തുറമുഖങ്ങളെയും ഉൾനാടൻ ഗിൽഡ് പട്ടണങ്ങളെയും ബന്ധിപ്പിച്ചിരുന്ന തീരദേശ സുഗന്ധവ്യഞ്ജന-പരുത്തി പാതകൾ ഒരുകാലത്ത് സജീവമായിരുന്നു. കച്ചവടക്കാർ തങ്ങളുടെ ചെറിയ ലെഡ്ജറുകളിൽ സാധനങ്ങളുടെ ഭാരവും കാലവർഷം എത്തുന്ന സമയവും തുറമുഖ നികുതികളും കൃത്യമായി രേഖപ്പെടുത്തിയിരുന്നു. ആ പഴയ കൈയെഴുത്തുപ്രതികളുടെ അരികുകളിൽ ആർക്കൈവൽ സംരക്ഷണത്തിനായി നടത്തിയ അറ്റകുറ്റപ്പണികളുടെ അടയാളങ്ങൾ ഇന്നും കാണാം. കപ്പലുകൾ തിരമാലകളിലൂടെ സഞ്ചരിക്കുമ്പോൾ ഇത്തരം കണക്കുപുസ്തകങ്ങൾ കച്ചവടക്കാരുടെ വിശ്വസ്ത കൂട്ടാളിയായിരുന്നുവെന്ന് നമുക്ക് ഊഹിക്കാം. ഈ രേഖകൾ പഴയ വ്യാപാര ശൃംഖലകളുടെ ഓർമ്മകൾ ഇന്നും കാത്തുസൂക്ഷിക്കുന്നു.",
           "audioUrl": "/cache/audio/sample-manuscript_storyteller_ml-IN.mp3",
           "generatedAt": "2026-12-25T04:51:45.834Z"
+        }
+      }
+    },
+    "sample-tagore": {
+      "sampleId": "sample-tagore",
+      "title": "Gitanjali 35",
+      "defaultQuery": "Explain the imagery and main idea of this poem.",
+      "defaultPersonaId": "expert_guide",
+      "visualContext": {
+        "imageHash": "d76cafc47b2d10bdb99c5881bea53e2a5e46328757777d11ca8142153c7c22f5",
+        "fileName": "Gitanjali 35 (pre-cached fixture)",
+        "sourceType": "text",
+        "ocrText": "Where the mind is without fear and the head is held high; Where knowledge is free; Where the world has not been broken up into fragments by narrow domestic walls; Where words come out from the depth of truth; Where tireless striving stretches its arms towards perfection; Where the clear stream of reason has not lost its way into the dreary desert sand of dead habit; Where the mind is led forward by thee into ever-widening thought and action; Into that heaven of freedom, my Father, let my country awake.",
+        "sceneSummary": "User-supplied text input (no image OCR run).",
+        "visibleCues": [
+          "1 readable text line extracted"
+        ],
+        "uncertainty": [],
+        "untrustedWarning": false,
+        "untrustedPatterns": [],
+        "visionStatus": "text_only",
+        "processedAt": "2026-12-26T15:01:11.478Z",
+        "latencyMs": 0,
+        "cached": false
+      },
+      "answers": {
+        "expert_guide:en-IN": {
+          "sampleId": "sample-tagore",
+          "personaId": "expert_guide",
+          "languageId": "en-IN",
+          "ttsLanguageCode": "en-IN",
+          "voicePreset": "ashok_hi_news",
+          "replyText": "The poem presents a vision of an ideal nation where the mind is without fear and the head is held high. It employs the imagery of knowledge as something freely available, the world as whole rather than fragmented by narrow domestic walls, words emerging from the depth of truth, tireless striving reaching toward perfection, reason as a clear stream that has not vanished into the dreary desert sand of dead habit, and the mind being led forward by a divine presence into ever-widening thought and action. The main idea is a prayer for the country to awaken into that heaven of freedom. I cannot verify from the provided text alone whether the speaker is addressing a literal father, a spiritual figure, or the nation itself, nor can I confirm the exact title or author of the work.",
+          "audioUrl": "/cache/audio/sample-tagore_expert_guide_en-IN.mp3",
+          "generatedAt": "2026-12-26T15:01:13.888Z"
+        },
+        "expert_guide:hi-IN": {
+          "sampleId": "sample-tagore",
+          "personaId": "expert_guide",
+          "languageId": "hi-IN",
+          "ttsLanguageCode": "hi-IN",
+          "voicePreset": "ashok_hi_news",
+          "replyText": "इस कविता में मन के निडर और सिर ऊँचा रखने की स्थिति का चित्रण किया गया है। ज्ञान को मुक्त बताया गया है। दुनिया को संकीर्ण घरेलू दीवारों से खंडित न होने की कल्पना है। शब्द सत्य की गहराई से उत्पन्न होते हैं। अथक प्रयास पूर्णता की ओर बढ़ते हैं। तर्क की स्पष्ट धारा मृत आदतों के नीरस रेगिस्तान में खो नहीं जाती। मन को व्यापक विचार और कर्म की ओर ले जाया जाता है। अंतिम पंक्ति में स्वतंत्रता के उस स्वर्ग में देश के जागृत होने की प्रार्थना है। मुख्य विचार एक ऐसे आदर्श राष्ट्र का निर्माण है जहाँ भय, अज्ञान और संकीर्णता न हो। यह पाठ केवल दिए गए अंश पर आधारित है। पूरे मूल पाठ के बिना लेखक, शीर्षक, प्रकाशन वर्ष या अन्य प्रासंगिक विवरणों की पुष्टि केवल इस अंश से नहीं की जा सकती।",
+          "audioUrl": "/cache/audio/sample-tagore_expert_guide_hi-IN.mp3",
+          "generatedAt": "2026-12-26T15:01:17.576Z"
+        },
+        "expert_guide:te-IN": {
+          "sampleId": "sample-tagore",
+          "personaId": "expert_guide",
+          "languageId": "te-IN",
+          "ttsLanguageCode": "te-IN",
+          "voicePreset": "ashok_hi_news",
+          "replyText": "ఈ పద్యం స్వేచ్ఛాయుతమైన మరియు జ్ఞానవంతమైన భారతదేశాన్ని ఊహించుకుంటుంది. ఇందులో మనస్సు భయం లేకుండా ఉండటం, తల ఎత్తుగా ఉండటం, జ్ఞానం అందరికీ ఉచితంగా లభించడం, సత్యం నుండి పదాలు వెలువడటం, నిరంతర కృషి పరిపూర్ణత వైపు సాగడం వంటి చిత్రాలు ఉన్నాయి. అలాగే స్పష్టమైన హేతువు పాత అలవాట్ల ఎడారిలో చిక్కుకోకుండా ఉండటం, మరియు నిరంతర ఆలోచన మరియు చర్యల ద్వారా మనస్సు ముందుకు నడిపించబడటం వంటివి వర్ణించబడ్డాయి. చివరగా ఆ స్వేచ్ఛా స్వర్గంలో తన దేశం మేల్కొనాలని కవి తన తండ్రితో కోరుతున్నాడు. ఈ పద్యం యొక్క ప్రధాన ఉద్దేశ్యం దేశానికి నిజమైన స్వేచ్ఛ మరియు మేధో వికాసం తీసుకురావడం. అయితే ఈ వచనంలో రచయిత పేరు, పద్యం సంఖ్య లేదా ఇతర సందర్భోచిత వివరాలు లేవు కాబట్టి వాటిని ఓసిఆర్ వచనం నుండి మాత్రమే ధృవీకరించలేము.",
+          "audioUrl": "/cache/audio/sample-tagore_expert_guide_te-IN.mp3",
+          "generatedAt": "2026-12-26T15:01:21.448Z"
+        },
+        "simple_explainer:en-IN": {
+          "sampleId": "sample-tagore",
+          "personaId": "simple_explainer",
+          "languageId": "en-IN",
+          "ttsLanguageCode": "en-IN",
+          "voicePreset": "roopa_hi_companion",
+          "replyText": "The poem paints a picture of a free nation where people think boldly without fear and hold their heads high. It values open learning and truth spoken from deep within. It asks for a land united beyond narrow walls, where steady effort reaches toward perfection. It also calls for clear reason that avoids dead habits, guided by a higher power into wider thought and action. The main idea is a prayer for the country to awaken into a heaven of freedom. There is no noted uncertainty here.",
+          "generatedAt": "2026-12-26T15:01:22.097Z"
+        },
+        "simple_explainer:hi-IN": {
+          "sampleId": "sample-tagore",
+          "personaId": "simple_explainer",
+          "languageId": "hi-IN",
+          "ttsLanguageCode": "hi-IN",
+          "voicePreset": "roopa_hi_companion",
+          "replyText": "इस कविता में एक ऐसे देश की कल्पना की गई है जहाँ लोग बिना किसी डर के रहें और उनका सिर गर्व से ऊँचा हो। ज्ञान सबके लिए मुफ्त हो और दुनिया छोटी दीवारों से बंटी न हो। सच्चाई गहराई से बोले और लगातार मेहनत पूर्णता की ओर बढ़े। तर्क साफ रहे और पुरानी आदतों के सूखे रेगिस्तान में खो न जाए। मन को हमेशा बड़े विचारों और कर्म की ओर आगे बढ़ाया जाए। अंत में कवि अपने पिता से प्रार्थना करता है कि देश इस स्वतंत्रता के स्वर्ग में जागे। इसमें कोई अनिश्चितता नहीं है।",
+          "generatedAt": "2026-12-26T15:01:22.538Z"
+        },
+        "simple_explainer:te-IN": {
+          "sampleId": "sample-tagore",
+          "personaId": "simple_explainer",
+          "languageId": "te-IN",
+          "ttsLanguageCode": "te-IN",
+          "voicePreset": "roopa_hi_companion",
+          "replyText": "ఈ పద్యం ఒక స్వేచ్ఛాయుతమైన దేశాన్ని కళ్ళ ముందు ఉంచుతుంది. భయం లేని మనస్సు, గర్వంగా ఉన్న తల, జ్ఞానం అందరికీ దొరికే చోటు, సత్యం నుండి వచ్చే మాటలు, నిరంతర కృషి, స్పష్టమైన ఆలోచన, ఇరుకైన గోడలు లేని ప్రపంచం వంటి చిత్రాలు ఇందులో ఉన్నాయి. ఈ స్వేచ్ఛా స్వర్గంలోకి తన దేశాన్ని మేల్కొల్పమని కవి తన తండ్రిని కోరుతున్నాడు. ఇందులో ఎటువంటి అనిశ్చితి లేదు.",
+          "generatedAt": "2026-12-26T15:01:23.295Z"
+        },
+        "storyteller:en-IN": {
+          "sampleId": "sample-tagore",
+          "personaId": "storyteller",
+          "languageId": "en-IN",
+          "ttsLanguageCode": "en-IN",
+          "voicePreset": "dev_en_conversational",
+          "replyText": "This excerpt from Gitanjali 35 paints a vision of an ideal nation awakened by divine guidance. The imagery moves from the bold posture of a head held high to the open expanse of free knowledge and the unbroken wholeness of the world. Narrow domestic walls suggest social division, while words emerging from the depth of truth evoke sincere speech. Tireless striving reaches toward perfection, and reason flows like a clear stream that avoids the dreary desert sand of dead habit. The mind is led forward into ever-widening thought and action, culminating in a heaven of freedom. Imagine the speaker standing at the threshold of this dawn, hands lifted in quiet prayer, as the country stirs from slumber into that awakened state. The main idea is a collective aspiration for spiritual, intellectual, and social liberation under a higher guiding presence.",
+          "generatedAt": "2026-12-26T15:01:23.881Z"
+        },
+        "storyteller:hi-IN": {
+          "sampleId": "sample-tagore",
+          "personaId": "storyteller",
+          "languageId": "hi-IN",
+          "ttsLanguageCode": "hi-IN",
+          "voicePreset": "dev_en_conversational",
+          "replyText": "इस कविता में एक ऐसे राष्ट्र की कल्पना की गई है जहाँ भय और अज्ञानता का कोई स्थान नहीं है। सिर ऊँचा रखने का अर्थ है आत्मसम्मान और आत्मविश्वास। ज्ञान के मुक्त प्रवाह को एक खुली नदी के रूप में दर्शाया गया है। संकीर्ण घरेलू दीवारों से बंटे समाज को तोड़कर एकता स्थापित करने की कामना है। सत्य की गहराई से निकले शब्द ईमानदारी का प्रतीक हैं। निरंतर प्रयास और तर्क की स्पष्ट धारा को मृत आदतों के सूखे रेगिस्तान से बचाए रखने की बात कही गई है। अंत में पिता के प्रति प्रार्थना है कि देश को स्वतंत्रता के उस स्वर्ग में जगाया जाए। कल्पना कीजिए कि एक युवा आँखें मूँदकर इस मुक्त आकाश की ओर देख रहा है, जहाँ विचार और कर्म की सीमाएँ लगातार विस्तृत हो रही हैं।",
+          "generatedAt": "2026-12-26T15:01:24.783Z"
+        },
+        "storyteller:te-IN": {
+          "sampleId": "sample-tagore",
+          "personaId": "storyteller",
+          "languageId": "te-IN",
+          "ttsLanguageCode": "te-IN",
+          "voicePreset": "dev_en_conversational",
+          "replyText": "ఈ పద్యం ఒక స్వేచ్ఛాయుత దేశపు కల గురించి చెబుతుంది. మనస్సు భయం లేకుండా, తల ఎత్తుకుని ఉండే చోట జ్ఞానం అందరికీ ఉచితంగా దొరికే చోట అని వర్ణిస్తుంది. సంకుచితమైన గోడల వల్ల విడిపోయిన ప్రపంచాన్ని దాటి, నిజాల లోతుల నుండి వచ్చే మాటలను ఊహించుకోండి. అలసిపోని నిరంతర ప్రయత్నం పరిపూర్ణత వైపు సాగే చోట, స్పష్టమైన తర్కం పాత అలవాట్ల ఎడారిలో చిక్కుకోకుండా ప్రవహించే చోట అని కవి ఆకాంక్షిస్తాడు. మనస్సును నిరంతరం విస్తరించే ఆలోచనలు మరియు చర్యల వైపు నడిపించే ఆ స్వేచ్ఛా స్వర్గం కోసం తండ్రిని ప్రార్థిస్తాడు. దీని ప్రధాన ఆలోచన జాతీయ విముక్తి మరియు మేధో స్వేచ్ఛ.",
+          "generatedAt": "2026-12-26T15:01:28.414Z"
+        }
+      }
+    },
+    "sample-panchatantra": {
+      "sampleId": "sample-panchatantra",
+      "title": "The Lion & the Rabbit",
+      "defaultQuery": "Tell me this Panchatantra story and what lesson it teaches.",
+      "defaultPersonaId": "storyteller",
+      "visualContext": {
+        "imageHash": "0a819b3c595caa356fd904359462cce85aaf791cdf0c056edb831bd23f67bfeb",
+        "fileName": "The Lion & the Rabbit (pre-cached fixture)",
+        "sourceType": "text",
+        "ocrText": "A fierce lion named Bhasuraka hunted many animals in the forest every day. The animals agreed to send one creature daily so the rest could live without terror. When a clever rabbit's turn came, he walked slowly and arrived late. He told the angry lion that another lion had stopped him on the path. Furious, Bhasuraka demanded to see this rival. The rabbit led him to a deep stone well and pointed into the water. Seeing his own reflection, the lion roared and leaped in to fight, freeing the forest from his tyranny. Wisdom defeats blind strength.",
+        "sceneSummary": "User-supplied text input (no image OCR run).",
+        "visibleCues": [
+          "1 readable text line extracted"
+        ],
+        "uncertainty": [],
+        "untrustedWarning": false,
+        "untrustedPatterns": [],
+        "visionStatus": "text_only",
+        "processedAt": "2026-12-26T15:01:28.429Z",
+        "latencyMs": 0,
+        "cached": false
+      },
+      "answers": {
+        "expert_guide:en-IN": {
+          "sampleId": "sample-panchatantra",
+          "personaId": "expert_guide",
+          "languageId": "en-IN",
+          "ttsLanguageCode": "en-IN",
+          "voicePreset": "ashok_hi_news",
+          "replyText": "The story describes a fierce lion named Bhasuraka who hunted many animals in the forest daily. To end the terror, the animals agreed to send one creature each day as prey. When a clever rabbit's turn came, he arrived late and told the angry lion that another lion had stopped him on the path. Furious, Bhasuraka demanded to see this rival. The rabbit led him to a deep stone well and pointed into the water. Seeing his own reflection, the lion roared and leaped in to fight, freeing the forest from his tyranny. The text states that wisdom defeats blind strength. I cannot verify from the OCR text alone whether any additional moral, character names beyond Bhasuraka and the rabbit, or narrative details appear on the physical plaque or card.",
+          "generatedAt": "2026-12-26T15:01:28.824Z"
+        },
+        "expert_guide:hi-IN": {
+          "sampleId": "sample-panchatantra",
+          "personaId": "expert_guide",
+          "languageId": "hi-IN",
+          "ttsLanguageCode": "hi-IN",
+          "voicePreset": "ashok_hi_news",
+          "replyText": "इस कथा में भसुरक नामक एक उग्र शेर प्रतिदिन जंगल में कई जानवरों का शिकार करता था। शेष जानवरों ने यह निर्णय लिया कि वे प्रतिदिन एक जीव को भेजेंगे ताकि अन्य जीवित रह सकें। जब एक चतुर खरगोश की बारी आई, तो वह धीरे चलकर देर से पहुँचा। उसने क्रोधित शेर को बताया कि मार्ग में एक अन्य शेर ने उसे रोका। भसुरक ने उस प्रतिद्वंद्वी को देखने की माँग की। खरगोश उसे एक गहरी पत्थर की बावड़ी के पास ले गया और पानी में इशारा किया। अपना प्रतिबिंब देखकर शेर दहाड़ा और लड़ने के लिए कूद गया, जिससे जंगल उसकी क्रूरता से मुक्त हो गया। यह कथा सिखाती है कि बुद्धि अंध बल पर विजय प्राप्त करती है। ओसीआर पाठ से केवल यह सत्यापित किया जा सकता है कि कथा में एक शेर, एक खरगोश और एक कुएँ का उल्लेख है; अन्य विवरणों की स्वतंत्र पुष्टि नहीं की जा सकती।",
+          "generatedAt": "2026-12-26T15:01:29.646Z"
+        },
+        "expert_guide:te-IN": {
+          "sampleId": "sample-panchatantra",
+          "personaId": "expert_guide",
+          "languageId": "te-IN",
+          "ttsLanguageCode": "te-IN",
+          "voicePreset": "ashok_hi_news",
+          "replyText": "ఈ కథలో బిసూర్క అనే క్రూరమైన సింహం అడవిలో ప్రతిరోజూ అనేక జంతువులను వేటాడుతుంది. మిగిలిన జంతువులు భయంతో జీవించకుండా ఉండటానికి రోజుకు ఒక జంతువును పంపాలని ఒప్పందం చేసుకుంటాయి. ఒక తెలివైన కుందేలు వంతు వచ్చినప్పుడు అది నెమ్మదిగా నడిచి ఆలస్యంగా చేరుకుంటుంది. దారిలో మరో సింహం తనను అడ్డుకుందని కోపంతో ఉన్న సింహానికి అది చెబుతుంది. కోపంతో బిసూర్క ఆ ప్రత్యర్థిని చూడాలని డిమాండ్ చేస్తుంది. కుందేలు దానిని ఒక లోతైన రాతి బావి వద్దకు తీసుకువెళ్లి నీటిలో చూపిస్తుంది. తన ప్రతిబింబాన్ని చూసుకుని సింహం గర్జించి పోరాడటానికి దూకుతుంది. దీనివల్ల అడవి అతని క్రూరత్వం నుండి విముక్తి పొందుతుంది. గుడ్డి బలాన్ని తెలివి ఓడిస్తుంది అనేది ఈ కథ నేర్పే నీతి. ఓసిఆర్ వచనంలో మాత్రమే ఈ వివరాలు ఉన్నాయి కాబట్టి కథలోని ఇతర అంశాలు లేదా చారిత్రక నేపథ్యం వంటివి ధృవీకరించలేము.",
+          "generatedAt": "2026-12-26T15:01:30.262Z"
+        },
+        "simple_explainer:en-IN": {
+          "sampleId": "sample-panchatantra",
+          "personaId": "simple_explainer",
+          "languageId": "en-IN",
+          "ttsLanguageCode": "en-IN",
+          "voicePreset": "roopa_hi_companion",
+          "replyText": "A fierce lion named Bhasuraka hunted many animals daily, so they agreed to send one creature each day to save the rest. When a clever rabbit arrived late, he claimed another lion blocked his path. The angry lion demanded to see this rival, and the rabbit led him to a deep stone well. Seeing his own reflection, the lion roared and leaped in to fight, freeing the forest. The lesson is that wisdom defeats blind strength, though I cannot confirm whether this account matches every traditional version.",
+          "generatedAt": "2026-12-26T15:01:30.667Z"
+        },
+        "simple_explainer:hi-IN": {
+          "sampleId": "sample-panchatantra",
+          "personaId": "simple_explainer",
+          "languageId": "hi-IN",
+          "ttsLanguageCode": "hi-IN",
+          "voicePreset": "roopa_hi_companion",
+          "replyText": "इस कहानी में भसुरक नाम का एक भयंकर शेर रोज जंगल के जानवरों को डराता था। जानवर रोज एक को भेजने पर सहमत हुए। जब एक चतुर खरगोश की बारी आई, तो वह देर से पहुंचा और शेर से झूठ बोला कि रास्ते में एक और शेर ने उसे रोका। गुस्से में शेर उस प्रतिद्वंद्वी को देखने की मांग करता है। खरगोश उसे एक गहरे कुएं के पास ले जाता है और पानी में उसका ही अक्स दिखाता है। शेर अपनी परछाई को दुश्मन समझकर कुएं में कूदकर मर जाता है और जंगल आजाद हो जाता है। यह कहानी सिखाती है कि अंधा बल बुद्धि से हार जाता है।",
+          "generatedAt": "2026-12-26T15:01:31.184Z"
+        },
+        "simple_explainer:te-IN": {
+          "sampleId": "sample-panchatantra",
+          "personaId": "simple_explainer",
+          "languageId": "te-IN",
+          "ttsLanguageCode": "te-IN",
+          "voicePreset": "roopa_hi_companion",
+          "replyText": "ఈ కథలో భసురకా అనే క్రూరమైన సింహం అడవిలోని జంతువులను రోజూ వేటాడుతుంది. జంతువులు తమలో ఒకదానిని రోజూ పంపడానికి ఒప్పుకుంటాయి. ఒక తెలివైన కుందేలు ఆలస్యంగా వచ్చి, దారిలో మరో సింహం తనను ఆపినట్లు చెబుతుంది. కోపంతో భసురకా ఆ శత్రువును చూడాలని అడుగుతుంది. కుందేలు అతన్ని లోతైన రాతి బావి దగ్గరకు తీసుకెళ్లి నీటిలో ప్రతిబింబాన్ని చూపిస్తుంది. తన ప్రతిబింబాన్ని చూసి సింహం తనపై తానే దాడి చేసుకుని బావిలో పడిపోతుంది. దీని వల్ల అడవికి విముక్తి లభిస్తుంది. తెలివితేటలు గుడ్డి బలాన్ని ఓడిస్తాయని ఈ కథ నేర్పుతుంది.",
+          "generatedAt": "2026-12-26T15:01:31.766Z"
+        },
+        "storyteller:en-IN": {
+          "sampleId": "sample-panchatantra",
+          "personaId": "storyteller",
+          "languageId": "en-IN",
+          "ttsLanguageCode": "en-IN",
+          "voicePreset": "dev_en_conversational",
+          "replyText": "In a forest ruled by a fierce lion named Bhasuraka, the animals agreed to send one creature each day to feed him so the rest could live without terror. When a clever rabbit finally arrived late, he told the angry lion that another lion had stopped him on the path and taken his share. Furious, Bhasuraka demanded to see this rival. The rabbit led him to a deep stone well and pointed into the water. Seeing his own reflection, the lion roared and leaped in to fight, freeing the forest from his tyranny. Imagine the animal community breathing easier once the danger is gone. This tale teaches that wisdom defeats blind strength.",
+          "audioUrl": "/cache/audio/sample-panchatantra_storyteller_en-IN.mp3",
+          "generatedAt": "2026-12-26T15:01:34.735Z"
+        },
+        "storyteller:hi-IN": {
+          "sampleId": "sample-panchatantra",
+          "personaId": "storyteller",
+          "languageId": "hi-IN",
+          "ttsLanguageCode": "hi-IN",
+          "voicePreset": "dev_en_conversational",
+          "replyText": "एक बार की बात है, भसुरक नाम का एक भयंकर शेर जंगल के जानवरों का शिकार करके उन्हें डराता रहता था। जानवरों ने मिलकर फैसला किया कि वे रोज़ एक प्राणी शेर को भेजेंगे, ताकि बाकी सुरक्षित रहें। जब एक चतुर खरगोश की बारी आई, तो वह जानबूझकर धीरे-धीरे चला और देर से पहुँचा। उसने गुस्से में भरे शेर से कहा कि रास्ते में एक दूसरा शेर ने उसे रोक लिया। भसुरक ने उस प्रतिद्वंद्वी को देखने की ज़िद की। खरगोश उसे एक गहरी पत्थर की बावड़ी के पास ले गया और पानी में इशारा किया। अपना ही अक्स देखकर शेर दहाड़ा और लड़ने के लिए उछलकर कुएँ में गिर गया। इस तरह जंगल उसकी क्रूरता से आज़ाद हो गया। यह कहानी सिखाती है कि बुद्धिमानी अंधे बल से जीत हासिल करती है। कल्पना कीजिए, पानी की ठंडी सतह पर शेर की अपनी ही परछाई देखकर उसका गुरूर कैसे टूट गया होगा।",
+          "audioUrl": "/cache/audio/sample-panchatantra_storyteller_hi-IN.mp3",
+          "generatedAt": "2026-12-26T15:01:41.089Z"
+        },
+        "storyteller:te-IN": {
+          "sampleId": "sample-panchatantra",
+          "personaId": "storyteller",
+          "languageId": "te-IN",
+          "ttsLanguageCode": "te-IN",
+          "voicePreset": "dev_en_conversational",
+          "replyText": "ఒకప్పుడు భసురక అనే క్రూరమైన సింహం ప్రతిరోజూ అడవిలోని జంతువులను వేటాడేది. ప్రాణాలతో తప్పించుకోవడానికి జంతువులు రోజుకు ఒక జీవిని పంపాలని నిర్ణయించుకున్నాయి. ఒక తెలివైన కుందేలు వంతు వచ్చినప్పుడు, అది నెమ్మదిగా వచ్చి కాస్త ఆలస్యమైంది. దారిలో మరొక సింహం తనను అడ్డుకుందని కుందేలు కోపగించిన భసురకకు చెప్పింది. ఆ కోపంతో ఆ ప్రత్యర్థిని చూడాలని సింహం డిమాండ్ చేసింది. కుందేలు దానిని ఒక లోతైన రాతి బావి దగ్గరకు తీసుకెళ్లి నీటిలోకి చూపింది. తన ప్రతిబింబాన్ని చూసుకుని గర్జిస్తూ పోరాడటానికి సింహం బావిలోకి దూకింది. ఇలా అడవి దాని క్రూర పాలన నుండి విముక్తి పొందింది. అంధ బలం కంటే తెలివితేటలే గొప్పవని ఈ కథ మనకు నేర్పుతుంది. ఊహించుకోండి... ఆ కుందేలు తన ప్రాణాలను పణంగా పెట్టి కూడా అడవిని ఎలా కాపాడిందో.",
+          "audioUrl": "/cache/audio/sample-panchatantra_storyteller_te-IN.mp3",
+          "generatedAt": "2026-12-26T15:01:44.920Z"
+        }
+      }
+    },
+    "sample-premchand": {
+      "sampleId": "sample-premchand",
+      "title": "Idgah",
+      "defaultQuery": "Explain why Hamid bought iron tongs instead of sweets or toys.",
+      "defaultPersonaId": "simple_explainer",
+      "visualContext": {
+        "imageHash": "3d57d35bb3d424e9fcd620fec06df323a224992a4329647494c74ed33c92b3d3",
+        "fileName": "Idgah (pre-cached fixture)",
+        "sourceType": "text",
+        "ocrText": "On the morning of Eid, young Hamid walks to the fair with three paise in his pocket while his grandmother Ameena stays home baking rotis. The other boys buy clay toys, sweets, and rides on the wooden merry-go-round. Hamid remembers that Ameena burns her fingers every time she takes hot rotis off the iron pan because she has no tongs. At the hardware stall he bargains politely and spends his three paise on a pair of iron chimta (tongs). When he returns home, Ameena scolds him at first for buying iron instead of food, then bursts into tears of pride and love when she learns he thought of her burnt fingers.",
+        "sceneSummary": "User-supplied text input (no image OCR run).",
+        "visibleCues": [
+          "Contains currency or billing line items",
+          "1 readable text line extracted"
+        ],
+        "uncertainty": [],
+        "untrustedWarning": false,
+        "untrustedPatterns": [],
+        "visionStatus": "text_only",
+        "processedAt": "2026-12-26T15:01:44.927Z",
+        "latencyMs": 0,
+        "cached": false
+      },
+      "answers": {
+        "expert_guide:en-IN": {
+          "sampleId": "sample-premchand",
+          "personaId": "expert_guide",
+          "languageId": "en-IN",
+          "ttsLanguageCode": "en-IN",
+          "voicePreset": "ashok_hi_news",
+          "replyText": "Hamid purchased a pair of iron chimta rather than sweets or clay toys because he recalled that his grandmother Ameena regularly burned her fingers while removing hot rotis from the iron pan, as she possessed no tongs. The plaque text explicitly states this memory prompted his decision at the hardware stall, where he spent his three paise on the tongs after bargaining politely. What cannot be verified from the provided text alone is whether Hamid observed Ameena burning her fingers on the morning of Eid or earlier, or whether any other boys at the fair considered purchasing practical items. The text does not indicate the cost of the tongs relative to other goods, nor does it confirm that Hamid discussed his plan with anyone before buying.",
+          "generatedAt": "2026-12-26T15:01:45.461Z"
+        },
+        "expert_guide:hi-IN": {
+          "sampleId": "sample-premchand",
+          "personaId": "expert_guide",
+          "languageId": "hi-IN",
+          "ttsLanguageCode": "hi-IN",
+          "voicePreset": "ashok_hi_news",
+          "replyText": "हमिद ने तीन पैसे की मिठाई या मिट्टी के खिलौनों के बजाय लोहे की चिमटा इसलिए खरीदी क्योंकि उसे अपनी दादी अमीना की उंगलियों के जलने की बात याद थी। अमीना हर बार गर्म रोटियां लोहे की तवे से उतारते समय अपनी उंगलियां जला लेती थीं क्योंकि उनके पास चिमटा नहीं था। हार्डवेयर की दुकान पर हमिद ने विनम्रता से मोलभाव किया और अपने तीन पैसे लोहे की चिमटा पर खर्च कर दिए। घर लौटने पर अमीना ने पहले लोहे की वस्तु खरीदने पर उसे डांटा, लेकिन बाद में गर्व और प्यार से रो पड़ीं जब उन्हें पता चला कि हमिद ने उनकी जली हुई उंगलियों का खयाल रखा था। यह जानकारी केवल दिए गए पाठ पर आधारित है। ओसीआर पाठ से अकेले यह सत्यापित नहीं किया जा सकता कि हमिद ने मिठाई या खिलौने क्यों नहीं खरीदे।",
+          "generatedAt": "2026-12-26T15:01:46.059Z"
+        },
+        "expert_guide:te-IN": {
+          "sampleId": "sample-premchand",
+          "personaId": "expert_guide",
+          "languageId": "te-IN",
+          "ttsLanguageCode": "te-IN",
+          "voicePreset": "ashok_hi_news",
+          "replyText": "హమీద్ స్వీట్లు లేదా మట్టి బొమ్మలకు బదులుగా ఇనుప చిమ్టాను కొనుగోలు చేయడానికి కారణం అతని అమ్మమ్మ అమీనా పరిస్థితి. అమీనా వేడి రోటీలను ఇనుప పాన్ నుండి తీసేటప్పుడు ప్రతిసారీ వేళ్లు కాలుస్తాయని, ఎందుకంటే ఆమె వద్ద చిమ్టా లేదని కథలో పేర్కొనబడింది. ఇతర బాలురు స్వీట్లు మరియు రైడ్స్ కొనుగోలు చేస్తుండగా, హమీద్ ఈ విషయాన్ని గుర్తుంచుకున్నాడు. అందువల్ల అతను హార్డ్‌వేర్ దుకాణంలో బేరమాడి తన మూడు పైసలను ఆ ఇనుప చిమ్టా కొనుగోలుకే ఖర్చు చేశాడు. ఈ చర్య వెనుక అతని అమ్మమ్మ పట్ల ఉన్న ప్రేమ మరియు శ్రద్ధ ప్రధాన కారణాలు. ఓసిఆర్ వచనం నుండి మాత్రమే దీనిని ధృవీకరించవచ్చు. వచనంలో హమీద్ వయస్సు, అతని కుటుంబ నేపథ్యం లేదా ఇతర వ్యక్తిగత గుర్తింపు వివరాలు ధృవీకరించబడవు.",
+          "generatedAt": "2026-12-26T15:01:46.705Z"
+        },
+        "simple_explainer:en-IN": {
+          "sampleId": "sample-premchand",
+          "personaId": "simple_explainer",
+          "languageId": "en-IN",
+          "ttsLanguageCode": "en-IN",
+          "voicePreset": "roopa_hi_companion",
+          "replyText": "Hamid bought iron tongs because he remembered his grandmother Ameena burning her fingers while taking hot rotis off the iron pan, since she had no tongs. He chose to spend his three paise on a pair of iron chimta rather than clay toys, sweets, or rides, because he wanted to ease her pain. The text does not say if he felt sad or excited while buying them, so his exact feelings remain uncertain.",
+          "audioUrl": "/cache/audio/sample-premchand_simple_explainer_en-IN.mp3",
+          "generatedAt": "2026-12-26T15:01:49.525Z"
+        },
+        "simple_explainer:hi-IN": {
+          "sampleId": "sample-premchand",
+          "personaId": "simple_explainer",
+          "languageId": "hi-IN",
+          "ttsLanguageCode": "hi-IN",
+          "voicePreset": "roopa_hi_companion",
+          "replyText": "हामिद ने मिठाइयां या खिलौने खरीदने के बजाय लोहे के चिमटे खरीदे। उसने देखा था कि उसकी दादी अमीना गर्म रोटियां उतारते समय अपनी उंगलियां जला लेती हैं। उनके पास चिमटा नहीं है। इसलिए हामिद ने अपने तीन पैसे उसी काम आने वाली चीज पर खर्च किए। यह बात तब पता चली जब वह घर लौटा।",
+          "audioUrl": "/cache/audio/sample-premchand_simple_explainer_hi-IN.mp3",
+          "generatedAt": "2026-12-26T15:01:51.839Z"
+        },
+        "simple_explainer:te-IN": {
+          "sampleId": "sample-premchand",
+          "personaId": "simple_explainer",
+          "languageId": "te-IN",
+          "ttsLanguageCode": "te-IN",
+          "voicePreset": "roopa_hi_companion",
+          "replyText": "ఈ కథలో హమీద్ తన మూడు పైసలతో స్వీట్లు లేదా బొమ్మలు కాకుండా ఇనుప చిమ్టా కొన్నాడు. ఎందుకంటే తన నానమ్మ అమీనా వేడి రోటీలు తీసేటప్పుడు వేళ్లు కాలడం అతనికి గుర్లడింది. ఆమెకు చిమ్టా లేదన్న విషయం తెలిసి, ఆమె బాధను తగ్గించడానికి అతను ఆ వస్తువును కొన్నాడు. అయితే ఈ కథలో అతను ఆ మూడు పైసలు వేరే వాటికి ఎందుకు వాడలేదని స్పష్టంగా చెప్పలేదు, కాబట్టి అతని ఇతర ఉద్దేశాలు ఏమైనా ఉన్నాయా అనేది ఖచ్చితంగా తెలియదు.",
+          "audioUrl": "/cache/audio/sample-premchand_simple_explainer_te-IN.mp3",
+          "generatedAt": "2026-12-26T15:01:55.109Z"
+        },
+        "storyteller:en-IN": {
+          "sampleId": "sample-premchand",
+          "personaId": "storyteller",
+          "languageId": "en-IN",
+          "ttsLanguageCode": "en-IN",
+          "voicePreset": "dev_en_conversational",
+          "replyText": "Hamid chose iron tongs over sweets or toys because he remembered his grandmother Ameena burning her fingers while removing hot rotis from the iron pan, and she had no tongs to protect her hands. At the fair, the other boys spent their money on clay toys, sweets, and merry-go-round rides, but Hamid bargained politely at the hardware stall and used his three paise to buy a pair of iron chimta. Imagine the weight of that small decision in his palm as he walked home, knowing his purchase addressed her daily pain rather than his own fleeting amusement. When Ameena first scolded him for buying iron instead of food, she soon understood that he had thought of her burnt fingers, and she wept with pride and love.",
+          "generatedAt": "2026-12-26T15:01:55.588Z"
+        },
+        "storyteller:hi-IN": {
+          "sampleId": "sample-premchand",
+          "personaId": "storyteller",
+          "languageId": "hi-IN",
+          "ttsLanguageCode": "hi-IN",
+          "voicePreset": "dev_en_conversational",
+          "replyText": "ईद की सुबह हामिद अपनी दादी अमीना के पास घर पर तीन पैसे लेकर मेले की ओर गया। उसने देखा कि अमीना बिना चिमटे के गर्म तवे से रोटियां उतारते समय अपनी उंगलियां जला लेती हैं। मेले में अन्य बच्चे मिट्टी के खिलौने, मिठाइयां और लकड़ी के झूले पर समय बिताते हैं, किंतु हामिद का ध्यान केवल अपनी दादी के कष्ट पर केंद्रित था। कल्पना कीजिए कि वह दुकान पर खड़ा है और मिठाई की खुशबू को नजरअंदाज कर रहा है। उसने विनम्रता से मोलभाव किया और अपने तीनों पैसे एक लोहे के चिमटे पर खर्च कर दिए। यह निर्णय उसकी गहरी सहानुभूति और प्रेम को दर्शाता है, क्योंकि वह अमीना की चोटिल उंगलियों से राहत पाना चाहता था।",
+          "generatedAt": "2026-12-26T15:01:56.266Z"
+        },
+        "storyteller:te-IN": {
+          "sampleId": "sample-premchand",
+          "personaId": "storyteller",
+          "languageId": "te-IN",
+          "ttsLanguageCode": "te-IN",
+          "voicePreset": "dev_en_conversational",
+          "replyText": "ఈద్ పండుగ ఉదయం చిన్నారి హమీద్ చేతిలో మూడు పైసలు మాత్రమే ఉన్నాయి. ఊరిలోని ఇతర పిల్లలు బంకమట్టి బొమ్మలు, తియ్యటి పదార్థాలు, చెక్క మేరీ-గో-రౌండ్ మీద ప్రయాణాలు చేస్తూ ఆనందిస్తున్నారు. అయితే హమీద్ మాత్రం తన నానమ్మ అమీనా గురించి ఆలోచిస్తున్నాడు. ఆమె ఇనుప పెనం మీద నుండి వేడి రొట్టెలను తీసేటప్పుడు వేళ్లు కాలుతున్నాయని అతనికి గుర్తుంది, ఎందుకంటే ఆమెకు చిటికెలు లేవు. ఆ బాధను చూసి, అతను ఆ మూడు పైసలను స్వీట్లు లేదా బొమ్మల కోసం కాకుండా, ఒక జత ఇనుప చిమ్టా కొనుక్కోవడానికి ఖర్చు చేశాడు. ఇంటికి తిరిగి వచ్చినప్పుడు అమీనా మొదట కోపగించుకున్నా, అతని ప్రేమను చూసి కన్నీళ్లు పెట్టుకుంది. ఊహించండి, ఆ చిన్నారి మనసులో నానమ్మ పట్ల ఉన్న శ్రద్ధ ఎంత గొప్పదో ఈ క్షణం తెలియజేస్తుంది.",
+          "generatedAt": "2026-12-26T15:01:57.001Z"
         }
       }
     }

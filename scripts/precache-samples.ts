@@ -11,6 +11,10 @@ import { buildUntrustedVisualBlock, structureVisionOutput } from "../lib/visual-
 
 const ALL_AUDIO = process.argv.includes("--all-audio");
 const SKIP_AUDIO = process.argv.includes("--no-audio");
+const ONLY_ARG = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
+const ONLY_IDS = ONLY_ARG ? new Set(ONLY_ARG.split(",").map((s) => s.trim()).filter(Boolean)) : null;
+const LANGS_ARG = process.argv.find((a) => a.startsWith("--langs="))?.slice(8);
+const LANG_IDS = LANGS_ARG ? new Set(LANGS_ARG.split(",").map((s) => s.trim()).filter(Boolean)) : null;
 
 const PERSONA_SPEAKERS: Record<PersonaId, { speaker: string; system: string; temp: number; maxTokens: number }> = {
   expert_guide: {
@@ -137,17 +141,35 @@ async function main() {
   const audioDir = path.join(outDir, "audio");
   fs.mkdirSync(audioDir, { recursive: true });
 
+  const jsonPath = path.join(outDir, "samples.json");
+  let existingSamples: SampleCacheBundle["samples"] = {};
+  if (ONLY_IDS && fs.existsSync(jsonPath)) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(jsonPath, "utf8")) as SampleCacheBundle;
+      if (prev?.samples) existingSamples = prev.samples;
+    } catch {
+      // start fresh if unreadable
+    }
+  }
+
   const bundle: SampleCacheBundle = {
     version: "1.0.0",
     generatedAt: new Date().toISOString(),
-    samples: {},
+    samples: { ...existingSamples },
   };
 
   let answerCount = 0;
   let audioCount = 0;
   let audioSkipped = 0;
 
-  for (const sample of SAMPLE_INPUTS) {
+  const targetSamples = ONLY_IDS
+    ? SAMPLE_INPUTS.filter((s) => ONLY_IDS.has(s.id))
+    : SAMPLE_INPUTS;
+  const targetLangs = LANG_IDS
+    ? OUTPUT_LANGUAGES.filter((l) => LANG_IDS.has(l.id))
+    : OUTPUT_LANGUAGES;
+
+  for (const sample of targetSamples) {
     const hash = crypto.createHash("sha256").update(sample.text).digest("hex");
     const visualContext = structureVisionOutput({
       imageHash: hash,
@@ -158,14 +180,16 @@ async function main() {
       visionStatus: "text_only",
     });
     const visualBlock = buildUntrustedVisualBlock(visualContext);
-    const answers: Record<string, CachedSampleAnswer> = {};
+    const answers: Record<string, CachedSampleAnswer> = {
+      ...(existingSamples[sample.id]?.answers || {}),
+    };
 
     console.log(`\n=== ${sample.title} (${sample.id}) ===`);
 
     for (const personaId of Object.keys(PERSONAS_BY_ID) as PersonaId[]) {
       const spk = PERSONA_SPEAKERS[personaId].speaker;
 
-      for (const lang of OUTPUT_LANGUAGES) {
+      for (const lang of targetLangs) {
         const key = cacheAnswerKey(personaId, lang.id);
         process.stdout.write(`  ${personaId} / ${lang.id} ... `);
 
@@ -229,7 +253,6 @@ async function main() {
     };
   }
 
-  const jsonPath = path.join(outDir, "samples.json");
   fs.writeFileSync(jsonPath, JSON.stringify(bundle, null, 2));
   console.log(
     `\nDone! Wrote ${answerCount} answers and ${audioCount} MP3 files (${audioSkipped} skipped) to public/cache/.`

@@ -78,8 +78,8 @@ export const SAMPLE_INPUTS: SampleInput[] = [
   {
     id: "sample-premchand",
     personaId: "simple_explainer",
-    title: "Idgah (Summary Excerpt)",
-    subtitle: "Premchand · 1933",
+    title: "Idgah",
+    subtitle: "Premchand · excerpt",
     kind: "book",
     sourceCredit: "Munshi Premchand, Idgah (1933, public domain in India)",
     coverAccent: "#496d21",
