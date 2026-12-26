@@ -87,6 +87,13 @@ import {
   type WordHelpPopoverState,
 } from "./WordHelpPopover";
 import { TracePanel } from "./TracePanel";
+import {
+  buildSentenceChunkList,
+  clampSentenceIndex,
+  estimateWordHighlightIndex,
+  splitReadAlongSentences,
+  type ReadAlongState,
+} from "@/lib/read-along";
 import { WhatIReadPanel, findBestMatchingLineIndex } from "./WhatIReadPanel";
 import {
   guessPageTitle,
@@ -279,6 +286,16 @@ export function OmniComposer() {
   const [ttsProgress, setTtsProgress] = useState({ current: 0, total: 0 });
   const [ttsError, setTtsError] = useState<string | null>(null);
   const [ttsFirstAudioMs, setTtsFirstAudioMs] = useState<number | null>(null);
+  const [readAlongState, setReadAlongState] = useState<ReadAlongState | null>(null);
+  const readAlongMetaRef = useRef<{
+    targetId: string;
+    sentences: string[];
+    startIndex: number;
+    personaId: PersonaId;
+    languageCode: string;
+    speaker: string;
+    reducedMotion: boolean;
+  } | null>(null);
   const [activeSpeaker, setActiveSpeaker] = useState<string | null>(null);
   const [canReplay, setCanReplay] = useState(false);
   const [needsUnlock, setNeedsUnlock] = useState(false);
@@ -551,6 +568,7 @@ export function OmniComposer() {
             const cleanup = () => {
               audio.onended = null;
               audio.onerror = null;
+              audio.ontimeupdate = null;
               signal.removeEventListener("abort", onAbort);
             };
             const onAbort = () => {
@@ -561,6 +579,20 @@ export function OmniComposer() {
 
             signal.addEventListener("abort", onAbort, { once: true });
             audio.src = url;
+            audio.ontimeupdate = () => {
+              const meta = readAlongMetaRef.current;
+              if (!meta || meta.reducedMotion || !Number.isFinite(audio.duration) || audio.duration <= 0) {
+                return;
+              }
+              const progress = Math.max(0, Math.min(1, audio.currentTime / audio.duration));
+              setReadAlongState((prev) => {
+                if (!prev || prev.targetId !== meta.targetId) return prev;
+                const activeSentence = meta.sentences[prev.sentenceIndex] || "";
+                const nextWord = estimateWordHighlightIndex(activeSentence, progress);
+                if (nextWord === prev.wordIndex) return prev;
+                return { ...prev, wordIndex: nextWord };
+              });
+            };
             audio.onended = () => {
               cleanup();
               resolve();
@@ -618,6 +650,30 @@ export function OmniComposer() {
         setTtsStatus(state.status);
         setTtsProgress({ current: state.currentSequence, total: state.totalChunks });
         setCanReplay(controller.canReplay());
+        const meta = readAlongMetaRef.current;
+        if (meta && (state.status === "synthesizing" || state.status === "playing" || state.status === "paused")) {
+          const seqIdx = Math.max(0, state.currentSequence - 1);
+          const sentenceIndex = clampSentenceIndex(meta.startIndex + seqIdx, meta.sentences.length);
+          setReadAlongState((prev) => ({
+            targetId: meta.targetId,
+            sentenceIndex,
+            wordIndex:
+              meta.reducedMotion
+                ? -1
+                : prev && prev.targetId === meta.targetId && prev.sentenceIndex === sentenceIndex
+                  ? prev.wordIndex
+                  : 0,
+            totalSentences: meta.sentences.length,
+            reducedMotion: meta.reducedMotion,
+          }));
+        } else if (
+          state.status === "done" ||
+          state.status === "cancelled" ||
+          state.status === "fallback" ||
+          state.status === "idle"
+        ) {
+          setReadAlongState(null);
+        }
         if (state.status === "done") {
           setTalkRelistenTrigger((n) => n + 1);
         }
@@ -1596,14 +1652,102 @@ export function OmniComposer() {
     }
   }
 
-  function handleSpeakMessage(item: MessageItem) {
-    const lang = getOutputLanguage(item.languageId);
-    const chunks = chunkTextForTts(item.text);
+  function startReadAlong(params: {
+    targetId: string;
+    sentences: string[];
+    startIndex?: number;
+    personaId: PersonaId;
+    languageCode: string;
+    speaker: string;
+  }) {
+    if (userSettings.dataSaver) {
+      setNotice("Data saver is on. Turn it off in Settings to use read-along audio.");
+      return;
+    }
+    const cleanSentences = params.sentences.map((s) => s.trim()).filter(Boolean);
+    if (cleanSentences.length === 0) return;
+    const startIndex = clampSentenceIndex(params.startIndex ?? 0, cleanSentences.length);
+    const reducedMotion = Boolean(
+      typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    );
+    readAlongMetaRef.current = {
+      targetId: params.targetId,
+      sentences: cleanSentences,
+      startIndex,
+      personaId: params.personaId,
+      languageCode: params.languageCode,
+      speaker: params.speaker,
+      reducedMotion,
+    };
+    setReadAlongState({
+      targetId: params.targetId,
+      sentenceIndex: startIndex,
+      wordIndex: reducedMotion ? -1 : 0,
+      totalSentences: cleanSentences.length,
+      reducedMotion,
+    });
+    const chunks = buildSentenceChunkList(cleanSentences.slice(startIndex));
     void audioControllerRef.current?.start({
       chunks,
+      personaId: params.personaId,
+      languageCode: params.languageCode,
+      speaker: params.speaker,
+    });
+  }
+
+  function handleSpeakMessage(item: MessageItem) {
+    const lang = getOutputLanguage(item.languageId);
+    const sentences = splitReadAlongSentences(item.text);
+    startReadAlong({
+      targetId: item.id,
+      sentences,
+      startIndex: 0,
       personaId: item.personaId,
       languageCode: lang.ttsLanguageCode,
       speaker: item.voicePreset || "ashok_hi_news",
+    });
+  }
+
+  function handlePlayFromSentence(item: MessageItem, sentenceIndex: number) {
+    const lang = getOutputLanguage(item.languageId);
+    const sentences = splitReadAlongSentences(item.text);
+    startReadAlong({
+      targetId: item.id,
+      sentences,
+      startIndex: sentenceIndex,
+      personaId: item.personaId,
+      languageCode: lang.ttsLanguageCode,
+      speaker: item.voicePreset || "ashok_hi_news",
+    });
+  }
+
+  function handleReadPageAloud(startIndex = 0) {
+    if (!visualContext?.ocrText?.trim()) return;
+    const sentences = splitReadAlongSentences(visualContext.ocrText);
+    const pageLang = visualContext.language || ocrLanguage || "en-IN";
+    startReadAlong({
+      targetId: `page:${visualContext.imageHash}`,
+      sentences,
+      startIndex,
+      personaId: selectedPersona,
+      languageCode: pageLang,
+      speaker: activeMeta?.voicePreset || "ashok_hi_news",
+    });
+  }
+
+  function stepReadAlongSentence(delta: -1 | 0 | 1) {
+    const meta = readAlongMetaRef.current;
+    if (!meta || meta.sentences.length === 0) return;
+    const currentIdx = readAlongState?.sentenceIndex ?? meta.startIndex;
+    const nextIdx = clampSentenceIndex(currentIdx + delta, meta.sentences.length);
+    startReadAlong({
+      targetId: meta.targetId,
+      sentences: meta.sentences,
+      startIndex: nextIdx,
+      personaId: meta.personaId,
+      languageCode: meta.languageCode,
+      speaker: meta.speaker,
     });
   }
 
@@ -3424,10 +3568,13 @@ export function OmniComposer() {
                   isBusy={isBusy}
                   canHighlightSource={userSettings.showCitations && Boolean(visualContext?.ocrText?.trim())}
                   showSarvamFlow={!userSettings.kidMode && showSarvamFlow}
+                  readAlong={readAlongState}
+                  dataSaver={userSettings.dataSaver}
                   sttLatencyMs={sttLatencyMs}
                   translateLatencyMs={translateLatencyMs}
                   onCopy={(id, text) => void handleCopy(id, text)}
                   onSpeak={handleSpeakMessage}
+                  onPlayFromSentence={handlePlayFromSentence}
                   onShare={(item) => void handleShareMessage(item)}
                   onDownloadAudio={(item) => void handleDownloadAudio(item)}
                   onQuizMe={
@@ -3864,7 +4011,37 @@ export function OmniComposer() {
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {readAlongState && readAlongState.totalSentences > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={readAlongState.sentenceIndex <= 0}
+                      onClick={() => stepReadAlongSentence(-1)}
+                      aria-label="Previous sentence"
+                      className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Prev
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => stepReadAlongSentence(0)}
+                      aria-label="Repeat sentence"
+                      className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)]"
+                    >
+                      Repeat sentence
+                    </button>
+                    <button
+                      type="button"
+                      disabled={readAlongState.sentenceIndex >= readAlongState.totalSentences - 1}
+                      onClick={() => stepReadAlongSentence(1)}
+                      aria-label="Next sentence"
+                      className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </>
+                )}
                 {ttsStatus === "synthesizing" && (
                   <button
                     type="button"
@@ -4020,6 +4197,9 @@ export function OmniComposer() {
         resetKey={sourceResetKey}
         highlightedLineIndex={highlightedLineIndex}
         forceOpenKey={whatIReadOpenKey}
+        readAlong={readAlongState}
+        dataSaver={userSettings.dataSaver}
+        onReadPageAloud={(idx) => handleReadPageAloud(idx ?? 0)}
         onClearHighlight={() => setHighlightedLineIndex(null)}
         onTranslated={(ms) => setTranslateLatencyMs(ms)}
         onLookupWord={(rawText, rect, contextText, sourceHash, sourceTitle) =>

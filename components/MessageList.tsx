@@ -1,6 +1,11 @@
 "use client";
 
 import { getReadingLevelLabel, type ReadingLevel } from "@/lib/reading-level";
+import {
+  splitReadAlongSentences,
+  splitSentenceWords,
+  type ReadAlongState,
+} from "@/lib/read-along";
 import { CheckIcon, CopyIcon, PlayIcon } from "./Icons";
 import { PERSONAS_BY_ID } from "@/lib/personas-meta";
 import type {
@@ -81,8 +86,7 @@ const QUICK_SWITCH_PROMPTS = [
 ];
 
 function splitIntoSentences(text: string): string[] {
-  const parts = text.split(/(?<=[.!?।])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
-  return parts.length > 0 ? parts : [text];
+  return splitReadAlongSentences(text);
 }
 
 export function MessageList({
@@ -96,10 +100,13 @@ export function MessageList({
   isBusy,
   canHighlightSource,
   showSarvamFlow = false,
+  readAlong = null,
+  dataSaver = false,
   sttLatencyMs,
   translateLatencyMs,
   onCopy,
   onSpeak,
+  onPlayFromSentence,
   onShare,
   onDownloadAudio,
   onQuizMe,
@@ -120,10 +127,13 @@ export function MessageList({
   isBusy: boolean;
   canHighlightSource: boolean;
   showSarvamFlow?: boolean;
+  readAlong?: ReadAlongState | null;
+  dataSaver?: boolean;
   sttLatencyMs?: number | null;
   translateLatencyMs?: number | null;
   onCopy: (id: string, text: string) => void;
   onSpeak: (item: MessageItem) => void;
+  onPlayFromSentence?: (item: MessageItem, sentenceIndex: number) => void;
   onShare?: (item: MessageItem) => void;
   onDownloadAudio?: (item: MessageItem) => void;
   onQuizMe?: () => void;
@@ -313,23 +323,60 @@ export function MessageList({
                   }, 120);
                 }}
               >
-                {splitIntoSentences(msg.text).map((sentence, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => {
-                      const sel = window.getSelection()?.toString().trim();
-                      if (sel) return;
-                      onHighlightSentence(sentence, msg);
-                    }}
-                    title="Tap to highlight the matching line in What I read, or select up to 4 words for meaning"
-                    className="mr-1 inline cursor-pointer select-text rounded px-0.5 text-left transition-colors hover:bg-[var(--kumkum-soft)] focus:bg-[var(--kumkum-soft)]"
-                  >
-                    {sentence}
-                  </button>
-                ))}
+                {splitIntoSentences(msg.text).map((sentence, idx) => {
+                  const isSentenceActive =
+                    readAlong?.targetId === msg.id && readAlong.sentenceIndex === idx;
+                  const words =
+                    isSentenceActive && !readAlong.reducedMotion && readAlong.wordIndex >= 0
+                      ? splitSentenceWords(sentence)
+                      : null;
+
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      data-read-along-active={isSentenceActive ? "true" : undefined}
+                      onClick={() => {
+                        const sel = window.getSelection()?.toString().trim();
+                        if (sel) return;
+                        onHighlightSentence(sentence, msg);
+                        if (!dataSaver && onPlayFromSentence) {
+                          onPlayFromSentence(msg, idx);
+                        }
+                      }}
+                      title={
+                        dataSaver
+                          ? "Tap to highlight source line (Data saver turns off read-along audio)"
+                          : "Tap to play from this sentence and highlight its source line"
+                      }
+                      className={`mr-1 inline cursor-pointer select-text rounded px-1 py-0.5 text-left transition-colors ${
+                        isSentenceActive
+                          ? "bg-[var(--neel-soft)] text-[var(--ink-primary)] ring-1 ring-[var(--neel-border)]"
+                          : "hover:bg-[var(--kumkum-soft)] focus:bg-[var(--kumkum-soft)]"
+                      }`}
+                    >
+                      {words
+                        ? words.map((w, wi) => (
+                            <span
+                              key={wi}
+                              className={
+                                wi === readAlong?.wordIndex
+                                  ? "rounded bg-[var(--sarvam-blue)]/20 px-0.5 font-medium"
+                                  : undefined
+                              }
+                            >
+                              {w}
+                              {wi < words.length - 1 ? " " : ""}
+                            </span>
+                          ))
+                        : sentence}
+                    </button>
+                  );
+                })}
                 <p className="pt-1.5 text-[11px] text-[var(--ink-muted)]">
-                  Tap a sentence to highlight its source line, or select up to 4 words for meaning.
+                  {dataSaver
+                    ? "Data saver is on: audio read-along is paused. Tap a sentence to highlight its source line."
+                    : "Tap any sentence to play from there and highlight its source line, or select up to 4 words for meaning."}
                 </p>
               </div>
             ) : (

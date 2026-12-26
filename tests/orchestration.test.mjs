@@ -9,6 +9,12 @@ import {
   shouldConsultPrismRouter,
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
+import {
+  buildSentenceChunkList,
+  clampSentenceIndex,
+  estimateWordHighlightIndex,
+  splitReadAlongSentences,
+} from "../lib/read-along.ts";
 import { chunkTextForTts, sanitizeTextForTts, stripLeakedMetaHeader, stripLeadingInternalTag, stripUntrustedTags } from "../lib/tts-utils.ts";
 import {
   buildFallbackVisualContext,
@@ -1924,5 +1930,32 @@ test("S4: teach-back with recall < 3 clears gotLine and asks to read once more",
   );
   assert.equal(graded.gotLine, "");
   assert.equal(graded.tip, "Let's read it once more");
+});
+
+// ---------------------------------------------------------------------------
+// 22. Phase T1 Regression Tests (Read-along sentences, word timing, nav clamp)
+// ---------------------------------------------------------------------------
+
+test("T1: read-along splits Indic/English sentences, strips [p.N], estimates word timing by char length, and clamps nav", () => {
+  const sentences = splitReadAlongSentences(
+    "[p.2] Where the mind is without fear. भसुरक कुएँ में कूद पड़ा। Wisdom defeats blind strength!"
+  );
+  assert.equal(sentences.length, 3);
+  assert.equal(sentences[0], "Where the mind is without fear.");
+  assert.equal(sentences[1], "भसुरक कुएँ में कूद पड़ा।");
+  assert.equal(sentences[2], "Wisdom defeats blind strength!");
+
+  // Char-weighted timing: short first word vs long second word
+  const s = "A extraordinarily long word";
+  assert.equal(estimateWordHighlightIndex(s, 0), 0);
+  assert.equal(estimateWordHighlightIndex(s, 0.35), 1);
+  assert.equal(estimateWordHighlightIndex(s, 0.99), 3);
+  assert.equal(estimateWordHighlightIndex(s, 1.0), 3);
+
+  const chunks = buildSentenceChunkList(sentences);
+  assert.equal(chunks.length, sentences.length);
+  assert.equal(clampSentenceIndex(-2, 3), 0);
+  assert.equal(clampSentenceIndex(5, 3), 2);
+  assert.equal(clampSentenceIndex(1, 3), 1);
 });
 

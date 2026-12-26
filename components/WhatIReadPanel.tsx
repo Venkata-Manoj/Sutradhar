@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDownIcon } from "./Icons";
 import { getOutputLanguage } from "@/lib/languages";
+import {
+  splitReadAlongSentences,
+  splitSentenceWords,
+  type ReadAlongState,
+} from "@/lib/read-along";
 import type { VisualContext } from "@/lib/types";
 
 export function findBestMatchingLineIndex(ocrText: string, sentence: string): number {
@@ -38,6 +43,9 @@ export function WhatIReadPanel({
   resetKey,
   highlightedLineIndex,
   forceOpenKey,
+  readAlong = null,
+  dataSaver = false,
+  onReadPageAloud,
   onClearHighlight,
   onTranslated,
   onLookupWord,
@@ -49,6 +57,9 @@ export function WhatIReadPanel({
   resetKey?: string;
   highlightedLineIndex?: number | null;
   forceOpenKey?: number;
+  readAlong?: ReadAlongState | null;
+  dataSaver?: boolean;
+  onReadPageAloud?: (startIndex?: number) => void;
   onClearHighlight?: () => void;
   onTranslated?: (latencyMs: number) => void;
   onLookupWord?: (
@@ -86,6 +97,9 @@ export function WhatIReadPanel({
   if (!visualContext || !visualContext.ocrText.trim()) return null;
 
   const lines = visualContext.ocrText.split(/\r?\n/);
+  const pageSentences = splitReadAlongSentences(visualContext.ocrText);
+  const pageTargetId = `page:${visualContext.imageHash}`;
+  const isPageReading = readAlong?.targetId === pageTargetId;
   const langOption = getOutputLanguage(outputLanguageId);
   const cacheKey = `${visualContext.imageHash}:${outputLanguageId}`;
   const currentTranslation = translations[cacheKey];
@@ -155,15 +169,45 @@ export function WhatIReadPanel({
             </span>
           )}
         </div>
-        <ChevronDownIcon
-          className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-200 ${
-            open ? "rotate-180" : ""
-          }`}
-        />
+        <div className="flex shrink-0 items-center gap-2">
+          {onReadPageAloud && (
+            <span
+              role="button"
+              tabIndex={0}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!open) setOpen(true);
+                onReadPageAloud(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!open) setOpen(true);
+                  onReadPageAloud(0);
+                }
+              }}
+              aria-label="Read the page aloud"
+              className="inline-flex min-h-[28px] cursor-pointer items-center rounded-full border border-[var(--neel-border)] bg-[var(--neel-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--neel-text)] hover:opacity-90"
+            >
+              {isPageReading ? "Reading page…" : "Read the page aloud"}
+            </span>
+          )}
+          <ChevronDownIcon
+            className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-200 ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        </div>
       </button>
 
       {open && (
         <div className="space-y-3 border-t border-[var(--border-hairline)] px-4 py-4 sm:px-5">
+          {dataSaver && (
+            <p className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[11px] text-[var(--ink-secondary)]">
+              Data saver is on. Turn it off in Settings to enable read-along audio.
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {sameLanguage ? (
               <p className="text-xs font-medium text-[var(--ink-secondary)]">
@@ -252,22 +296,68 @@ export function WhatIReadPanel({
                   }, 120);
                 }}
               >
-                {lines.map((line, i) => {
-                  const isHighlighted = i === highlightedLineIndex;
-                  return (
-                    <div
-                      key={i}
-                      ref={isHighlighted ? lineRef : undefined}
-                      className={`rounded px-2 py-1 whitespace-pre-wrap break-words transition-colors ${
-                        isHighlighted
-                          ? "bg-[var(--kumkum-soft)] font-medium text-[var(--kumkum-text)] ring-1 ring-[var(--kumkum-border)]"
-                          : "text-[var(--ink-primary)]"
-                      }`}
-                    >
-                      {line || "\u00A0"}
-                    </div>
-                  );
-                })}
+                {isPageReading
+                  ? pageSentences.map((sentence, si) => {
+                      const active = readAlong?.sentenceIndex === si;
+                      const words =
+                        active && !readAlong?.reducedMotion && (readAlong?.wordIndex ?? -1) >= 0
+                          ? splitSentenceWords(sentence)
+                          : null;
+                      return (
+                        <button
+                          key={`s-${si}`}
+                          type="button"
+                          data-read-along-active={active ? "true" : undefined}
+                          onClick={() => onReadPageAloud?.(si)}
+                          className={`mr-1 inline cursor-pointer rounded px-1 py-0.5 text-left transition-colors ${
+                            active
+                              ? "bg-[var(--neel-soft)] font-medium text-[var(--ink-primary)] ring-1 ring-[var(--neel-border)]"
+                              : "text-[var(--ink-primary)] hover:bg-[var(--surface-panel)]"
+                          }`}
+                        >
+                          {words
+                            ? words.map((w, wi) => (
+                                <span
+                                  key={wi}
+                                  className={
+                                    wi === readAlong?.wordIndex
+                                      ? "rounded bg-[var(--sarvam-blue)]/20 px-0.5 font-semibold"
+                                      : undefined
+                                  }
+                                >
+                                  {w}
+                                  {wi < words.length - 1 ? " " : ""}
+                                </span>
+                              ))
+                            : sentence}
+                        </button>
+                      );
+                    })
+                  : lines.map((line, i) => {
+                      const isHighlighted = i === highlightedLineIndex;
+                      return (
+                        <div
+                          key={i}
+                          ref={isHighlighted ? lineRef : undefined}
+                          onClick={() => {
+                            if (!onReadPageAloud || dataSaver) return;
+                            const sel = window.getSelection()?.toString().trim();
+                            if (sel) return;
+                            const matchIdx = pageSentences.findIndex(
+                              (s) => line.trim() && (s.includes(line.trim().slice(0, 24)) || line.includes(s.slice(0, 24)))
+                            );
+                            if (matchIdx >= 0) onReadPageAloud(matchIdx);
+                          }}
+                          className={`rounded px-2 py-1 whitespace-pre-wrap break-words transition-colors ${
+                            isHighlighted
+                              ? "bg-[var(--kumkum-soft)] font-medium text-[var(--kumkum-text)] ring-1 ring-[var(--kumkum-border)]"
+                              : "text-[var(--ink-primary)]"
+                          }`}
+                        >
+                          {line || "\u00A0"}
+                        </div>
+                      );
+                    })}
               </div>
             </div>
 
