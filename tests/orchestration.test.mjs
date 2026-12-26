@@ -497,10 +497,12 @@ import {
   buildChapterCombinedText,
   extractChapterMetaFromContext,
   extractPageCitations,
+  fetchWithSingleRetry,
   jumpToPageMarkerLine,
   MAX_CHAPTER_CHARS,
   MAX_CHAPTER_PAGES,
   parsePageRangeInput,
+  resolveHiddenTaskInstruction,
   shouldUseOcrForPage,
   validateChapterSelection,
 } from "../lib/pdf-chapter.ts";
@@ -1211,5 +1213,59 @@ test("L5: parsePageRangeInput handles ranges, singles, invalid input, and 10-pag
   assert.ok(parsePageRangeInput("1-15", 8).error?.includes("exceeds"));
   assert.ok(parsePageRangeInput("5-2", 10).error);
   assert.ok(parsePageRangeInput("abc", 10).error);
+});
+
+// ---------------------------------------------------------------------------
+// 8. Phase M Regression Tests (M1-M2)
+// ---------------------------------------------------------------------------
+
+test("M1: resolveHiddenTaskInstruction keeps chapter prompt scaffolding server-side", () => {
+  const summaryTask = resolveHiddenTaskInstruction("chapter_summary");
+  assert.match(summaryTask || "", /5 concise bullet points/);
+  assert.match(summaryTask || "", /No|Do NOT include any lead-in/i);
+
+  const pageTask = resolveHiddenTaskInstruction("explain_page", 4);
+  assert.match(pageTask || "", /\[p\.4\]/);
+
+  assert.equal(resolveHiddenTaskInstruction("unknown_kind"), null);
+  assert.equal(resolveHiddenTaskInstruction("explain_page", 0), null);
+});
+
+test("M2: fetchWithSingleRetry retries once with backoff and calls onRetry", async () => {
+  let attempts = 0;
+  let retried = false;
+  const slept = [];
+
+  const result = await fetchWithSingleRetry(
+    async () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error("Failed to fetch");
+      return "ok-page-3";
+    },
+    {
+      delayMs: 1200,
+      onRetry: () => {
+        retried = true;
+      },
+      sleepFn: async (ms) => {
+        slept.push(ms);
+      },
+    }
+  );
+
+  assert.equal(result, "ok-page-3");
+  assert.equal(attempts, 2);
+  assert.equal(retried, true);
+  assert.deepEqual(slept, [1200]);
+
+  // Propagates error if retry also fails
+  await assert.rejects(() =>
+    fetchWithSingleRetry(
+      async () => {
+        throw new Error("still down");
+      },
+      { delayMs: 10, sleepFn: async () => {} }
+    )
+  );
 });
 

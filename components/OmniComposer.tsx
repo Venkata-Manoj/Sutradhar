@@ -30,8 +30,10 @@ import {
   buildChapterCombinedText,
   extractChapterMetaFromContext,
   extractPageCitations,
+  fetchWithSingleRetry,
   jumpToPageMarkerLine,
   MAX_CHAPTER_CHARS,
+  type ChapterTaskKind,
 } from "@/lib/pdf-chapter";
 import { ReadingTrail } from "./ReadingTrail";
 import { TracePanel } from "./TracePanel";
@@ -254,6 +256,10 @@ export function OmniComposer() {
     pageNumbers: number[];
     fileName: string;
   } | null>(null);
+  const [failedChapterPages, setFailedChapterPages] = useState<
+    Array<{ pageNumber: number; fileName: string; imageBlob: Blob; error: string }>
+  >([]);
+  const chapterCollectedRef = useRef<Array<{ pageNumber: number; text: string }>>([]);
   const [explainPageNum, setExplainPageNum] = useState<number>(1);
   const [talkRelistenTrigger, setTalkRelistenTrigger] = useState(0);
   const progressStartRef = useRef<number | null>(null);
@@ -968,6 +974,8 @@ export function OmniComposer() {
       forceAutoRoute?: boolean;
       overrideCtx?: VisualContext;
       overrideLanguageId?: string;
+      taskKind?: ChapterTaskKind;
+      taskPageNumber?: number;
     } = {}
   ) {
     userInteractedRef.current = true;
@@ -1204,6 +1212,8 @@ export function OmniComposer() {
           outputLanguageId: effectiveLangId,
           guideMode,
           isFirstTurnWithImage,
+          taskKind: options.taskKind,
+          taskPageNumber: options.taskPageNumber,
         }),
         signal: controller.signal,
       });
@@ -1725,13 +1735,119 @@ export function OmniComposer() {
     });
   }
 
+  async function finalizeChapter(
+    collected: Array<{ pageNumber: number; text: string }>,
+    fileName: string,
+    currentSessionId: string,
+    failedList: Array<{ pageNumber: number; fileName: string; imageBlob: Blob; error: string }>
+  ) {
+    if (collected.length === 0) {
+      setError("All selected pages failed to read. Check your connection and try again.");
+      setStage("idle");
+      setApiStatus("error");
+      return;
+    }
+    const built = buildChapterCombinedText(collected);
+    if (built.overLimit) {
+      setError(
+        `Selected chapter has ${built.combined.length.toLocaleString()} characters (limit is ${MAX_CHAPTER_CHARS.toLocaleString()}). Please pick fewer pages.`
+      );
+      setStage("idle");
+      setApiStatus("error");
+      return;
+    }
+    if (!built.combined.trim()) {
+      setError("Couldn't find any text on the selected PDF pages.");
+      setStage("idle");
+      setApiStatus("error");
+      return;
+    }
+
+    const nums = collected.map((c) => c.pageNumber).sort((a, b) => a - b);
+    const saveRes = await fetch("/api/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId: currentSessionId || undefined,
+        text: built.combined,
+        fileName: `${fileName} (${built.pageRange})`,
+        sourceType: "pdf",
+        sourceKind: "chapter",
+        pageRange: built.pageRange,
+        pageNumbers: nums,
+        language: ocrLanguage,
+      }),
+    });
+    const saveJson = (await saveRes.json()) as IngestResponse & { error?: string };
+    if (!saveRes.ok) throw new Error(saveJson.error || "Could not save chapter.");
+
+    persistSessionId(saveJson.sessionId);
+    setVisualContext(saveJson.visualContext);
+    setActiveSampleId(null);
+    setSourceResetKey(`chapter_${saveJson.imageHash}_${Date.now()}`);
+    setHighlightedLineIndex(null);
+    setCompareResults([]);
+    setQuizQuestions([]);
+    setQuizError(null);
+    setChapterMeta({ pageRange: built.pageRange, pageNumbers: nums, fileName });
+    setExplainPageNum(nums[0] || 1);
+    setFailedChapterPages(failedList);
+    lastProcessedFileHashRef.current = saveJson.imageHash;
+
+    saveToTrail({
+      id: `rt_${saveJson.imageHash.slice(0, 12)}`,
+      imageHash: saveJson.imageHash,
+      titleGuess: `${fileName} (${built.pageRange})`,
+      pageRange: built.pageRange,
+      ocrText: built.combined.slice(0, 4_000),
+      languageId: outputLanguageId,
+      createdAt: new Date().toISOString(),
+    });
+
+    setStage("idle");
+    setApiStatus("ok");
+    if (failedList.length > 0) {
+      setWarning(
+        `Loaded ${built.pageCount} ${built.pageCount === 1 ? "page" : "pages"} (${built.pageRange}). ${failedList.length} ${failedList.length === 1 ? "page" : "pages"} could not be read; use Retry page below.`
+      );
+    } else {
+      setNotice(`Loaded ${built.pageCount} pages (${built.pageRange}) as one chapter source.`);
+    }
+  }
+
+  async function ocrSingleChapterPage(
+    pageNum: number,
+    imageBlob: Blob,
+    fileName: string,
+    sessionIdInput: string
+  ): Promise<{ sessionId: string; text: string }> {
+    return fetchWithSingleRetry(
+      async () => {
+        const form = new FormData();
+        form.append("file", imageBlob, `${fileName}-p${pageNum}.jpg`);
+        form.append("language", ocrLanguage);
+        if (sessionIdInput) form.append("sessionId", sessionIdInput);
+        const res = await fetch("/api/ingest", { method: "POST", body: form });
+        const json = (await res.json()) as IngestResponse & { error?: string };
+        if (!res.ok) throw new Error(json.error || `OCR failed on page ${pageNum}.`);
+        return { sessionId: json.sessionId, text: json.extractedText || "" };
+      },
+      {
+        delayMs: 1200,
+        onRetry: () => setChapterProgress(`Retrying page ${pageNum}…`),
+      }
+    );
+  }
+
   async function handleChapterConfirm(pages: PreparedChapterPage[], fileName: string) {
     setError(null);
     setWarning(null);
     setNotice(null);
+    setFailedChapterPages([]);
     setStage("ingesting");
     setApiStatus("ingesting");
     const collected: Array<{ pageNumber: number; text: string }> = [];
+    const failedList: Array<{ pageNumber: number; fileName: string; imageBlob: Blob; error: string }> = [];
     let currentSessionId = sessionIdRef.current;
 
     try {
@@ -1749,84 +1865,79 @@ export function OmniComposer() {
         }
         if (!p.imageBlob) continue;
 
-        // Send one scanned page JPEG at a time to stay safely under Vercel 4.5 MB body limit
-        const form = new FormData();
-        form.append("file", p.imageBlob, `${fileName}-p${p.pageNumber}.jpg`);
-        form.append("language", ocrLanguage);
-        if (currentSessionId) form.append("sessionId", currentSessionId);
-
-        const res = await fetch("/api/ingest", { method: "POST", body: form });
-        const json = (await res.json()) as IngestResponse & { error?: string };
-        if (!res.ok) throw new Error(json.error || `OCR failed on page ${p.pageNumber}.`);
-        currentSessionId = json.sessionId;
-        persistSessionId(json.sessionId);
-        collected.push({ pageNumber: p.pageNumber, text: json.extractedText || "" });
+        try {
+          const ocrRes = await ocrSingleChapterPage(
+            p.pageNumber,
+            p.imageBlob,
+            fileName,
+            currentSessionId
+          );
+          currentSessionId = ocrRes.sessionId;
+          persistSessionId(ocrRes.sessionId);
+          collected.push({ pageNumber: p.pageNumber, text: ocrRes.text });
+        } catch (err) {
+          const rawMsg = err instanceof Error ? err.message : "";
+          const friendly = /failed to fetch/i.test(rawMsg)
+            ? `Network error while reading page ${p.pageNumber}.`
+            : rawMsg || `Could not read page ${p.pageNumber}.`;
+          failedList.push({
+            pageNumber: p.pageNumber,
+            fileName,
+            imageBlob: p.imageBlob,
+            error: friendly,
+          });
+        }
       }
 
-      const built = buildChapterCombinedText(collected);
-      if (built.overLimit) {
-        setError(
-          `Selected chapter has ${built.combined.length.toLocaleString()} characters (limit is ${MAX_CHAPTER_CHARS.toLocaleString()}). Please pick fewer pages.`
-        );
-        setStage("idle");
-        setApiStatus("error");
-        setChapterProgress(null);
-        return;
-      }
-      if (!built.combined.trim()) {
-        setError("Couldn't find any text on the selected PDF pages.");
-        setStage("idle");
-        setApiStatus("error");
-        setChapterProgress(null);
-        return;
-      }
-
-      // Store combined chapter text as ONE source cached by SHA-256 hash
-      const nums = collected.map((c) => c.pageNumber);
-      const saveRes = await fetch("/api/ingest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId: currentSessionId || undefined,
-          text: built.combined,
-          fileName: `${fileName} (${built.pageRange})`,
-          sourceType: "pdf",
-          sourceKind: "chapter",
-          pageRange: built.pageRange,
-          pageNumbers: nums,
-          language: ocrLanguage,
-        }),
-      });
-      const saveJson = (await saveRes.json()) as IngestResponse & { error?: string };
-      if (!saveRes.ok) throw new Error(saveJson.error || "Could not save chapter.");
-
-      persistSessionId(saveJson.sessionId);
-      setVisualContext(saveJson.visualContext);
-      setActiveSampleId(null);
-      setSourceResetKey(`chapter_${saveJson.imageHash}_${Date.now()}`);
-      setHighlightedLineIndex(null);
-      setCompareResults([]);
-      setQuizQuestions([]);
-      setQuizError(null);
-      setChapterMeta({ pageRange: built.pageRange, pageNumbers: nums, fileName });
-      setExplainPageNum(nums[0] || 1);
-      lastProcessedFileHashRef.current = saveJson.imageHash;
-
-      saveToTrail({
-        id: `rt_${saveJson.imageHash.slice(0, 12)}`,
-        imageHash: saveJson.imageHash,
-        titleGuess: `${fileName} (${built.pageRange})`,
-        pageRange: built.pageRange,
-        ocrText: built.combined.slice(0, 4_000),
-        languageId: outputLanguageId,
-        createdAt: new Date().toISOString(),
-      });
-
-      setStage("idle");
-      setApiStatus("ok");
-      setNotice(`Loaded ${built.pageCount} pages (${built.pageRange}) as one chapter source.`);
+      chapterCollectedRef.current = collected;
+      await finalizeChapter(collected, fileName, currentSessionId, failedList);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not process PDF chapter.");
+      const rawMsg = err instanceof Error ? err.message : "";
+      setError(
+        /failed to fetch/i.test(rawMsg)
+          ? "Network error while saving the chapter. Please try again."
+          : rawMsg || "Could not process PDF chapter."
+      );
+      setStage("idle");
+      setApiStatus("error");
+    } finally {
+      setChapterProgress(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
+    }
+  }
+
+  async function handleRetryChapterPage(failedPage: {
+    pageNumber: number;
+    fileName: string;
+    imageBlob: Blob;
+    error: string;
+  }) {
+    setError(null);
+    setStage("ingesting");
+    setChapterProgress(`Retrying page ${failedPage.pageNumber}…`);
+    try {
+      const ocrRes = await ocrSingleChapterPage(
+        failedPage.pageNumber,
+        failedPage.imageBlob,
+        failedPage.fileName,
+        sessionIdRef.current
+      );
+      persistSessionId(ocrRes.sessionId);
+      const nextCollected = [
+        ...chapterCollectedRef.current.filter((c) => c.pageNumber !== failedPage.pageNumber),
+        { pageNumber: failedPage.pageNumber, text: ocrRes.text },
+      ].sort((a, b) => a.pageNumber - b.pageNumber);
+      chapterCollectedRef.current = nextCollected;
+      const nextFailed = failedChapterPages.filter((f) => f.pageNumber !== failedPage.pageNumber);
+      await finalizeChapter(nextCollected, failedPage.fileName, ocrRes.sessionId, nextFailed);
+    } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : "";
+      setError(
+        /failed to fetch/i.test(rawMsg)
+          ? `Retry failed for page ${failedPage.pageNumber} due to a network error.`
+          : rawMsg || `Retry failed for page ${failedPage.pageNumber}.`
+      );
       setStage("idle");
       setApiStatus("error");
     } finally {
@@ -2257,7 +2368,11 @@ export function OmniComposer() {
                   accept="image/*,application/pdf"
                   className="hidden"
                   aria-label="Upload image or PDF file"
-                  onChange={(e) => void handleFileSelected(e.target.files?.[0] ?? null)}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    e.currentTarget.value = "";
+                    void handleFileSelected(f);
+                  }}
                 />
                 <input
                   ref={cameraInputRef}
@@ -2266,7 +2381,11 @@ export function OmniComposer() {
                   capture="environment"
                   className="hidden"
                   aria-label="Capture photo using camera"
-                  onChange={(e) => void handleFileSelected(e.target.files?.[0] ?? null)}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    e.currentTarget.value = "";
+                    void handleFileSelected(f);
+                  }}
                 />
 
                 <div className="flex flex-wrap gap-1.5">
@@ -2663,9 +2782,9 @@ export function OmniComposer() {
                         type="button"
                         disabled={isBusy}
                         onClick={() =>
-                          void submitTurn(
-                            "Return ONLY up to 5 concise bullet points summarizing key ideas, characters, or key terms from the chapter text. Cite page numbers like (p.N). Do NOT include any lead-in sentence, heading, or closing line. Use only the chapter text."
-                          )
+                          void submitTurn("Chapter summary", false, {
+                            taskKind: "chapter_summary",
+                          })
                         }
                         className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-3.5 text-xs font-medium disabled:opacity-55"
                       >
@@ -2689,9 +2808,10 @@ export function OmniComposer() {
                           type="button"
                           disabled={isBusy}
                           onClick={() =>
-                            void submitTurn(
-                              `Explain page ${explainPageNum} (marked [p.${explainPageNum}]) clearly using only the text on that page.`
-                            )
+                            void submitTurn(`Explain page ${explainPageNum}`, false, {
+                              taskKind: "explain_page",
+                              taskPageNumber: explainPageNum,
+                            })
                           }
                           className="cursor-pointer rounded-full bg-[var(--neel-soft)] px-3 py-1 text-xs font-medium text-[var(--neel-text)]"
                         >
@@ -2718,6 +2838,26 @@ export function OmniComposer() {
                 onHighlightSourceLine={(line) => handleHighlightSentence(line)}
                 onComplete={handleQuizComplete}
               />
+
+              {failedChapterPages.length > 0 && (
+                <div className="space-y-1.5 rounded-[10px] border border-[var(--error-border)] bg-[var(--error-soft)] px-4 py-2.5 text-xs text-[var(--error-text)]">
+                  {failedChapterPages.map((fp) => (
+                    <div key={fp.pageNumber} className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Page {fp.pageNumber} failed to read: {fp.error}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleRetryChapterPage(fp)}
+                        className="cursor-pointer rounded-full border border-[var(--error-accent)] bg-[var(--surface-panel)] px-3 py-1 text-[11px] font-medium text-[var(--error-text)] disabled:opacity-55"
+                      >
+                        Retry page {fp.pageNumber}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {notice && (
                 <div
@@ -3093,7 +3233,11 @@ export function OmniComposer() {
       <PdfChapterPicker
         file={pendingPdfFile}
         open={pdfPickerOpen}
-        onClose={() => setPdfPickerOpen(false)}
+        onClose={() => {
+          setPdfPickerOpen(false);
+          setPendingPdfFile(null);
+          if (fileInputRef.current) fileInputRef.current.value = "";
+        }}
         onConfirm={(pages, name) => void handleChapterConfirm(pages, name)}
       />
 

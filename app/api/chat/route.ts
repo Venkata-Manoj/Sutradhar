@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { resolveHiddenTaskInstruction } from "@/lib/pdf-chapter";
 import { buildPersonaSystemPrompt, getPersonaConfig } from "@/config/personas";
 import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
 import { SAMPLE_INPUTS_BY_ID } from "@/lib/sample-inputs";
@@ -58,6 +59,8 @@ export async function POST(request: Request) {
     outputLanguageId?: string;
     guideMode?: "plaque" | "book";
     isFirstTurnWithImage?: boolean;
+    taskKind?: string;
+    taskPageNumber?: number;
   } | null;
 
   const existingSession = body?.sessionId ? await loadSessionAsync(body.sessionId) : undefined;
@@ -203,9 +206,12 @@ export async function POST(request: Request) {
     }
   }
 
+  const hiddenTask = resolveHiddenTaskInstruction(body?.taskKind, body?.taskPageNumber);
+  const taskSuffix = hiddenTask ? `\n\nTASK REQUIREMENT (follow silently, do not repeat): ${hiddenTask}` : "";
+
   const finalUserContent = routing.switched
-    ? `${userMessage}\n\n(Note: Respond now in your active style as ${config.displayName} in ${langOption.label}, retaining the exact subject, key details, and uncertainty from the prior context.)`
-    : userMessage;
+    ? `${userMessage}\n\n(Note: Respond now in your active style as ${config.displayName} in ${langOption.label}, retaining the exact subject, key details, and uncertainty from the prior context.)${taskSuffix}`
+    : `${userMessage}${taskSuffix}`;
 
   messages.push({ role: "user", content: finalUserContent });
 

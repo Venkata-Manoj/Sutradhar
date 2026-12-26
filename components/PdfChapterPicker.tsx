@@ -209,19 +209,27 @@ export function PdfChapterPicker({
           continue;
         }
 
-        // Render scanned page to JPEG <4.5MB for per-page Document AI OCR
+        // Render scanned page to JPEG safely under Vercel 4.5 MB body limit
         const page = await doc.getPage(pageNum);
-        const vp = page.getViewport({ scale: 1.8 });
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(vp.width));
-        canvas.height = Math.max(1, Math.round(vp.height));
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
+        let blob: Blob | null = null;
+        for (const [scale, quality] of [
+          [1.8, 0.8],
+          [1.4, 0.72],
+          [1.1, 0.62],
+        ] as const) {
+          const vp = page.getViewport({ scale });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(vp.width));
+          canvas.height = Math.max(1, Math.round(vp.height));
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
+          }
+          blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, "image/jpeg", quality)
+          );
+          if (blob && blob.size <= 3.6 * 1024 * 1024) break;
         }
-        const blob = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob(resolve, "image/jpeg", 0.82)
-        );
         prepared.push({
           pageNumber: pageNum,
           textLayer: "",
@@ -328,7 +336,10 @@ export function PdfChapterPicker({
           )}
 
           {totalSlots > 0 && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5">
+            <div
+              aria-busy={loading || remainingSkeletons > 0}
+              className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5"
+            >
               {pages.map((p) => {
                 const checked = selected.includes(p.pageNumber);
                 return (
@@ -369,7 +380,8 @@ export function PdfChapterPicker({
               {Array.from({ length: remainingSkeletons }).map((_, idx) => (
                 <div
                   key={`skel_${pages.length + idx + 1}`}
-                  aria-hidden="true"
+                  role="status"
+                  aria-label={`Loading page ${pages.length + idx + 1}`}
                   className="skeleton-shimmer aspect-[3/4] rounded-[10px]"
                 />
               ))}

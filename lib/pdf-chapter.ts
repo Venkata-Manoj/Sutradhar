@@ -181,3 +181,43 @@ export function extractChapterMetaFromContext(ctx?: {
 
   return null;
 }
+
+export type ChapterTaskKind = "chapter_summary" | "explain_page";
+
+/**
+ * Maps allowlisted quick-action task kinds to server-side instructions so
+ * raw prompt scaffolding never appears in visible user message bubbles.
+ */
+export function resolveHiddenTaskInstruction(
+  taskKind?: string | null,
+  pageNumber?: number | null
+): string | null {
+  if (taskKind === "chapter_summary") {
+    return "Return ONLY up to 5 concise bullet points summarizing key ideas, characters, or key terms from the chapter text. Cite page numbers like (p.N). Do NOT include any lead-in sentence, heading, or closing line. Use only the chapter text.";
+  }
+  if (taskKind === "explain_page" && typeof pageNumber === "number" && Number.isInteger(pageNumber) && pageNumber >= 1) {
+    return `Explain page ${pageNumber} (marked [p.${pageNumber}]) clearly using only the text on that page.`;
+  }
+  return null;
+}
+
+/**
+ * Runs an async page OCR request with one automatic retry and backoff.
+ */
+export async function fetchWithSingleRetry<T>(
+  fn: () => Promise<T>,
+  options: {
+    delayMs?: number;
+    onRetry?: () => void;
+    sleepFn?: (ms: number) => Promise<void>;
+  } = {}
+): Promise<T> {
+  const sleep = options.sleepFn ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+  try {
+    return await fn();
+  } catch {
+    options.onRetry?.();
+    await sleep(options.delayMs ?? 1200);
+    return await fn();
+  }
+}
