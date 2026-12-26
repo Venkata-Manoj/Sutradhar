@@ -24,6 +24,7 @@ import { CameraCaptureModal } from "./CameraCaptureModal";
 import { ExhibitQrModal } from "./ExhibitQrModal";
 import { FullPageDropOverlay } from "./FullPageDropOverlay";
 import { MessageList, type MessageItem } from "./MessageList";
+import { PasteTextModal } from "./PasteTextModal";
 import { PdfChapterPicker, type PreparedChapterPage } from "./PdfChapterPicker";
 import { TalkModeButton } from "./TalkModeButton";
 import {
@@ -318,6 +319,8 @@ export function OmniComposer() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
   const [pdfPickerOpen, setPdfPickerOpen] = useState(false);
+  const [pasteModalOpen, setPasteModalOpen] = useState(false);
+  const [pastingSource, setPastingSource] = useState(false);
   const [chapterProgress, setChapterProgress] = useState<string | null>(null);
   const [chapterMeta, setChapterMeta] = useState<{
     pageRange: string;
@@ -2232,6 +2235,48 @@ export function OmniComposer() {
     }
   }
 
+  async function handlePasteTextSubmit(text: string, title: string) {
+    setPastingSource(true);
+    setError(null);
+    setWarning(null);
+    try {
+      const res = await fetch("/api/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: sessionIdRef.current || undefined,
+          text,
+          fileName: title,
+          sourceType: "text",
+          language: ocrLanguage,
+        }),
+      });
+      const json = (await res.json()) as IngestResponse & { error?: string };
+      if (!res.ok) throw new Error(json.error || "Could not load pasted text.");
+
+      persistSessionId(json.sessionId);
+      clearFile();
+      setVisualContext(json.visualContext);
+      setActiveSampleId(null);
+      setChapterMeta(null);
+      setFailedChapterPages([]);
+      setQuizQuestions([]);
+      setQuizError(null);
+      setActiveReceipt(null);
+      setSourceResetKey(`paste_${json.imageHash}_${Date.now()}`);
+      lastProcessedFileHashRef.current = json.imageHash;
+      setPasteModalOpen(false);
+      showToast(`Loaded "${title}" (skipped OCR).`);
+      if (json.visualContext.untrustedWarning) {
+        setWarning("Instruction-like text was detected and fenced as untrusted data.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load pasted text.");
+    } finally {
+      setPastingSource(false);
+    }
+  }
+
   async function finalizeChapter(
     collected: Array<{ pageNumber: number; text: string }>,
     fileName: string,
@@ -2906,6 +2951,13 @@ export function OmniComposer() {
                     className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] sm:min-h-[34px]"
                   >
                     {selectedFile ? "Replace" : "Choose file"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPasteModalOpen(true)}
+                    className="inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--sarvam-blue)] hover:text-[var(--ink-primary)] sm:min-h-[32px]"
+                  >
+                    Paste text (notes / highlight)
                   </button>
                 </div>
 
@@ -3910,6 +3962,13 @@ export function OmniComposer() {
         open={cameraModalOpen}
         onClose={() => setCameraModalOpen(false)}
         onCapture={(file) => void handleFileSelected(file)}
+      />
+
+      <PasteTextModal
+        open={pasteModalOpen}
+        submitting={pastingSource}
+        onClose={() => setPasteModalOpen(false)}
+        onSubmit={(text, title) => void handlePasteTextSubmit(text, title)}
       />
 
       <PdfChapterPicker
