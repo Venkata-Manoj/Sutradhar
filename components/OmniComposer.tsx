@@ -47,6 +47,8 @@ import {
   type ReadingReceiptSummary,
 } from "@/lib/reading-receipt";
 import { ReadingReceiptCard } from "./ReadingReceiptCard";
+import { ShareCardModal } from "./ShareCardModal";
+import type { ShareCardPayload } from "@/lib/share-card";
 import { TeachBackCard } from "./TeachBackCard";
 import type { TeachBackResult } from "@/lib/teach-back";
 import { ReadingTrail } from "./ReadingTrail";
@@ -292,6 +294,7 @@ export function OmniComposer() {
   const [rememberLoading, setRememberLoading] = useState(false);
   const [teachBackOpen, setTeachBackOpen] = useState(false);
   const [lastTeachBack, setLastTeachBack] = useState<TeachBackResult | null>(null);
+  const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
   const lastQuizWasRetryRef = useRef(false);
   const lastQuizOptionsRef = useRef<
     { savedPageText?: string; hash?: string; languageId?: string; focusLines?: string[] } | undefined
@@ -3397,6 +3400,16 @@ export function OmniComposer() {
                   ttsLanguageCode={selectedLangOption.ttsLanguageCode}
                   onComplete={handleTeachBackComplete}
                   onListenFeedback={(txt) => handleListenRemember([txt])}
+                  onShareCard={(res) =>
+                    setShareCardPayload({
+                      kind: "teach_back",
+                      title: visualContext?.fileName || "Book page",
+                      scoreLabel: `Taught back ${res.overallScore}/10`,
+                      languageLabel: selectedLangOption.label,
+                      rememberPoints: [res.tip].filter(Boolean),
+                      singleQuote: res.gotLine || res.missedLine,
+                    })
+                  }
                   onClose={() => setTeachBackOpen(false)}
                 />
               )}
@@ -3444,6 +3457,22 @@ export function OmniComposer() {
                       hash: activeReceipt.sourceHash,
                       languageId: outputLanguageId,
                       focusLines,
+                    })
+                  }
+                  onShareCard={() =>
+                    setShareCardPayload({
+                      kind: "receipt",
+                      title: activeReceipt.sourceTitle,
+                      scoreLabel: `Score ${activeReceipt.receipt.score}/${activeReceipt.receipt.total}`,
+                      languageLabel: selectedLangOption.label,
+                      rememberPoints:
+                        rememberPoints.length > 0
+                          ? rememberPoints
+                          : activeReceipt.receipt.rememberPoints || [],
+                      singleQuote:
+                        activeReceipt.receipt.missed[0]?.pageLine ||
+                        activeReceipt.receipt.mixedUp[0]?.correctLine ||
+                        "",
                     })
                   }
                   onClose={() => setActiveReceipt(null)}
@@ -3860,6 +3889,11 @@ export function OmniComposer() {
         onClose={() => setWordPopover(null)}
         onSpeak={(word) => handleSpeakWord(word, outputLanguageId)}
         onSave={handleSaveCurrentWord}
+      />
+
+      <ShareCardModal
+        payload={shareCardPayload}
+        onClose={() => setShareCardPayload(null)}
       />
 
       {toastMsg && (

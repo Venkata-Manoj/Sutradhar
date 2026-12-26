@@ -494,6 +494,7 @@ import {
   resolveWordExample,
   upsertSavedWord,
 } from "../lib/word-help.ts";
+import { clipSingleQuoteLine, formatShareCardAsText } from "../lib/share-card.ts";
 import {
   getTeachBackPrompt,
   parseTeachBackGrade,
@@ -1675,5 +1676,26 @@ test("R3: teach-back tailors prompts, blocks empty/short inputs, verifies quoted
   const offTopic = parseTeachBackGrade({ offTopic: true }, page);
   assert.equal(offTopic.offTopic, true);
   assert.ok(offTopic.kindMessage);
+});
+
+// ---------------------------------------------------------------------------
+// 16. Phase R4 Regression Tests (Share Card)
+// ---------------------------------------------------------------------------
+
+test("R4: share card clips quote to one short line and formats copy-as-text cleanly", () => {
+  const longQuote = "a ".repeat(120);
+  assert.ok(clipSingleQuoteLine(longQuote).length <= 140);
+
+  const txt = formatShareCardAsText({
+    kind: "receipt",
+    title: "Stepwell Sign",
+    scoreLabel: "Score 3/3",
+    languageLabel: "Telugu",
+    rememberPoints: ["Collects rainwater", "Cools lower pavilions", "Stay on marked steps"],
+    singleQuote: "Descending carved stone galleries collect seasonal rainwater.",
+  });
+  assert.match(txt, /Sutradhar/);
+  assert.match(txt, /Score 3\/3/);
+  assert.match(txt, /https:\/\/sutradhar-alpha\.vercel\.app/);
 });
 
