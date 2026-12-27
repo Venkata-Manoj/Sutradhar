@@ -7,6 +7,7 @@ import { HeaderReviewBadge } from "@/components/HeaderReviewBadge";
 import { HeaderStreakBadge } from "@/components/HeaderStreakBadge";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { HeroDemo } from "@/components/HeroDemo";
+import { JudgeTourButton } from "@/components/JudgeTourButton";
 import { HowItsBuiltAccordion } from "@/components/HowItsBuiltAccordion";
 import { NavHowItsBuiltLink } from "@/components/NavHowItsBuiltLink";
 import { OmniComposer } from "@/components/OmniComposer";
@@ -196,6 +197,7 @@ export default function HomePage() {
                   <span>Try live guide</span>
                   <ArrowDownIcon className="h-4 w-4" />
                 </a>
+                <JudgeTourButton />
                 <NavHowItsBuiltLink className="btn-sutra-secondary inline-flex min-h-[44px] items-center rounded-full px-5 py-2.5 text-sm font-medium transition-colors duration-150 active:scale-[0.98]">
                   <span>How it&apos;s built</span>
                 </NavHowItsBuiltLink>

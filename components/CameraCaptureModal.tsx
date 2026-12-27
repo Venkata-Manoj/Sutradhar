@@ -90,7 +90,7 @@ export function CameraCaptureModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]">
+      <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]">
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3">
           <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink-primary)]">
             <CameraIcon className="h-4 w-4 text-[var(--sarvam-blue)]" />

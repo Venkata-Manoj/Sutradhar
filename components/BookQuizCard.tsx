@@ -15,6 +15,7 @@ export function BookQuizCard({
   questions,
   loading,
   error,
+  initialSelected,
   kidMode = false,
   showCitations = true,
   onClose,
@@ -26,6 +27,7 @@ export function BookQuizCard({
   questions: QuizQuestionItem[];
   loading: boolean;
   error: string | null;
+  initialSelected?: Record<number, number>;
   kidMode?: boolean;
   showCitations?: boolean;
   onClose: () => void;
@@ -39,7 +41,7 @@ export function BookQuizCard({
     selectedAnswers: Record<number, number>
   ) => void;
 }) {
-  const [selected, setSelected] = useState<Record<number, number>>({});
+  const [selected, setSelected] = useState<Record<number, number>>(initialSelected ?? {});
   const [submitted, setSubmitted] = useState(false);
   const [displayScore, setDisplayScore] = useState(0);
   const cardRef = useRef<HTMLElement>(null);

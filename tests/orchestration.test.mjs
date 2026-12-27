@@ -10,6 +10,12 @@ import {
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
 import {
+  IDGAH_TOUR_PRESELECTED,
+  IDGAH_TOUR_QUIZ,
+  IDGAH_TOUR_REMEMBER_POINTS,
+  JUDGE_TOUR_STEPS,
+} from "../lib/judge-tour.ts";
+import {
   dotProduct,
   extractVocabularyKeyterms,
   rankBySimilarity,
@@ -2413,5 +2419,24 @@ test("V2: extracts page keyterms for Dictate, maps Odia to or-IN, and ranks cosi
   );
   assert.equal(ranked.length, 1);
   assert.equal(ranked[0].id, "close");
+});
+
+// ---------------------------------------------------------------------------
+// 33. Phase V3 Regression Tests (Zero-credit 60-second judge tour)
+// ---------------------------------------------------------------------------
+
+test("V3: judge tour quiz uses Idgah with 3 pre-picked answers scoring 3/3 locally at 0 credits", () => {
+  assert.equal(IDGAH_TOUR_QUIZ.length, 3);
+  assert.equal(IDGAH_TOUR_REMEMBER_POINTS.length, 3);
+  assert.equal(JUDGE_TOUR_STEPS.length, 5);
+  const receipt = buildReadingReceipt({
+    questions: IDGAH_TOUR_QUIZ,
+    selected: IDGAH_TOUR_PRESELECTED,
+    pageText: SAMPLE_INPUTS.find((s) => s.id === "sample-premchand").text,
+  });
+  assert.equal(receipt.score, 3);
+  assert.equal(receipt.total, 3);
+  assert.equal(receipt.missed.length, 0);
+  assert.ok(receipt.gotIt[0].pageLine && receipt.gotIt[0].pageLine.length > 10);
 });
 

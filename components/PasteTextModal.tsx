@@ -56,7 +56,7 @@ export function PasteTextModal({
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="w-full max-w-xl space-y-3 rounded-[16px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-4 sm:p-5">
+      <div className="max-h-[90dvh] w-full max-w-xl space-y-3 overflow-y-auto rounded-[16px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-4 sm:p-5">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Paste text source</h3>

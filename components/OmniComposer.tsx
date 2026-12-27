@@ -20,12 +20,33 @@ import {
   VolumeIcon,
   VolumeOffIcon,
 } from "./Icons";
-import { BookQuizCard, type QuizQuestionItem } from "./BookQuizCard";
+import type { QuizQuestionItem } from "./BookQuizCard";
 import { FullPageDropOverlay } from "./FullPageDropOverlay";
 import { MessageList, type MessageItem } from "./MessageList";
 import { BookshelfCards } from "./BookshelfCards";
 import type { PreparedChapterPage } from "./PdfChapterPicker";
 import { TalkModeButton } from "./TalkModeButton";
+
+const BookQuizCard = dynamic(
+  () => import("./BookQuizCard").then((m) => m.BookQuizCard),
+  { ssr: false }
+);
+const ReadingTrail = dynamic(
+  () => import("./ReadingTrail").then((m) => m.ReadingTrail),
+  { ssr: false }
+);
+const TracePanel = dynamic(
+  () => import("./TracePanel").then((m) => m.TracePanel),
+  { ssr: false }
+);
+const WhatIReadPanel = dynamic(
+  () => import("./WhatIReadPanel").then((m) => m.WhatIReadPanel),
+  { ssr: false }
+);
+const WordHelpPopover = dynamic(
+  () => import("./WordHelpPopover").then((m) => m.WordHelpPopover),
+  { ssr: false }
+);
 
 // Lazy-load modals and secondary cards closed on initial paint to trim First Load JS
 const CameraCaptureModal = dynamic(
@@ -99,6 +120,12 @@ import {
   type ReadingReceiptSummary,
 } from "@/lib/reading-receipt";
 import {
+  IDGAH_TOUR_PRESELECTED,
+  IDGAH_TOUR_QUIZ,
+  IDGAH_TOUR_REMEMBER_POINTS,
+  JUDGE_TOUR_STEPS,
+} from "@/lib/judge-tour";
+import {
   DEFAULT_USER_SETTINGS,
   normalizeUserSettings,
   SETTINGS_STORAGE_KEY,
@@ -109,7 +136,6 @@ import {
   type ShareCardPayload,
 } from "@/lib/share-card";
 import type { TeachBackResult } from "@/lib/teach-back";
-import { ReadingTrail } from "./ReadingTrail";
 import {
   addCustomCardToDeck,
   addWrongQuestionsToDeck,
@@ -130,11 +156,7 @@ import {
   upsertSavedWord,
   type SavedWord,
 } from "@/lib/word-help";
-import {
-  WordHelpPopover,
-  type WordHelpPopoverState,
-} from "./WordHelpPopover";
-import { TracePanel } from "./TracePanel";
+import type { WordHelpPopoverState } from "./WordHelpPopover";
 import {
   buildSentenceChunkList,
   clampSentenceIndex,
@@ -142,7 +164,32 @@ import {
   splitReadAlongSentences,
   type ReadAlongState,
 } from "@/lib/read-along";
-import { WhatIReadPanel, findBestMatchingLineIndex } from "./WhatIReadPanel";
+
+function findBestMatchingLineIndex(ocrText: string, sentence: string): number {
+  const lines = ocrText.split(/\r?\n/);
+  const words = sentence
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3);
+  if (words.length === 0) return -1;
+
+  let bestIdx = -1;
+  let bestScore = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const lineLower = lines[i].toLowerCase();
+    if (!lineLower.trim()) continue;
+    let score = 0;
+    for (const w of words) {
+      if (lineLower.includes(w)) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+  return bestScore > 0 ? bestIdx : -1;
+}
 import {
   guessPageTitle,
   localDayKey,
@@ -374,6 +421,12 @@ export function OmniComposer() {
   } | null>(null);
   const [rememberPoints, setRememberPoints] = useState<string[]>([]);
   const [rememberLoading, setRememberLoading] = useState(false);
+  const [tourStep, setTourStep] = useState<number | null>(null);
+  const [quizInitialSelected, setQuizInitialSelected] = useState<
+    Record<number, number> | undefined
+  >(undefined);
+  const tourTimerRef = useRef<number | null>(null);
+  const startJudgeTourRef = useRef<(() => void) | null>(null);
   const [teachBackOpen, setTeachBackOpen] = useState(false);
   const [readAloudOpen, setReadAloudOpen] = useState(false);
   const [familyCardOpen, setFamilyCardOpen] = useState(false);
@@ -767,16 +820,37 @@ export function OmniComposer() {
       if (match) applySample(match);
     };
     window.addEventListener("omni:load-sample", onLoadSample);
+    const onStartJudgeTour = () => startJudgeTourRef.current?.();
+    window.addEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
 
     return () => {
       window.removeEventListener("omni:load-sample", onLoadSample);
+      window.removeEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
       window.removeEventListener("sutradhar:open-review", onOpenReview);
+      if (tourTimerRef.current !== null) window.clearTimeout(tourTimerRef.current);
       requestAbortRef.current?.abort();
       evalAbortRef.current?.abort();
       controller.dispose();
       if (lastPreviewUrlRef.current) URL.revokeObjectURL(lastPreviewUrlRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (tourStep === null) return;
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.key === "Escape") {
+        if (tourTimerRef.current !== null) {
+          window.clearTimeout(tourTimerRef.current);
+          tourTimerRef.current = null;
+        }
+        setTourStep(null);
+        setQuizInitialSelected(undefined);
+        setReadAlongState(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [tourStep]);
 
   function persistSessionId(id: string | null) {
     if (!id) {
@@ -1908,6 +1982,125 @@ export function OmniComposer() {
 
   const activeTheme =
     activeMeta?.theme ?? PERSONAS_BY_ID[selectedPersona].theme;
+
+  function exitJudgeTour() {
+    if (tourTimerRef.current !== null) {
+      window.clearTimeout(tourTimerRef.current);
+      tourTimerRef.current = null;
+    }
+    setTourStep(null);
+    setQuizInitialSelected(undefined);
+    setReadAlongState(null);
+  }
+
+  async function runJudgeTourStep(nextStep: number) {
+    if (tourTimerRef.current !== null) {
+      window.clearTimeout(tourTimerRef.current);
+      tourTimerRef.current = null;
+    }
+    const idgah = SAMPLE_INPUTS.find((s) => s.id === "sample-premchand");
+    if (!idgah) return;
+
+    if (nextStep === 0) {
+      selectGuideMode("book");
+      setQuizInitialSelected(undefined);
+      applySample(idgah, {
+        autoAsk: true,
+        overrideLang: "en-IN",
+        overridePersona: "simple_explainer",
+        fromDeepLink: true,
+      });
+      setTourStep(0);
+      return;
+    }
+
+    if (nextStep === 1) {
+      setTourStep(1);
+      setWhatIReadOpenKey((k) => k + 1);
+      const reducedMotion = Boolean(
+        typeof window !== "undefined" &&
+          window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      );
+      setHighlightedLineIndex(0);
+      setReadAlongState({
+        targetId: `page:sample_${idgah.id}`,
+        sentenceIndex: 0,
+        wordIndex: reducedMotion ? -1 : 0,
+        totalSentences: 2,
+        reducedMotion,
+      });
+      tourTimerRef.current = window.setTimeout(() => {
+        setHighlightedLineIndex(1);
+        setReadAlongState({
+          targetId: `page:sample_${idgah.id}`,
+          sentenceIndex: 1,
+          wordIndex: reducedMotion ? -1 : 0,
+          totalSentences: 2,
+          reducedMotion,
+        });
+      }, 1500);
+      return;
+    }
+
+    if (nextStep === 2) {
+      setTourStep(2);
+      setReadAlongState(null);
+      setPageTalkOpen(true);
+      setPageTalkLoading(true);
+      setPageTalkError(null);
+      try {
+        const res = await fetch("/cache/page-talk.json");
+        if (!res.ok) throw new Error("Cached Page Talk could not be loaded.");
+        const bundle = (await res.json()) as Record<string, PageTalkTurn[]>;
+        const cachedTurns = bundle["sample-premchand:en-IN"] || [];
+        if (cachedTurns.length === 0) {
+          throw new Error("Cached Page Talk script for Idgah was not found.");
+        }
+        setPageTalkTurns(cachedTurns);
+        setPageTalkCached(true);
+      } catch (err) {
+        setPageTalkError(err instanceof Error ? err.message : "Could not load cached Page Talk.");
+      } finally {
+        setPageTalkLoading(false);
+      }
+      return;
+    }
+
+    if (nextStep === 3) {
+      setTourStep(3);
+      setQuizError(null);
+      setQuizLoading(false);
+      setActiveQuizHash(`sample_${idgah.id}`);
+      setQuizQuestions(IDGAH_TOUR_QUIZ);
+      setQuizInitialSelected(IDGAH_TOUR_PRESELECTED);
+      setQuizRunId((n) => n + 1);
+      return;
+    }
+
+    if (nextStep === 4) {
+      setTourStep(4);
+      const receipt = buildReadingReceipt({
+        questions: IDGAH_TOUR_QUIZ,
+        selected: IDGAH_TOUR_PRESELECTED,
+        pageText: idgah.text,
+      });
+      receipt.rememberPoints = IDGAH_TOUR_REMEMBER_POINTS;
+      setRememberPoints(IDGAH_TOUR_REMEMBER_POINTS);
+      setActiveReceipt({
+        sourceHash: `sample_${idgah.id}`,
+        sourceTitle: idgah.title,
+        receipt,
+      });
+      setFamilyCardOpen(true);
+      return;
+    }
+
+    exitJudgeTour();
+  }
+
+  startJudgeTourRef.current = () => {
+    void runJudgeTourStep(0);
+  };
   const activePersonaMeta = PERSONAS_BY_ID[selectedPersona];
   const isBusy = stage !== "idle";
   const selectedLangOption = getOutputLanguage(outputLanguageId);
@@ -3031,7 +3224,13 @@ export function OmniComposer() {
   }
 
   return (
-    <div className="space-y-5">
+    <div
+      className={`space-y-5 ${
+        ttsStatus === "synthesizing" || ttsStatus === "playing" || ttsStatus === "paused"
+          ? "pb-24 md:pb-0"
+          : ""
+      }`}
+    >
       <audio ref={audioRef} playsInline className="hidden" />
       <FullPageDropOverlay
         guideMode={guideMode}
@@ -3176,6 +3375,38 @@ export function OmniComposer() {
             </button>
           </div>
         </div>
+
+        {/* 0-credit 60-second Judge Tour Banner */}
+        {tourStep !== null && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--neel-border)] bg-[var(--neel-soft)] px-4 py-2.5 text-xs text-[var(--neel-text)] sm:px-5"
+          >
+            <div className="min-w-0 flex-1">
+              <span className="font-semibold">
+                Tour {tourStep + 1}/{JUDGE_TOUR_STEPS.length}:
+              </span>{" "}
+              <span>{JUDGE_TOUR_STEPS[tourStep]}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void runJudgeTourStep(tourStep + 1)}
+                className="btn-sutra-primary min-h-[32px] cursor-pointer rounded-full px-3.5 text-xs font-medium"
+              >
+                {tourStep < JUDGE_TOUR_STEPS.length - 1 ? "Next step" : "Finish"}
+              </button>
+              <button
+                type="button"
+                onClick={exitJudgeTour}
+                className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-xs font-medium"
+              >
+                Skip (Esc)
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* 2-Pane Sarvam Playground Split */}
         <div className="grid lg:grid-cols-12">
@@ -4103,22 +4334,25 @@ export function OmniComposer() {
               )}
 
               {/* Render quiz card directly below the quiz trigger inside the guide column */}
-              <BookQuizCard
-                key={quizRunId}
-                questions={quizQuestions}
-                loading={quizLoading}
-                error={quizError}
-                kidMode={userSettings.kidMode}
-                showCitations={userSettings.showCitations}
-                onClose={() => {
-                  setQuizQuestions([]);
-                  setQuizError(null);
-                }}
-                onRetry={() => void handleStartQuiz(lastQuizOptionsRef.current)}
-                onNewQuestions={() => void handleStartQuiz(lastQuizOptionsRef.current)}
-                onHighlightSourceLine={(line) => handleHighlightSentence(line)}
-                onComplete={handleQuizComplete}
-              />
+              {(quizQuestions.length > 0 || quizLoading || Boolean(quizError)) && (
+                <BookQuizCard
+                  key={quizRunId}
+                  questions={quizQuestions}
+                  loading={quizLoading}
+                  error={quizError}
+                  initialSelected={quizInitialSelected}
+                  kidMode={userSettings.kidMode}
+                  showCitations={userSettings.showCitations}
+                  onClose={() => {
+                    setQuizQuestions([]);
+                    setQuizError(null);
+                  }}
+                  onRetry={() => void handleStartQuiz(lastQuizOptionsRef.current)}
+                  onNewQuestions={() => void handleStartQuiz(lastQuizOptionsRef.current)}
+                  onHighlightSourceLine={(line) => handleHighlightSentence(line)}
+                  onComplete={handleQuizComplete}
+                />
+              )}
 
               {activeReceipt && (
                 <ReadingReceiptCard
@@ -4568,74 +4802,80 @@ export function OmniComposer() {
       )}
 
       {/* Reading Trail (always visible when entries or deck exist, localStorage only) */}
-      <ReadingTrail
-        entries={readingTrail}
-        reviewDays={reviewDays}
-        reviewDeck={reviewDeck}
-        deckCount={reviewDeck.length}
-        savedWords={savedWords}
-        onQuizAgain={(entry) => {
-          selectGuideMode("book");
-          void handleStartQuiz({
-            savedPageText: entry.ocrText,
-            hash: entry.imageHash,
-            languageId: entry.languageId,
-          });
-        }}
-        onOpenReview={() => {
-          setReviewOpen(true);
-          document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }}
-        onExportDeck={handleExportDeck}
-        onImportDeck={(f) => void handleImportDeck(f)}
-        onSpeakWord={handleSpeakWord}
-        onAddWordToReview={handleAddWordToReview}
-        onRemoveWord={handleRemoveWord}
-        onClearTrail={handleClearTrail}
-      />
+      {(readingTrail.length > 0 || reviewDeck.length > 0 || savedWords.length > 0) && (
+        <ReadingTrail
+          entries={readingTrail}
+          reviewDays={reviewDays}
+          reviewDeck={reviewDeck}
+          deckCount={reviewDeck.length}
+          savedWords={savedWords}
+          onQuizAgain={(entry) => {
+            selectGuideMode("book");
+            void handleStartQuiz({
+              savedPageText: entry.ocrText,
+              hash: entry.imageHash,
+              languageId: entry.languageId,
+            });
+          }}
+          onOpenReview={() => {
+            setReviewOpen(true);
+            document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+          onExportDeck={handleExportDeck}
+          onImportDeck={(f) => void handleImportDeck(f)}
+          onSpeakWord={handleSpeakWord}
+          onAddWordToReview={handleAddWordToReview}
+          onRemoveWord={handleRemoveWord}
+          onClearTrail={handleClearTrail}
+        />
+      )}
 
       {/* Collapsible "What I read" Panel with Mayura Translation & Source Highlight */}
-      <WhatIReadPanel
-        visualContext={visualContext}
-        sampleId={activeSampleId}
-        outputLanguageId={outputLanguageId}
-        ocrLanguageCode={ocrLanguage}
-        resetKey={sourceResetKey}
-        highlightedLineIndex={highlightedLineIndex}
-        forceOpenKey={whatIReadOpenKey}
-        readAlong={readAlongState}
-        dataSaver={userSettings.dataSaver}
-        onReadPageAloud={(idx) => handleReadPageAloud(idx ?? 0)}
-        onPlayBridgeAudio={(items, hash) => {
-          if (items.length === 0) return;
-          startReadAlong({
-            targetId: `bridge:${hash}`,
-            sentences: items.map((it) => it.text),
-            startIndex: 0,
-            personaId: selectedPersona,
-            languageCode: items[0].languageCode,
-            languageCodes: items.map((it) => it.languageCode),
-            speaker: activeMeta?.voicePreset || "ashok_hi_news",
-          });
-        }}
-        onClearHighlight={() => setHighlightedLineIndex(null)}
-        onTranslated={(ms) => setTranslateLatencyMs(ms)}
-        onLookupWord={(rawText, rect, contextText, sourceHash, sourceTitle) =>
-          void handleLookupWord(rawText, rect, contextText, sourceHash, sourceTitle)
-        }
-        onUnauthorized={() => setNeedsUnlock(true)}
-      />
+      {Boolean(visualContext?.ocrText) && (
+        <WhatIReadPanel
+          visualContext={visualContext}
+          sampleId={activeSampleId}
+          outputLanguageId={outputLanguageId}
+          ocrLanguageCode={ocrLanguage}
+          resetKey={sourceResetKey}
+          highlightedLineIndex={highlightedLineIndex}
+          forceOpenKey={whatIReadOpenKey}
+          readAlong={readAlongState}
+          dataSaver={userSettings.dataSaver}
+          onReadPageAloud={(idx) => handleReadPageAloud(idx ?? 0)}
+          onPlayBridgeAudio={(items, hash) => {
+            if (items.length === 0) return;
+            startReadAlong({
+              targetId: `bridge:${hash}`,
+              sentences: items.map((it) => it.text),
+              startIndex: 0,
+              personaId: selectedPersona,
+              languageCode: items[0].languageCode,
+              languageCodes: items.map((it) => it.languageCode),
+              speaker: activeMeta?.voicePreset || "ashok_hi_news",
+            });
+          }}
+          onClearHighlight={() => setHighlightedLineIndex(null)}
+          onTranslated={(ms) => setTranslateLatencyMs(ms)}
+          onLookupWord={(rawText, rect, contextText, sourceHash, sourceTitle) =>
+            void handleLookupWord(rawText, rect, contextText, sourceHash, sourceTitle)
+          }
+          onUnauthorized={() => setNeedsUnlock(true)}
+        />
+      )}
 
-      <WordHelpPopover
-        state={wordPopover}
-        isSpeaking={
-          Boolean(wordPopover && speakingWord === wordPopover.word) &&
-          (ttsStatus === "synthesizing" || ttsStatus === "playing")
-        }
-        onClose={() => setWordPopover(null)}
-        onSpeak={(word) => handleSpeakWord(word, outputLanguageId)}
-        onSave={handleSaveCurrentWord}
-      />
+      {wordPopover && (
+        <WordHelpPopover
+          state={wordPopover}
+          isSpeaking={
+            Boolean(wordPopover && speakingWord === wordPopover.word) &&
+            (ttsStatus === "synthesizing" || ttsStatus === "playing")
+          }
+          onClose={() => setWordPopover(null)}
+          onSpeak={(word) => handleSpeakWord(word, outputLanguageId)}
+          onSave={handleSaveCurrentWord}
+        />
+      )}
 
       <ShareCardModal
         payload={shareCardPayload}
