@@ -10,6 +10,11 @@ import {
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
 import {
+  buildFamilyPromptHint,
+  buildFamilyShareText,
+  DEFAULT_FAMILY_LANGUAGE_ID,
+} from "../lib/family-card.ts";
+import {
   buildPageSaysCacheKey,
   verifyPageSaysClaims,
   verifyQuoteOnPage,
@@ -2314,5 +2319,36 @@ test("U2: Page says keeps real quotes, drops fake quotes, and flags off-page ans
     buildPageSaysCacheKey("Same answer", "hash1"),
     buildPageSaysCacheKey("Same   answer", "hash1")
   );
+});
+
+// ---------------------------------------------------------------------------
+// 30. Phase U3 Regression Tests (For family card, local-only, parent POV)
+// ---------------------------------------------------------------------------
+
+test("U3: family card defaults to Hindi, formats share text safely, and writes parent POV in Kid mode", () => {
+  assert.equal(DEFAULT_FAMILY_LANGUAGE_ID, "hi-IN");
+  const hint = buildFamilyPromptHint({
+    title: "The Lion & the Rabbit",
+    quizScoreLabel: "Quiz 3/3",
+    practicedWords: ["well", "reflection"],
+    wpmTrend: [58, 68],
+    familyLanguageId: "hi-IN",
+    kidMode: true,
+    childName: "Khushi",
+  });
+  assert.match(hint.subject, /Ask Khushi about/i);
+  assert.equal(hint.wpmSummary, "58 wpm -> 68 wpm");
+  assert.equal(hint.wordsLine, "well, reflection");
+
+  const shareText = buildFamilyShareText({
+    title: "The Lion & the Rabbit",
+    summary: "Read the Panchatantra story today.",
+    dinnerQuestion: "How did the rabbit outsmart the lion?",
+    quizScoreLabel: "Quiz 3/3",
+    wpmTrend: [58, 68],
+  });
+  assert.ok(shareText.length <= 460);
+  assert.match(shareText, /68 wpm/);
+  assert.match(shareText, /How did the rabbit/);
 });
 

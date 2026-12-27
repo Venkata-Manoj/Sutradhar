@@ -72,6 +72,10 @@ const PageTalkCard = dynamic(
   () => import("./PageTalkCard").then((m) => m.PageTalkCard),
   { ssr: false }
 );
+const FamilyCardPanel = dynamic(
+  () => import("./FamilyCardPanel").then((m) => m.FamilyCardPanel),
+  { ssr: false }
+);
 import type { PageTalkTurn } from "@/lib/page-talk";
 import type { PageSaysResult } from "@/lib/page-says";
 import {
@@ -372,6 +376,7 @@ export function OmniComposer() {
   const [rememberLoading, setRememberLoading] = useState(false);
   const [teachBackOpen, setTeachBackOpen] = useState(false);
   const [readAloudOpen, setReadAloudOpen] = useState(false);
+  const [familyCardOpen, setFamilyCardOpen] = useState(false);
   const [pageTalkOpen, setPageTalkOpen] = useState(false);
   const [pageTalkTurns, setPageTalkTurns] = useState<PageTalkTurn[]>([]);
   const [pageTalkLoading, setPageTalkLoading] = useState(false);
@@ -899,6 +904,7 @@ export function OmniComposer() {
     setCanRetry(false);
     setActiveReceipt(null);
     setTeachBackOpen(false);
+    setFamilyCardOpen(false);
     setPageTalkOpen(false);
     setPageTalkTurns([]);
     setPageTalkError(null);
@@ -1006,6 +1012,7 @@ export function OmniComposer() {
     setCanRetry(false);
     setActiveReceipt(null);
     setTeachBackOpen(false);
+    setFamilyCardOpen(false);
     setPageTalkOpen(false);
     setPageTalkTurns([]);
     setPageTalkError(null);
@@ -3844,6 +3851,19 @@ export function OmniComposer() {
                     {pageTalkLoading ? "Writing Page Talk…" : "Page Talk"}
                   </button>
 
+                  {(activeReceipt ||
+                    (visualContext &&
+                      (readingTrail.find((e) => e.imageHash === visualContext.imageHash)
+                        ?.readAloudHistory?.length ?? 0) > 0)) && (
+                    <button
+                      type="button"
+                      onClick={() => setFamilyCardOpen((v) => !v)}
+                      className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2 text-xs font-semibold text-[var(--leaf-text)]"
+                    >
+                      For family
+                    </button>
+                  )}
+
                   {chapterMeta && (
                     <>
                       <button
@@ -3890,6 +3910,30 @@ export function OmniComposer() {
                   )}
                 </div>
               )}
+
+              {familyCardOpen && visualContext?.ocrText?.trim() && (() => {
+                const entry = readingTrail.find((e) => e.imageHash === visualContext.imageHash);
+                const wpmTrend = (entry?.readAloudHistory ?? []).map((h) => h.wpm);
+                const practicedWords = savedWords
+                  .filter((w) => w.sourceHash === visualContext.imageHash)
+                  .map((w) => w.word);
+                const scoreLabel = activeReceipt
+                  ? `Quiz ${activeReceipt.receipt.score}/${activeReceipt.receipt.total}`
+                  : entry?.quizScore
+                    ? `Quiz ${entry.quizScore.score}/${entry.quizScore.total}`
+                    : undefined;
+                return (
+                  <FamilyCardPanel
+                    title={visualContext.fileName || "Book page"}
+                    quizScoreLabel={scoreLabel}
+                    practicedWords={practicedWords}
+                    wpmTrend={wpmTrend}
+                    kidMode={userSettings.kidMode}
+                    onUnauthorized={() => setNeedsUnlock(true)}
+                    onClose={() => setFamilyCardOpen(false)}
+                  />
+                );
+              })()}
 
               {pageTalkOpen && visualContext?.ocrText?.trim() && (
                 <PageTalkCard
