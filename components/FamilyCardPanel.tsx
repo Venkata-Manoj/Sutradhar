@@ -13,6 +13,9 @@ import { PlayIcon, VolumeIcon } from "./Icons";
 
 export function FamilyCardPanel({
   title,
+  sourceHash,
+  sampleId,
+  sessionId,
   quizScoreLabel,
   practicedWords = [],
   wpmTrend = [],
@@ -21,6 +24,9 @@ export function FamilyCardPanel({
   onClose,
 }: {
   title: string;
+  sourceHash?: string;
+  sampleId?: string | null;
+  sessionId?: string;
   quizScoreLabel?: string;
   practicedWords?: string[];
   wpmTrend?: number[];
@@ -171,6 +177,9 @@ export function FamilyCardPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
+          sourceHash,
+          sampleId: sampleId ?? undefined,
+          sessionId: sessionId || undefined,
           quizScoreLabel,
           practicedWords,
           wpmTrend,
@@ -357,8 +366,26 @@ export function FamilyCardPanel({
         <div className="space-y-3">
           <canvas
             ref={canvasRef}
+            aria-label={`Family card for ${title}`}
             className="aspect-[4/5] w-full max-w-xs rounded-[12px] border border-[var(--border-hairline)]"
           />
+          <div className="space-y-1.5 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3 text-xs">
+            <p className="font-medium text-[var(--ink-primary)]">{content.summary}</p>
+            {quizScoreLabel && (
+              <p className="text-[11px] text-[var(--neel-text)]">{quizScoreLabel}</p>
+            )}
+            {wpmTrend.length > 0 && (
+              <p className="text-[11px] text-[var(--leaf-text)]">
+                Read-aloud pace:{" "}
+                {wpmTrend.length >= 2
+                  ? `${wpmTrend[0]} → ${wpmTrend[wpmTrend.length - 1]} wpm`
+                  : `${wpmTrend[0]} wpm`}
+              </p>
+            )}
+            <p className="text-[11px] font-medium text-[var(--turmeric-text)]">
+              Ask at dinner: {content.dinnerQuestion}
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"

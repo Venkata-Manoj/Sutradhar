@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { PageSaysResult } from "@/lib/page-says";
+import { getUiStrings, startsWithOffPagePrefix } from "@/lib/ui-strings";
 import { getReadingLevelLabel, type ReadingLevel } from "@/lib/reading-level";
 import {
   splitReadAlongSentences,
@@ -225,6 +226,7 @@ export function MessageList({
         }
 
         const pMeta = PERSONAS_BY_ID[msg.personaId];
+        const msgUi = getUiStrings(msg.languageId);
         const canTapSentence = Boolean(msg.sourceOcrText?.trim() || canHighlightSource);
         const shareSnippet = `${msg.personaLabel} (${msg.languageLabel}): ${msg.text.slice(0, 240)}${msg.text.length > 240 ? "…" : ""}`;
         const siteUrl =
@@ -234,6 +236,7 @@ export function MessageList({
         return (
           <article
             key={msg.id}
+            data-sample-source={msg.sourceId || undefined}
             className="paper-card persona-response-surface rounded-[16px] border transition-colors duration-200"
             data-font-scale={msg.theme.fontScale}
             data-density={msg.theme.spacingDensity}
@@ -391,7 +394,7 @@ export function MessageList({
                 <p className="pt-1.5 text-[11px] text-[var(--ink-muted)]">
                   {dataSaver
                     ? "Data saver is on: audio read-along is paused. Tap a sentence to highlight its source line."
-                    : "Tap any sentence to play from there and highlight its source line, or select up to 4 words for meaning."}
+                    : msgUi.tapAnySentence}
                 </p>
               </div>
             ) : (
@@ -425,7 +428,7 @@ export function MessageList({
                   onClick={() => onShare(msg)}
                   className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
                 >
-                  Share story
+                  {msgUi.shareStory}
                 </button>
               )}
               <a
@@ -443,7 +446,7 @@ export function MessageList({
                   onClick={() => onDownloadAudio(msg)}
                   className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] disabled:opacity-55"
                 >
-                  {downloadingId === msg.id ? "Preparing MP3…" : "Download audio"}
+                  {downloadingId === msg.id ? "Preparing MP3…" : msgUi.downloadAudio}
                 </button>
               )}
               {onChangeLevel && (
@@ -492,18 +495,16 @@ export function MessageList({
               {onCheckPageSays && msg.sourceOcrText?.trim() && (() => {
                 const ps = pageSaysByMsgId?.[msg.id];
                 const isLoadingPs = pageSaysLoadingId === msg.id;
-                const isOff =
-                  ps?.offPage ||
-                  msg.text.trim().toLowerCase().startsWith("the page doesn't say this.");
+                const isOff = Boolean(ps?.offPage) || startsWithOffPagePrefix(msg.text);
                 const label = isLoadingPs
-                  ? "Checking page…"
+                  ? "Checking…"
                   : ps
                     ? isOff
-                      ? "Not on the page"
-                      : `From the page (${ps.supportedCount})`
-                    : msg.text.trim().toLowerCase().startsWith("the page doesn't say this.")
-                      ? "Not on the page"
-                      : "Page says";
+                      ? msgUi.notOnThePage
+                      : `${msgUi.fromThePage} (${ps.supportedCount})`
+                    : startsWithOffPagePrefix(msg.text)
+                      ? msgUi.notOnThePage
+                      : msgUi.pageSays;
                 const badgeCls = ps || isOff
                   ? isOff
                     ? "border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] text-[var(--kumkum-text)]"
@@ -514,7 +515,7 @@ export function MessageList({
                     type="button"
                     disabled={isLoadingPs}
                     onClick={() => {
-                      if (!ps) {
+                      if (!ps && !isOff) {
                         onCheckPageSays(msg);
                         setOpenPageSaysId(msg.id);
                       } else {
@@ -529,42 +530,45 @@ export function MessageList({
               })()}
             </div>
 
-            {openPageSaysId === msg.id && pageSaysByMsgId?.[msg.id] && (
-              <div className="mt-2 space-y-1.5 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3 text-[11px]">
-                <p className="font-semibold text-[var(--ink-primary)]">
-                  {pageSaysByMsgId[msg.id].offPage
-                    ? "Not on the page (general knowledge)"
-                    : "Verified quotes from the page"}
-                </p>
-                {pageSaysByMsgId[msg.id].claims.length === 0 ? (
-                  <p className="text-[var(--ink-secondary)]">
-                    No direct page quotes matched this answer.
+            {openPageSaysId === msg.id &&
+              (pageSaysByMsgId?.[msg.id]?.offPage || startsWithOffPagePrefix(msg.text) ? (
+                <div className="mt-2 rounded-[10px] border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] p-3 text-[11px] font-medium text-[var(--kumkum-text)]">
+                  {msgUi.notOnThePage} (general knowledge)
+                </div>
+              ) : pageSaysByMsgId?.[msg.id] ? (
+                <div className="mt-2 space-y-1.5 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3 text-[11px]">
+                  <p className="font-semibold text-[var(--ink-primary)]">
+                    {msgUi.fromThePage}
                   </p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {pageSaysByMsgId[msg.id].claims.map((c, ci) => (
-                      <li key={ci} className="space-y-0.5">
-                        <span
-                          className={`mr-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
-                            c.supported
-                              ? "bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
-                              : "bg-[var(--kumkum-soft)] text-[var(--kumkum-text)]"
-                          }`}
-                        >
-                          {c.supported ? "From the page" : "Not on the page"}
-                        </span>
-                        <span className="text-[var(--ink-primary)]">{c.claim}</span>
-                        {c.supported && c.quote && (
-                          <p className="pl-2 text-[10px] italic text-[var(--ink-muted)]">
-                            &ldquo;{c.quote}&rdquo;
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
+                  {pageSaysByMsgId[msg.id].claims.length === 0 ? (
+                    <p className="text-[var(--ink-secondary)]">
+                      No direct page quotes matched this answer.
+                    </p>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {pageSaysByMsgId[msg.id].claims.map((c, ci) => (
+                        <li key={ci} className="space-y-0.5">
+                          <span
+                            className={`mr-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                              c.supported
+                                ? "bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
+                                : "bg-[var(--kumkum-soft)] text-[var(--kumkum-text)]"
+                            }`}
+                          >
+                            {c.supported ? msgUi.fromThePage : msgUi.notOnThePage}
+                          </span>
+                          <span className="text-[var(--ink-primary)]">{c.claim}</span>
+                          {c.supported && c.quote && (
+                            <p className="pl-2 text-[10px] italic text-[var(--ink-muted)]">
+                              &ldquo;{c.quote}&rdquo;
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : null)}
 
             {showSarvamFlow && (() => {
               const steps = buildSarvamFlowSteps(msg);

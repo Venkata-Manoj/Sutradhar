@@ -997,6 +997,17 @@ export function OmniComposer() {
       fromDeepLink?: boolean;
     }
   ) {
+    if (!opts?.fromDeepLink && activeSampleId === sample.id) {
+      const alreadyShown = messages.some(
+        (m) => m.role === "assistant" && m.sourceId === `sample_${sample.id}`
+      );
+      if (alreadyShown) {
+        const el = document.querySelector(`[data-sample-source="sample_${sample.id}"]`);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+        else messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+    }
     if (!opts?.fromDeepLink) userInteractedRef.current = true;
     const targetPersona = opts?.overridePersona ?? sample.personaId;
     const targetLang = opts?.overrideLang ?? outputLanguageId;
@@ -2362,12 +2373,15 @@ export function OmniComposer() {
     persistSavedWords(savedWords.filter((w) => w.id !== wordId));
   }
 
+  const toastTimerRef = useRef<number | null>(null);
   function showToast(msg: string) {
     setToastMsg(msg);
     setNotice(msg);
-    window.setTimeout(() => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
       setToastMsg((cur) => (cur === msg ? null : cur));
-    }, 3500);
+      toastTimerRef.current = null;
+    }, 4000);
   }
 
   function handleExportDeck() {
@@ -3757,7 +3771,7 @@ export function OmniComposer() {
                           stats: { ingestMs: 0, routeMs: 0, ttftMs: 0, totalMs: 0 },
                         };
                         setMessages((prev) => [...prev, retellItem].slice(-28));
-                        setToastMsg(`Retold in ${lOpt.label} from cache (0 credits)`);
+                        showToast(`Retold in ${lOpt.label} from cache (0 credits)`);
                         return;
                       }
                     }
@@ -3925,6 +3939,9 @@ export function OmniComposer() {
                 return (
                   <FamilyCardPanel
                     title={visualContext.fileName || "Book page"}
+                    sourceHash={visualContext.imageHash}
+                    sampleId={activeSampleId}
+                    sessionId={sessionIdRef.current}
                     quizScoreLabel={scoreLabel}
                     practicedWords={practicedWords}
                     wpmTrend={wpmTrend}
@@ -3962,9 +3979,11 @@ export function OmniComposer() {
                     });
                   }}
                   onTapTurn={(turn, idx) => {
-                    const lineIdx = Math.max(0, turn.lineRef - 1);
-                    setHighlightedLineIndex(lineIdx);
-                    setWhatIReadOpenKey((n) => n + 1);
+                    if (typeof turn.lineRef === "number") {
+                      const lineIdx = Math.max(0, turn.lineRef - 1);
+                      setHighlightedLineIndex(lineIdx);
+                      setWhatIReadOpenKey((n) => n + 1);
+                    }
                     if (!userSettings.dataSaver && !turn.isClosingQuestion) {
                       startReadAlong({
                         targetId: `ptalk:${visualContext.imageHash}`,
@@ -4020,7 +4039,7 @@ export function OmniComposer() {
                       }
                       return next;
                     });
-                    setToastMsg(`Read aloud ${attempt.accuracyPct} percent, ${attempt.wpm} wpm`);
+                    showToast(`Read aloud ${attempt.accuracyPct} percent, ${attempt.wpm} wpm`);
                   }}
                   onSaveWord={(word, example) => {
                     setSavedWords((prev) => {
@@ -4041,7 +4060,7 @@ export function OmniComposer() {
                       }
                       return next;
                     });
-                    setToastMsg(`Saved "${word}" to My words`);
+                    showToast(`Saved "${word}" to My words`);
                   }}
                   onUnauthorized={() => setNeedsUnlock(true)}
                   onClose={() => setReadAloudOpen(false)}
@@ -4626,7 +4645,7 @@ export function OmniComposer() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2 text-xs font-medium text-[var(--leaf-text)] shadow-md"
+          className="fixed bottom-20 right-4 z-50 rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2 text-xs font-medium text-[var(--leaf-text)] shadow-md sm:bottom-24 sm:right-6"
         >
           {toastMsg}
         </div>

@@ -2,7 +2,9 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { buildFamilyPromptHint, DEFAULT_FAMILY_LANGUAGE_ID } from "@/lib/family-card";
 import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
+import { SAMPLE_INPUTS_BY_ID } from "@/lib/sample-inputs";
 import { sarvamFetch } from "@/lib/sarvam-client";
+import { getSession, loadGlobalOcrCacheAsync, loadSessionAsync } from "@/lib/session-store";
 import {
   checkDemoPasscode,
   DailyCapExceededError,
@@ -51,6 +53,9 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => null)) as {
       title?: string;
+      sourceHash?: string;
+      sampleId?: string;
+      sessionId?: string;
       quizScoreLabel?: string;
       practicedWords?: string[];
       wpmTrend?: number[];
@@ -58,6 +63,20 @@ export async function POST(request: Request) {
       kidMode?: boolean;
       childName?: string;
     } | null;
+
+    let pageText = "";
+    if (body?.sampleId && body.sampleId in SAMPLE_INPUTS_BY_ID) {
+      pageText = SAMPLE_INPUTS_BY_ID[body.sampleId].text;
+    } else if (body?.sourceHash || body?.sessionId) {
+      if (body?.sessionId) await loadSessionAsync(body.sessionId);
+      const session = body?.sessionId ? getSession(body.sessionId) : undefined;
+      if (session?.activeVisualContext?.ocrText) {
+        pageText = session.activeVisualContext.ocrText;
+      } else if (body?.sourceHash) {
+        const cached = await loadGlobalOcrCacheAsync(body.sourceHash);
+        if (cached?.ocrText) pageText = cached.ocrText;
+      }
+    }
 
     const title = (body?.title || "Today's reading").trim().slice(0, 100);
     const familyLanguageId =
@@ -80,15 +99,24 @@ export async function POST(request: Request) {
       childName: typeof body?.childName === "string" ? body.childName.slice(0, 24) : "",
     });
 
+    const cleanChild = typeof body?.childName === "string" ? body.childName.trim().slice(0, 24) : "";
+    const subjectLine = cleanChild
+      ? `Write from the family's side in third person (e.g. "${cleanChild} read ${title} today"), NEVER "we read".`
+      : `Write from the family's side (e.g. "Today's reading was ${title}"), NEVER "we read".`;
+
     const prompt = [
-      `Write a short, warm family reading update (2 sentences max) plus ONE curious question to ask at dinner.`,
+      `Write a short, warm family reading update (2 sentences max) plus ONE specific question to ask at dinner.`,
       `Language: ${langOpt.label} (${langOpt.nativeLabel}). ${langOpt.promptInstruction}`,
+      subjectLine,
       hint.subject,
       `What was read: ${title}`,
       body?.quizScoreLabel ? `Quiz score: ${body.quizScoreLabel}` : "",
       hint.wordsLine ? `Words practiced: ${hint.wordsLine}` : "",
       hint.wpmSummary ? `Read-aloud pace trend: ${hint.wpmSummary}` : "",
-      `Do NOT invent plot details beyond the title.`,
+      pageText
+        ? `DINNER QUESTION RULE: Ask ONE concrete question strictly about an event, character, or choice in the page text below (for example "Why did Hamid buy tongs?"). NEVER ask generic questions like "Which part did you like?".`
+        : "Ask one concrete question about the reading.",
+      pageText ? `<page_text>\n${pageText.slice(0, 3_000).replace(/<\/?page_text>/gi, "")}\n</page_text>` : "",
       `Return ONLY strict JSON: {"summary":"...","dinnerQuestion":"..."}`,
     ]
       .filter(Boolean)

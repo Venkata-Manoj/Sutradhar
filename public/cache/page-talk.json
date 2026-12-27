@@ -39,7 +39,6 @@
     {
       "speaker": "mitra",
       "text": "One question for you before we finish: ready to try the quick quiz on this page?",
-      "lineRef": 1,
       "isClosingQuestion": true
     }
   ],
@@ -89,7 +88,6 @@
     {
       "speaker": "mitra",
       "text": "अब आपके लिए एक सवाल: क्या आप इस पन्ने की क्विज़ आज़माने के लिए तैयार हैं?",
-      "lineRef": 8,
       "isClosingQuestion": true
     }
   ],
@@ -139,7 +137,6 @@
     {
       "speaker": "mitra",
       "text": "ఇప్పుడు మీకో ప్రశ్న: ఈ పేజీపై క్విజ్ ప్రయత్నించడానికి సిద్ధంగా ఉన్నారా?",
-      "lineRef": 8,
       "isClosingQuestion": true
     }
   ],
@@ -189,7 +186,6 @@
     {
       "speaker": "mitra",
       "text": "One question for you before we finish: ready to try the quick quiz on this page?",
-      "lineRef": 6,
       "isClosingQuestion": true
     }
   ],
@@ -239,7 +235,6 @@
     {
       "speaker": "mitra",
       "text": "अब आपके लिए एक सवाल: क्या आप इस पन्ने की क्विज़ आज़माने के लिए तैयार हैं?",
-      "lineRef": 4,
       "isClosingQuestion": true
     }
   ],
@@ -289,7 +284,6 @@
     {
       "speaker": "mitra",
       "text": "ఇప్పుడు మీకో ప్రశ్న: ఈ పేజీపై క్విజ్ ప్రయత్నించడానికి సిద్ధంగా ఉన్నారా?",
-      "lineRef": 7,
       "isClosingQuestion": true
     }
   ],
@@ -339,7 +333,6 @@
     {
       "speaker": "mitra",
       "text": "One question for you before we finish: ready to try the quick quiz on this page?",
-      "lineRef": 4,
       "isClosingQuestion": true
     }
   ],
@@ -377,7 +370,6 @@
     {
       "speaker": "mitra",
       "text": "अब आपके लिए एक सवाल: क्या आप इस पन्ने की क्विज़ आज़माने के लिए तैयार हैं?",
-      "lineRef": 5,
       "isClosingQuestion": true
     }
   ],
@@ -421,7 +413,6 @@
     {
       "speaker": "mitra",
       "text": "ఇప్పుడు మీకో ప్రశ్న: ఈ పేజీపై క్విజ్ ప్రయత్నించడానికి సిద్ధంగా ఉన్నారా?",
-      "lineRef": 5,
       "isClosingQuestion": true
     }
   ]

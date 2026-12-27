@@ -1,3 +1,5 @@
+import { startsWithOffPagePrefix } from "./ui-strings.ts";
+
 /**
  * Pure verification helpers for U2 "Page says" grounding badge.
  * Every quote returned by the model MUST pass normalized substring verification
@@ -58,7 +60,18 @@ export function verifyPageSaysClaims(
   pageText: string,
   answerText = ""
 ): PageSaysResult {
-  const offPage = answerText.trim().toLowerCase().startsWith(OFF_PAGE_PREFIX.toLowerCase());
+  const offPage =
+    answerText.trim().toLowerCase().startsWith(OFF_PAGE_PREFIX.toLowerCase()) ||
+    startsWithOffPagePrefix(answerText);
+  // For off-page answers, return NO unrelated quotes at all.
+  if (offPage) {
+    return {
+      offPage: true,
+      claims: [],
+      supportedCount: 0,
+      unsupportedCount: 0,
+    };
+  }
   const list = Array.isArray(rawClaims) ? rawClaims.slice(0, 6) : [];
   const claims: VerifiedClaim[] = [];
 

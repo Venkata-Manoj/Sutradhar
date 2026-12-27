@@ -116,6 +116,19 @@ export async function POST(request: Request) {
       if (body?.sessionId) await loadSessionAsync(body.sessionId);
       const session = body?.sessionId ? getSession(body.sessionId) : undefined;
       if (session?.activeVisualContext?.ocrText) {
+        const ctxHash = (session.activeVisualContext.imageHash || "").toLowerCase();
+        const reqHash = sourceHash.toLowerCase();
+        const ocrSha = crypto
+          .createHash("sha256")
+          .update(session.activeVisualContext.ocrText)
+          .digest("hex")
+          .toLowerCase();
+        if (body?.sessionId && ctxHash !== reqHash && ocrSha !== reqHash) {
+          return NextResponse.json(
+            { error: "Source hash does not match active session page.", correlationId },
+            { status: 400 }
+          );
+        }
         pageText = session.activeVisualContext.ocrText;
       } else {
         const cachedCtx = await loadGlobalOcrCacheAsync(sourceHash);

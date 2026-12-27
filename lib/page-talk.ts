@@ -5,8 +5,8 @@ export type PageTalkSpeaker = "acharya" | "mitra";
 export interface PageTalkTurn {
   speaker: PageTalkSpeaker;
   text: string;
-  /** 1-indexed line number in the source page text. */
-  lineRef: number;
+  /** 1-indexed line number in the source page text (omitted on closing quiz turn). */
+  lineRef?: number;
   /** True for the final turn that invites the reader to take the quiz. */
   isClosingQuestion?: boolean;
 }
@@ -116,8 +116,9 @@ export function ensureClosingQuizTurn(
   capped.push({
     speaker: "mitra",
     text: prompt,
-    lineRef: Math.min(Math.max(1, last.lineRef), Math.max(1, lineCount)),
+    lineRef: undefined,
     isClosingQuestion: true,
   });
+  void lineCount;
   return capped;
 }

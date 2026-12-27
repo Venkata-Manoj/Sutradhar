@@ -133,7 +133,11 @@ export function PageTalkCard({
                       {isAcharya ? "Acharya · आचार्य" : "Mitra · मित्र"}
                     </span>
                     <span className="font-mono-data font-normal text-[var(--ink-muted)]">
-                      · L{turn.lineRef}
+                      {turn.isClosingQuestion
+                        ? "· Quiz"
+                        : typeof turn.lineRef === "number"
+                          ? `· L${turn.lineRef}`
+                          : ""}
                     </span>
                   </div>
                   <p>{turn.text}</p>

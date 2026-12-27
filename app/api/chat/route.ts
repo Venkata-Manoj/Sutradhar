@@ -5,6 +5,7 @@ import { buildPersonaSystemPrompt, getPersonaConfig } from "@/config/personas";
 import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
 import { SAMPLE_INPUTS_BY_ID } from "@/lib/sample-inputs";
 import { applySampleNameMap } from "@/lib/sample-names";
+import { getUiStrings } from "@/lib/ui-strings";
 import { callChatCompletionStream, type ChatMessage } from "@/lib/sarvam-client";
 import {
   DailyCapExceededError,
@@ -181,8 +182,9 @@ export async function POST(request: Request) {
     readingLevel,
     activeVisual?.sourceType ?? "text"
   );
+  const uiStrings = getUiStrings(langOption.id);
   const systemPrompt = activeVisual?.ocrText?.trim()
-    ? `${baseSystemPrompt}\nOFF-PAGE RULE: If the user asks something the provided page text does NOT cover, begin your response with exactly "The page doesn't say this." and then give a short general answer clearly marked as outside the page.`
+    ? `${baseSystemPrompt}\nOFF-PAGE RULE: If the user asks something the provided page text does NOT cover, begin your response with exactly "${uiStrings.offPagePrefix}" and then give a short general answer clearly marked as outside the page.`
     : baseSystemPrompt;
 
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];

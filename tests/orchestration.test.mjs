@@ -9,6 +9,7 @@ import {
   shouldConsultPrismRouter,
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
+import { getUiStrings, startsWithOffPagePrefix } from "../lib/ui-strings.ts";
 import {
   buildFamilyPromptHint,
   buildFamilyShareText,
@@ -2350,5 +2351,34 @@ test("U3: family card defaults to Hindi, formats share text safely, and writes p
   assert.ok(shareText.length <= 460);
   assert.match(shareText, /68 wpm/);
   assert.match(shareText, /How did the rabbit/);
+});
+
+// ---------------------------------------------------------------------------
+// 31. Phase V0 Regression Tests (i18n prefixes, closing turn, off-page empty quotes)
+// ---------------------------------------------------------------------------
+
+test("V0: localized off-page prefixes cover 13 modes, off-page returns no unrelated quotes, and Page Talk closing turn drops lineRef", () => {
+  assert.equal(getUiStrings("hi-IN").offPagePrefix, "यह पन्ने पर नहीं लिखा है।");
+  assert.equal(getUiStrings("te-IN").offPagePrefix, "ఈ పేజీలో ఇది లేదు.");
+  assert.equal(getUiStrings("unknown-code").pageSays, "Page says");
+  assert.equal(startsWithOffPagePrefix("यह पन्ने पर नहीं लिखा है। सामान्य जानकारी..."), true);
+  assert.equal(startsWithOffPagePrefix("ఈ పేజీలో ఇది లేదు. సాధారణ సమాచారం."), true);
+
+  const offRes = verifyPageSaysClaims(
+    [{ claim: "Unrelated claim", supported: true, quote: "deep stone well" }],
+    "The rabbit led him to a deep stone well.",
+    "यह पन्ने पर नहीं लिखा है। यह कहानी विष्णु शर्मा ने लिखी है।"
+  );
+  assert.equal(offRes.offPage, true);
+  assert.equal(offRes.claims.length, 0);
+  assert.equal(offRes.supportedCount, 0);
+
+  const closing = ensureClosingQuizTurn(
+    [{ speaker: "mitra", text: "What happened?", lineRef: 2 }],
+    "hi-IN",
+    5
+  );
+  assert.equal(closing[1].isClosingQuestion, true);
+  assert.equal(closing[1].lineRef, undefined);
 });
 
