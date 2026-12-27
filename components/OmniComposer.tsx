@@ -73,6 +73,7 @@ const PageTalkCard = dynamic(
   { ssr: false }
 );
 import type { PageTalkTurn } from "@/lib/page-talk";
+import type { PageSaysResult } from "@/lib/page-says";
 import {
   buildChapterCombinedText,
   extractChapterMetaFromContext,
@@ -376,6 +377,8 @@ export function OmniComposer() {
   const [pageTalkLoading, setPageTalkLoading] = useState(false);
   const [pageTalkError, setPageTalkError] = useState<string | null>(null);
   const [pageTalkCached, setPageTalkCached] = useState(false);
+  const [pageSaysByMsgId, setPageSaysByMsgId] = useState<Record<string, PageSaysResult>>({});
+  const [pageSaysLoadingId, setPageSaysLoadingId] = useState<string | null>(null);
   const [lastTeachBack, setLastTeachBack] = useState<TeachBackResult | null>(null);
   const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
   const lastQuizWasRetryRef = useRef(false);
@@ -1710,6 +1713,34 @@ export function OmniComposer() {
       window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1600);
     } catch {
       // Clipboard blocked
+    }
+  }
+
+  async function handleCheckPageSays(msg: MessageItem) {
+    if (!msg.sourceId && !visualContext?.imageHash) return;
+    setPageSaysLoadingId(msg.id);
+    try {
+      const res = await fetch("/api/page-says", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          answerText: msg.text,
+          sourceHash: msg.sourceId || visualContext?.imageHash,
+          sessionId: sessionIdRef.current || undefined,
+          sampleId: activeSampleId ?? undefined,
+        }),
+      });
+      if (res.status === 401) {
+        setNeedsUnlock(true);
+        return;
+      }
+      const data = (await res.json()) as PageSaysResult & { error?: string };
+      if (!res.ok) return;
+      setPageSaysByMsgId((prev) => ({ ...prev, [msg.id]: data }));
+    } catch {
+      // silent non-blocking badge check
+    } finally {
+      setPageSaysLoadingId((prev) => (prev === msg.id ? null : prev));
     }
   }
 
@@ -3728,6 +3759,9 @@ export function OmniComposer() {
                       overrideLanguageId: langId,
                     });
                   }}
+                  pageSaysByMsgId={pageSaysByMsgId}
+                  pageSaysLoadingId={pageSaysLoadingId}
+                  onCheckPageSays={(msg) => void handleCheckPageSays(msg)}
                   sttLatencyMs={sttLatencyMs}
                   translateLatencyMs={translateLatencyMs}
                   onCopy={(id, text) => void handleCopy(id, text)}

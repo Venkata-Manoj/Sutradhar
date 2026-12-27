@@ -10,6 +10,11 @@ import {
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
 import {
+  buildPageSaysCacheKey,
+  verifyPageSaysClaims,
+  verifyQuoteOnPage,
+} from "../lib/page-says.ts";
+import {
   buildPageTalkCacheKey,
   ensureClosingQuizTurn,
   validatePageTalkTurns,
@@ -2268,5 +2273,46 @@ test("U1: Page Talk rejects turns missing valid lineRef, builds deterministic ca
   const withClosing = ensureClosingQuizTurn(ok.turns, "te-IN", 5);
   assert.equal(withClosing.length, 5);
   assert.equal(withClosing[4].isClosingQuestion, true);
+});
+
+// ---------------------------------------------------------------------------
+// 29. Phase U2 Regression Tests ("Page says" quote verification & off-page)
+// ---------------------------------------------------------------------------
+
+test("U2: Page says keeps real quotes, drops fake quotes, and flags off-page answers", () => {
+  const page =
+    "The rabbit led him to a deep stone well and pointed into the water. Wisdom defeats blind strength.";
+
+  // Real quote passes
+  assert.ok(verifyQuoteOnPage("a deep stone well and pointed into the water", page).length > 0);
+  // Fake quote dropped
+  assert.equal(verifyQuoteOnPage("the lion built a golden castle on the hill", page), "");
+
+  const verified = verifyPageSaysClaims(
+    [
+      { claim: "Rabbit took lion to a well", supported: true, quote: "deep stone well" },
+      { claim: "Lion lived in a palace", supported: true, quote: "golden castle on the hill" },
+    ],
+    page,
+    "The rabbit took the lion to a deep stone well."
+  );
+  assert.equal(verified.supportedCount, 1);
+  assert.equal(verified.unsupportedCount, 1);
+  assert.equal(verified.claims[0].supported, true);
+  assert.equal(verified.claims[1].supported, false);
+  assert.equal(verified.claims[1].quote, "");
+  assert.equal(verified.offPage, false);
+
+  const offPage = verifyPageSaysClaims(
+    [],
+    page,
+    "The page doesn't say this. Panchatantra stories are traditionally attributed to Vishnu Sharma."
+  );
+  assert.equal(offPage.offPage, true);
+
+  assert.equal(
+    buildPageSaysCacheKey("Same answer", "hash1"),
+    buildPageSaysCacheKey("Same   answer", "hash1")
+  );
 });
 

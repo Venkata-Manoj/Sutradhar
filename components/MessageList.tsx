@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import type { PageSaysResult } from "@/lib/page-says";
 import { getReadingLevelLabel, type ReadingLevel } from "@/lib/reading-level";
 import {
   splitReadAlongSentences,
@@ -105,6 +107,9 @@ export function MessageList({
   selectedLanguageId,
   selectedLanguageLabel,
   onRetellInLanguage,
+  pageSaysByMsgId,
+  pageSaysLoadingId,
+  onCheckPageSays,
   sttLatencyMs,
   translateLatencyMs,
   onCopy,
@@ -135,6 +140,9 @@ export function MessageList({
   selectedLanguageId?: string;
   selectedLanguageLabel?: string;
   onRetellInLanguage?: (msg: MessageItem, languageId: string) => void;
+  pageSaysByMsgId?: Record<string, PageSaysResult>;
+  pageSaysLoadingId?: string | null;
+  onCheckPageSays?: (msg: MessageItem) => void;
   sttLatencyMs?: number | null;
   translateLatencyMs?: number | null;
   onCopy: (id: string, text: string) => void;
@@ -156,6 +164,7 @@ export function MessageList({
   onHighlightSentence?: (sentence: string, item?: MessageItem) => void;
   endRef: React.RefObject<HTMLDivElement | null>;
 }) {
+  const [openPageSaysId, setOpenPageSaysId] = useState<string | null>(null);
   if (messages.length === 0 && !streamingText && !isGenerating && !isIngesting) return null;
   const lastAssistantId = [...messages].reverse().find((m) => m.role === "assistant")?.id;
 
@@ -480,7 +489,82 @@ export function MessageList({
                   Quiz me
                 </button>
               )}
+              {onCheckPageSays && msg.sourceOcrText?.trim() && (() => {
+                const ps = pageSaysByMsgId?.[msg.id];
+                const isLoadingPs = pageSaysLoadingId === msg.id;
+                const isOff =
+                  ps?.offPage ||
+                  msg.text.trim().toLowerCase().startsWith("the page doesn't say this.");
+                const label = isLoadingPs
+                  ? "Checking page…"
+                  : ps
+                    ? isOff
+                      ? "Not on the page"
+                      : `From the page (${ps.supportedCount})`
+                    : msg.text.trim().toLowerCase().startsWith("the page doesn't say this.")
+                      ? "Not on the page"
+                      : "Page says";
+                const badgeCls = ps || isOff
+                  ? isOff
+                    ? "border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] text-[var(--kumkum-text)]"
+                    : "border-[var(--leaf-border)] bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
+                  : "border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]";
+                return (
+                  <button
+                    type="button"
+                    disabled={isLoadingPs}
+                    onClick={() => {
+                      if (!ps) {
+                        onCheckPageSays(msg);
+                        setOpenPageSaysId(msg.id);
+                      } else {
+                        setOpenPageSaysId((prev) => (prev === msg.id ? null : msg.id));
+                      }
+                    }}
+                    className={`inline-flex min-h-[32px] cursor-pointer items-center rounded-full border px-3 text-[11px] font-medium ${badgeCls}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })()}
             </div>
+
+            {openPageSaysId === msg.id && pageSaysByMsgId?.[msg.id] && (
+              <div className="mt-2 space-y-1.5 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3 text-[11px]">
+                <p className="font-semibold text-[var(--ink-primary)]">
+                  {pageSaysByMsgId[msg.id].offPage
+                    ? "Not on the page (general knowledge)"
+                    : "Verified quotes from the page"}
+                </p>
+                {pageSaysByMsgId[msg.id].claims.length === 0 ? (
+                  <p className="text-[var(--ink-secondary)]">
+                    No direct page quotes matched this answer.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {pageSaysByMsgId[msg.id].claims.map((c, ci) => (
+                      <li key={ci} className="space-y-0.5">
+                        <span
+                          className={`mr-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                            c.supported
+                              ? "bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
+                              : "bg-[var(--kumkum-soft)] text-[var(--kumkum-text)]"
+                          }`}
+                        >
+                          {c.supported ? "From the page" : "Not on the page"}
+                        </span>
+                        <span className="text-[var(--ink-primary)]">{c.claim}</span>
+                        {c.supported && c.quote && (
+                          <p className="pl-2 text-[10px] italic text-[var(--ink-muted)]">
+                            &ldquo;{c.quote}&rdquo;
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             {showSarvamFlow && (() => {
               const steps = buildSarvamFlowSteps(msg);

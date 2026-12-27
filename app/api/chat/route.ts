@@ -173,7 +173,7 @@ export async function POST(request: Request) {
   const readingLevel = normalizeReadingLevel(body?.readingLevel);
 
   // 2. Context-preserving prompt across persona switches
-  const systemPrompt = buildPersonaSystemPrompt(
+  const baseSystemPrompt = buildPersonaSystemPrompt(
     config,
     langOption.promptInstruction,
     `${langOption.label} (${langOption.nativeLabel})`,
@@ -181,6 +181,9 @@ export async function POST(request: Request) {
     readingLevel,
     activeVisual?.sourceType ?? "text"
   );
+  const systemPrompt = activeVisual?.ocrText?.trim()
+    ? `${baseSystemPrompt}\nOFF-PAGE RULE: If the user asks something the provided page text does NOT cover, begin your response with exactly "The page doesn't say this." and then give a short general answer clearly marked as outside the page.`
+    : baseSystemPrompt;
 
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];
   const visualContextUsed = Boolean(
