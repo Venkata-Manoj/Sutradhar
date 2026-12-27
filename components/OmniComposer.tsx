@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { AudioWaveform } from "./AudioWaveform";
 import {
@@ -20,14 +21,53 @@ import {
   VolumeOffIcon,
 } from "./Icons";
 import { BookQuizCard, type QuizQuestionItem } from "./BookQuizCard";
-import { CameraCaptureModal } from "./CameraCaptureModal";
-import { ExhibitQrModal } from "./ExhibitQrModal";
 import { FullPageDropOverlay } from "./FullPageDropOverlay";
 import { MessageList, type MessageItem } from "./MessageList";
 import { BookshelfCards } from "./BookshelfCards";
-import { PasteTextModal } from "./PasteTextModal";
-import { PdfChapterPicker, type PreparedChapterPage } from "./PdfChapterPicker";
+import type { PreparedChapterPage } from "./PdfChapterPicker";
 import { TalkModeButton } from "./TalkModeButton";
+
+// Lazy-load modals and secondary cards closed on initial paint to trim First Load JS
+const CameraCaptureModal = dynamic(
+  () => import("./CameraCaptureModal").then((m) => m.CameraCaptureModal),
+  { ssr: false }
+);
+const ExhibitQrModal = dynamic(
+  () => import("./ExhibitQrModal").then((m) => m.ExhibitQrModal),
+  { ssr: false }
+);
+const PasteTextModal = dynamic(
+  () => import("./PasteTextModal").then((m) => m.PasteTextModal),
+  { ssr: false }
+);
+const PdfChapterPicker = dynamic(
+  () => import("./PdfChapterPicker").then((m) => m.PdfChapterPicker),
+  { ssr: false }
+);
+const ReadingReceiptCard = dynamic(
+  () => import("./ReadingReceiptCard").then((m) => m.ReadingReceiptCard),
+  { ssr: false }
+);
+const ShareCardModal = dynamic(
+  () => import("./ShareCardModal").then((m) => m.ShareCardModal),
+  { ssr: false }
+);
+const SettingsSheet = dynamic(
+  () => import("./SettingsSheet").then((m) => m.SettingsSheet),
+  { ssr: false }
+);
+const ReadAloudCoachCard = dynamic(
+  () => import("./ReadAloudCoachCard").then((m) => m.ReadAloudCoachCard),
+  { ssr: false }
+);
+const TeachBackCard = dynamic(
+  () => import("./TeachBackCard").then((m) => m.TeachBackCard),
+  { ssr: false }
+);
+const ReviewDeckCard = dynamic(
+  () => import("./ReviewDeckCard").then((m) => m.ReviewDeckCard),
+  { ssr: false }
+);
 import {
   buildChapterCombinedText,
   extractChapterMetaFromContext,
@@ -48,21 +88,15 @@ import {
   buildReadingReceipt,
   type ReadingReceiptSummary,
 } from "@/lib/reading-receipt";
-import { ReadingReceiptCard } from "./ReadingReceiptCard";
-import { ShareCardModal } from "./ShareCardModal";
 import {
   DEFAULT_USER_SETTINGS,
   normalizeUserSettings,
   SETTINGS_STORAGE_KEY,
   type UserSettings,
 } from "@/lib/settings";
-import { SettingsSheet } from "./SettingsSheet";
 import type { ShareCardPayload } from "@/lib/share-card";
-import { ReadAloudCoachCard } from "./ReadAloudCoachCard";
-import { TeachBackCard } from "./TeachBackCard";
 import type { TeachBackResult } from "@/lib/teach-back";
 import { ReadingTrail } from "./ReadingTrail";
-import { ReviewDeckCard } from "./ReviewDeckCard";
 import {
   addCustomCardToDeck,
   addWrongQuestionsToDeck,

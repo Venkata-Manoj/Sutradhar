@@ -15,6 +15,57 @@ import { PERSONA_LIST } from "@/lib/personas-meta";
 
 const TOTAL_WAYS = PERSONA_LIST.length * OUTPUT_LANGUAGE_COUNT;
 
+const PROOF_ITEMS = [
+  { value: "6", label: "Pre-cached book & plaque samples (0 API calls)" },
+  { value: String(OUTPUT_LANGUAGE_COUNT), label: "Indian language modes across 3 voices" },
+  { value: "64", label: "Automated orchestration & safety checks passing" },
+  { value: "0", label: "Logins required, raw images never saved" },
+];
+
+const FEATURE_CARDS = [
+  {
+    title: "Reading receipt",
+    body: "After every quiz, see Got it, Missed, and Mixed up lines with exact page quotes and a cached Translate this line toggle.",
+    meta: "Got it · Missed · Mixed up",
+  },
+  {
+    title: "Teach it back",
+    body: "Explain the page in your own words by voice or typing. Get Recall, Accuracy, and Clarity scored out of 10 against the source.",
+    meta: "Voice or typed recall",
+  },
+  {
+    title: "Read-aloud coach",
+    body: "Read up to 120 words aloud. Saaras verbatim STT spots skipped and misread words; tap any word to hear Bulbul say it slowly.",
+    meta: "Accuracy · WPM · Save word",
+  },
+  {
+    title: "Bridge mode",
+    body: "Read original sentences with your language right underneath, plus optional English-Indic transliteration and back-to-back audio.",
+    meta: "Bilingual read-along",
+  },
+  {
+    title: "PDF chapters & notes",
+    body: "Pick up to 10 pages from a PDF (text pages extract free in your browser) or paste up to 20,000 characters of notes directly.",
+    meta: "Hybrid OCR + [p.N] citations",
+  },
+  {
+    title: "Review deck & streak",
+    body: "Missed quiz answers return on a 1, 3, 7, and 14-day schedule in localStorage with JSON export/import and a local day streak.",
+    meta: "No database · no login",
+  },
+];
+
+const INTEGRATIONS = [
+  { name: "Document AI", role: "OCR & PDF parsing" },
+  { name: "Sarvam 105B", role: "Grounded answers, quizzes & grading" },
+  { name: "Prism", role: "Intent routing & async evaluation" },
+  { name: "Bulbul", role: "Ordered Indic speech & slow coaching" },
+  { name: "Saaras", role: "Talk mode & verbatim read-aloud STT" },
+  { name: "Mayura", role: "Batched translation & Bridge view" },
+  { name: "Transliterate API", role: "English-Indic script rendering" },
+  { name: "Upstash Redis", role: "Optional durable cache & rate limits" },
+];
+
 export default function HomePage() {
   return (
     <div className="min-h-dvh bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
@@ -47,10 +98,16 @@ export default function HomePage() {
 
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-7 text-sm text-[var(--ink-secondary)] md:flex"
+            className="hidden items-center gap-6 text-sm text-[var(--ink-secondary)] md:flex"
           >
+            <a href="#features" className="transition-colors hover:text-[var(--sarvam-blue)]">
+              Features
+            </a>
             <a href="#studio" className="transition-colors hover:text-[var(--sarvam-blue)]">
               Guide
+            </a>
+            <a href="#integrations" className="transition-colors hover:text-[var(--sarvam-blue)]">
+              Integrations
             </a>
             <NavHowItsBuiltLink className="transition-colors hover:text-[var(--sarvam-blue)]">
               How it&apos;s built
@@ -133,78 +190,55 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="relative z-10 mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="paper-card rounded-[14px] border border-[var(--border-hairline)] p-4">
-              <p className="text-xs font-semibold text-[var(--ink-primary)]">Reading receipt</p>
-              <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
-                Shows what you got right, missed, and mixed up with the exact page line.
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-1.5 text-[10px] font-medium">
-                <span className="rounded-full bg-[var(--leaf-soft)] px-2 py-0.5 text-[var(--leaf-text)]">
-                  Got it 3
-                </span>
-                <span className="rounded-full bg-[var(--error-soft)] px-2 py-0.5 text-[var(--error-text)]">
-                  Missed 1
-                </span>
-                <span className="rounded-full bg-[var(--kumkum-soft)] px-2 py-0.5 text-[var(--kumkum-text)]">
-                  Mixed up 1
-                </span>
+          {/* Proof strip: verifiable product facts only */}
+          <div
+            aria-label="Product facts"
+            className="relative z-10 mt-10 grid grid-cols-2 gap-3 rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-4 sm:grid-cols-4 sm:gap-6 sm:p-5"
+          >
+            {PROOF_ITEMS.map((item) => (
+              <div key={item.label} className="space-y-0.5">
+                <p className="font-mono-data text-2xl font-semibold tracking-tight text-[var(--ink-primary)]">
+                  {item.value}
+                </p>
+                <p className="text-xs leading-snug text-[var(--ink-secondary)]">
+                  {item.label}
+                </p>
               </div>
-            </div>
-
-            <div className="paper-card rounded-[14px] border border-[var(--border-hairline)] p-4">
-              <p className="text-xs font-semibold text-[var(--ink-primary)]">Teach it back</p>
-              <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
-                Explain the page by voice or text and get checked against the source.
-              </p>
-              <div className="mt-2.5 space-y-1.5 text-[10px] font-medium text-[var(--ink-secondary)]">
-                <div className="flex items-center gap-2">
-                  <span className="w-14">Recall</span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                    <span className="block h-full w-4/5 rounded-full bg-[#4250d5]" />
-                  </span>
-                  <span className="font-mono-data">8/10</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-14">Accuracy</span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
-                    <span className="block h-full w-[90%] rounded-full bg-[#496d21]" />
-                  </span>
-                  <span className="font-mono-data">9/10</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="paper-card rounded-[14px] border border-[var(--border-hairline)] p-4">
-              <p className="text-xs font-semibold text-[var(--ink-primary)]">Review deck</p>
-              <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
-                Missed quiz answers return in boxes over 1, 3, 7 and 14 days.
-              </p>
-              <div className="mt-2.5 flex items-center gap-1 text-[10px] font-mono-data font-medium text-[var(--neel-text)]">
-                <span className="rounded bg-[var(--neel-soft)] px-1.5 py-0.5">1d</span>
-                <span aria-hidden="true">→</span>
-                <span className="rounded bg-[var(--neel-soft)] px-1.5 py-0.5">3d</span>
-                <span aria-hidden="true">→</span>
-                <span className="rounded bg-[var(--neel-soft)] px-1.5 py-0.5">7d</span>
-                <span aria-hidden="true">→</span>
-                <span className="rounded bg-[var(--neel-soft)] px-1.5 py-0.5">14d</span>
-              </div>
-            </div>
-
-            <div className="paper-card rounded-[14px] border border-[var(--border-hairline)] p-4">
-              <p className="text-xs font-semibold text-[var(--ink-primary)]">Local streak</p>
-              <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
-                Tracks your daily reading, quizzes and reviews in your own browser.
-              </p>
-              <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--neel-border)] bg-[var(--neel-soft)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--neel-text)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--sarvam-blue)]" aria-hidden="true" />
-                <span>3 day streak · no login</span>
-              </div>
-            </div>
+            ))}
           </div>
 
           <div className="relative z-10 mt-10">
             <SutraThreadSteps />
+          </div>
+        </section>
+
+        {/* Features section */}
+        <section
+          id="features"
+          className="below-fold scroll-mt-20 mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12"
+        >
+          <div className="mb-6 max-w-[60ch]">
+            <h2 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-3xl">
+              Built to help you remember what you read
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-[15px]">
+              One continuous session connects reading, listening, self-testing, and spaced review
+              across every supported Indian language.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURE_CARDS.map((card) => (
+              <article
+                key={card.title}
+                className="paper-card flex flex-col rounded-[14px] border border-[var(--border-hairline)] p-5"
+              >
+                <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{card.title}</h3>
+                <p className="mt-1.5 flex-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  {card.body}
+                </p>
+                <p className="mt-3 text-[11px] font-medium text-[var(--neel-text)]">{card.meta}</p>
+              </article>
+            ))}
           </div>
         </section>
 
@@ -213,7 +247,7 @@ export default function HomePage() {
           <TempleDivider />
         </div>
 
-        {/* Live Studio */}
+        {/* Live Studio / Showcase */}
         <section id="studio" className="scroll-mt-20 mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
           <div className="mb-6">
             <h2 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-3xl">
@@ -233,11 +267,70 @@ export default function HomePage() {
           <TempleDivider />
         </div>
 
+        {/* Integrations strip */}
+        <section
+          id="integrations"
+          className="below-fold scroll-mt-20 mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10"
+        >
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div className="max-w-[58ch]">
+              <h2 className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-2xl">
+                Powered by Sarvam AI
+              </h2>
+              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                Every model runs server-side behind rate limits, origin checks, and safe text fallbacks.
+              </p>
+            </div>
+            <NavHowItsBuiltLink className="text-xs font-medium text-[var(--sarvam-blue)] hover:underline">
+              Inspect architecture →
+            </NavHowItsBuiltLink>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {INTEGRATIONS.map((intg) => (
+              <div
+                key={intg.name}
+                className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-4 py-3"
+              >
+                <p className="text-xs font-semibold text-[var(--ink-primary)]">{intg.name}</p>
+                <p className="mt-0.5 text-[11px] leading-snug text-[var(--ink-secondary)]">
+                  {intg.role}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* Single collapsed "How it's built" accordion */}
         <HowItsBuiltAccordion />
 
         {/* Frequently Asked Questions */}
         <FaqAccordion />
+
+        {/* Bottom Call to Action */}
+        <section className="mx-auto max-w-6xl px-4 pb-10 sm:px-8 sm:pb-14">
+          <div className="flex flex-col items-start justify-between gap-5 rounded-[16px] border border-[var(--neel-border)] bg-[var(--neel-soft)] px-6 py-7 sm:flex-row sm:items-center sm:px-8 sm:py-8">
+            <div className="max-w-[52ch]">
+              <h2 className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-2xl">
+                Pick one page and test yourself today
+              </h2>
+              <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+                Start with a pre-cached public-domain Indian story or upload your own chapter. No sign-up needed.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="#studio"
+                className="btn-sutra-primary inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors duration-150 active:scale-[0.98]"
+              >
+                <span>Try live guide</span>
+                <ArrowRightIcon className="h-4 w-4" />
+              </a>
+              <NavHowItsBuiltLink className="btn-sutra-secondary inline-flex min-h-[44px] items-center rounded-full px-5 py-2.5 text-sm font-medium transition-colors duration-150 active:scale-[0.98]">
+                <span>How it&apos;s built</span>
+              </NavHowItsBuiltLink>
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer className="mt-8 bg-[var(--surface-panel)]">

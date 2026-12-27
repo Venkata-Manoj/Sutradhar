@@ -31,7 +31,7 @@ const FAQS = [
   },
   {
     q: "Which languages are supported?",
-    a: `All ${OUTPUT_LANGUAGE_COUNT} modes: English, Hinglish, Hindi, Bengali, Marathi, Gujarati, Punjabi, Odia, Tamil, Telugu, Kannada, and Malayalam. All are supported across Sarvam 105B, Bulbul, Mayura, and Saaras per docs.sarvam.ai. The original 7 also have instant pre-cached sample answers.`,
+    a: `All ${OUTPUT_LANGUAGE_COUNT} modes: English, Hinglish, Hindi, Bengali, Marathi, Gujarati, Punjabi, Odia, Tamil, Telugu, Tenglish, Kannada, and Malayalam. All are supported across Sarvam 105B, Bulbul, Mayura, and Saaras per docs.sarvam.ai. The 6 featured samples (3 book passages and 3 plaques) include instant pre-cached answers in English, Hindi, and Telugu.`,
   },
   {
     q: "What happens if audio fails or I am in a quiet museum?",
@@ -39,7 +39,7 @@ const FAQS = [
   },
   {
     q: "Why did I see a rate-limit message?",
-    a: "To keep API credits available for everyone trying the demo, live calls are limited per hour per IP (15 questions, 30 voice clips by default). You can still test the 3 pre-cached samples with zero API calls.",
+    a: "To keep API credits available for everyone trying the demo, live calls are limited per hour per IP (15 questions, 30 voice clips by default) with a daily cap. You can still test the 6 pre-cached samples with zero API calls.",
   },
   {
     q: "Can I install Sutradhar on my phone?",
