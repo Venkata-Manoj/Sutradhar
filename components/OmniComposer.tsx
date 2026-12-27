@@ -4074,6 +4074,7 @@ export function OmniComposer() {
                   sourceHash={visualContext.imageHash}
                   sessionId={sessionIdRef.current}
                   sampleId={activeSampleId}
+                  pageText={visualContext.ocrText}
                   languageId={outputLanguageId}
                   ttsLanguageCode={selectedLangOption.ttsLanguageCode}
                   onComplete={handleTeachBackComplete}

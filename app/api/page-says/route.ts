@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { dotProduct, EMBED_MODEL } from "@/lib/embeddings";
 import {
   buildPageSaysCacheKey,
   PAGE_SAYS_CACHE_TTL_SEC,
   verifyPageSaysClaims,
+  verifyQuoteOnPage,
   type PageSaysResult,
 } from "@/lib/page-says";
 import { SAMPLE_INPUTS_BY_ID } from "@/lib/sample-inputs";
@@ -182,6 +184,63 @@ export async function POST(request: Request) {
     };
 
     const verified = verifyPageSaysClaims(parsed.claims, pageText, answerText);
+
+    // Optional EmbeddingGemma 2 second check: for non-off-page claims missing an exact quote,
+    // embed claim + page lines to find the closest real line and re-verify before accepting.
+    if (!verified.offPage && verified.unsupportedCount > 0) {
+      const candidateLines = pageText
+        .split(/\r?\n+|(?<=[.!?।])\s+/)
+        .map((l) => l.trim())
+        .filter((l) => l.length >= 12)
+        .slice(0, 16);
+      const missingClaims = verified.claims.filter((c) => !c.supported);
+      if (candidateLines.length > 0 && missingClaims.length > 0) {
+        try {
+          const embRes = await sarvamFetch(
+            "/v2/embeddings",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                model: EMBED_MODEL,
+                input: [...missingClaims.map((c) => c.claim), ...candidateLines],
+              }),
+            },
+            { retries: 0, timeoutMs: 8_000, signal: request.signal }
+          );
+          if (embRes.ok) {
+            const embJson = (await embRes.json()) as {
+              data?: Array<{ index?: number; embedding?: number[] }>;
+            };
+            const vecs = (embJson.data || [])
+              .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+              .map((d) => d.embedding || []);
+            const claimVecs = vecs.slice(0, missingClaims.length);
+            const lineVecs = vecs.slice(missingClaims.length);
+            for (let ci = 0; ci < missingClaims.length; ci++) {
+              let bestScore = 0;
+              let bestLine = "";
+              for (let li = 0; li < candidateLines.length; li++) {
+                const s = dotProduct(claimVecs[ci] || [], lineVecs[li] || []);
+                if (s > bestScore) {
+                  bestScore = s;
+                  bestLine = candidateLines[li];
+                }
+              }
+              if (bestScore >= 0.72 && verifyQuoteOnPage(bestLine, pageText)) {
+                missingClaims[ci].supported = true;
+                missingClaims[ci].quote = bestLine.slice(0, 240);
+              }
+            }
+            verified.supportedCount = verified.claims.filter((c) => c.supported).length;
+            verified.unsupportedCount = verified.claims.filter((c) => !c.supported).length;
+          }
+        } catch {
+          // Non-fatal fallback: keep exact-match result
+        }
+      }
+    }
+
     localCache.set(cacheKey, verified);
     if (localCache.size > 400) {
       const oldest = localCache.keys().next().value;

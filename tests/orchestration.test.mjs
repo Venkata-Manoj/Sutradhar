@@ -9,6 +9,12 @@ import {
   shouldConsultPrismRouter,
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
+import {
+  dotProduct,
+  extractVocabularyKeyterms,
+  rankBySimilarity,
+  toDictateLanguageCode,
+} from "../lib/embeddings.ts";
 import { getUiStrings, startsWithOffPagePrefix } from "../lib/ui-strings.ts";
 import {
   buildFamilyPromptHint,
@@ -2380,5 +2386,32 @@ test("V0: localized off-page prefixes cover 13 modes, off-page returns no unrela
   );
   assert.equal(closing[1].isClosingQuestion, true);
   assert.equal(closing[1].lineRef, undefined);
+});
+
+// ---------------------------------------------------------------------------
+// 32. Phase V2 Regression Tests (Dictate keyterms & EmbeddingGemma 2 search)
+// ---------------------------------------------------------------------------
+
+test("V2: extracts page keyterms for Dictate, maps Odia to or-IN, and ranks cosine similarity vectors", () => {
+  const terms = extractVocabularyKeyterms(
+    "On Eid morning Hamid met Ameena near the hardware stall. Hamid bought tongs for Ameena."
+  );
+  assert.ok(terms.includes("Hamid"));
+  assert.ok(terms.includes("Ameena"));
+  assert.equal(toDictateLanguageCode("od-IN"), "or-IN");
+  assert.equal(toDictateLanguageCode("hi-IN"), "hi-IN");
+
+  assert.equal(dotProduct([1, 0], [1, 0]), 1);
+  assert.equal(dotProduct([1, 0], [0, 1]), 0);
+  const ranked = rankBySimilarity(
+    [1, 0],
+    [
+      { id: "far", vector: [0.1, 0.9] },
+      { id: "close", vector: [0.95, 0.05] },
+    ],
+    0.2
+  );
+  assert.equal(ranked.length, 1);
+  assert.equal(ranked[0].id, "close");
 });
 

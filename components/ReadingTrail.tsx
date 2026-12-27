@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { rankBySimilarity, SHELF_VECTORS_STORAGE_KEY } from "@/lib/embeddings";
 import { getOutputLanguage } from "@/lib/languages";
 import { getReadingLevelLabel } from "@/lib/reading-level";
 import { summarizeSourceReviewStatus, type ReviewCard } from "@/lib/review-deck";
@@ -43,8 +44,89 @@ export function ReadingTrail({
 }) {
   const importRef = useRef<HTMLInputElement>(null);
   const [viewMode, setViewMode] = useState<"list" | "shelf">("list");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchMatches, setSearchMatches] = useState<string[] | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   if (entries.length === 0 && deckCount === 0 && savedWords.length === 0) return null;
+
+  async function runSemanticSearch() {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchMatches(null);
+      return;
+    }
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const items = [
+        ...entries.map((e) => ({
+          id: `e:${e.imageHash}`,
+          text: `${e.titleGuess} ${e.ocrText.slice(0, 300)}`,
+        })),
+        ...savedWords.map((w) => ({
+          id: `w:${w.id}`,
+          text: `${w.word} ${w.meaning} ${w.example || ""}`,
+        })),
+      ];
+      if (items.length === 0) return;
+
+      let cache: Record<string, number[]> = {};
+      try {
+        cache = JSON.parse(window.localStorage.getItem(SHELF_VECTORS_STORAGE_KEY) || "{}") as Record<
+          string,
+          number[]
+        >;
+      } catch {
+        cache = {};
+      }
+      const missing = items.filter((it) => !Array.isArray(cache[it.id]) || cache[it.id].length === 0);
+      const inputs = [q, ...missing.map((m) => m.text)];
+
+      const res = await fetch("/api/embed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ inputs }),
+      });
+      const data = (await res.json()) as { vectors?: number[][]; error?: string };
+      if (!res.ok || !data.vectors?.[0]) {
+        throw new Error(data.error || "Semantic search unavailable right now.");
+      }
+
+      const queryVec = data.vectors[0];
+      for (let i = 0; i < missing.length; i++) {
+        if (data.vectors[i + 1]?.length) {
+          cache[missing[i].id] = data.vectors[i + 1];
+        }
+      }
+      try {
+        window.localStorage.setItem(SHELF_VECTORS_STORAGE_KEY, JSON.stringify(cache));
+      } catch {
+        // ignore quota errors; vectors stay browser-only
+      }
+
+      const ranked = rankBySimilarity(
+        queryVec,
+        items
+          .filter((it) => Array.isArray(cache[it.id]))
+          .map((it) => ({ id: it.id, vector: cache[it.id] })),
+        0.22
+      );
+      setSearchMatches(ranked.map((r) => r.id));
+    } catch (err) {
+      setSearchError(err instanceof Error ? err.message : "Could not search.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  const visibleEntries = searchMatches
+    ? entries.filter((e) => searchMatches.includes(`e:${e.imageHash}`))
+    : entries;
+  const visibleWords = searchMatches
+    ? savedWords.filter((w) => searchMatches.includes(`w:${w.id}`))
+    : savedWords;
 
   const streak = computeDayStreak(entries, Date.now(), reviewDays);
   const scoredEntries = entries.filter((e) => e.quizScore && e.quizScore.total > 0);
@@ -148,7 +230,53 @@ export function ReadingTrail({
         </div>
       </div>
 
-      {entries.length > 0 && viewMode === "shelf" && (
+      {/* Search my shelf (EmbeddingGemma 2, vectors stored in browser only) */}
+      {(entries.length > 0 || savedWords.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              if (!e.target.value.trim()) setSearchMatches(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void runSemanticSearch();
+              }
+            }}
+            placeholder="Search my shelf by meaning (any language)…"
+            aria-label="Search my shelf by meaning"
+            className="min-w-[200px] flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3.5 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+          />
+          <button
+            type="button"
+            disabled={searching || !searchQuery.trim()}
+            onClick={() => void runSemanticSearch()}
+            className="btn-sutra-secondary cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-medium disabled:opacity-50"
+          >
+            {searching ? "Searching…" : "Search"}
+          </button>
+          {searchMatches && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setSearchMatches(null);
+              }}
+              className="cursor-pointer text-[11px] text-[var(--ink-secondary)] underline"
+            >
+              Clear
+            </button>
+          )}
+          {searchError && (
+            <span className="w-full text-[11px] text-[var(--error-text)]">{searchError}</span>
+          )}
+        </div>
+      )}
+
+      {visibleEntries.length > 0 && viewMode === "shelf" && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {entries.map((entry) => {
             const status = summarizeSourceReviewStatus(reviewDeck, entry.imageHash);
@@ -202,9 +330,9 @@ export function ReadingTrail({
         </div>
       )}
 
-      {entries.length > 0 && viewMode === "list" && (
+      {visibleEntries.length > 0 && viewMode === "list" && (
         <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
-          {entries.map((entry) => {
+          {visibleEntries.map((entry) => {
             const langLabel = getOutputLanguage(entry.languageId).label;
             const dateLabel = new Date(entry.createdAt).toLocaleDateString("en-IN", {
               day: "numeric",
@@ -293,13 +421,13 @@ export function ReadingTrail({
         </div>
       )}
 
-      {savedWords.length > 0 && (
+      {visibleWords.length > 0 && (
         <div className="space-y-2 pt-2">
           <h4 className="text-xs font-semibold text-[var(--ink-primary)]">
-            My words ({savedWords.length})
+            My words ({visibleWords.length})
           </h4>
           <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
-            {savedWords.map((w) => (
+            {visibleWords.map((w) => (
               <div
                 key={w.id}
                 className="flex flex-wrap items-start justify-between gap-2 py-2.5 text-xs"

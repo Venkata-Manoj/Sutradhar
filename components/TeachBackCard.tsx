@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { extractVocabularyKeyterms } from "@/lib/embeddings";
 import { getTeachBackPrompt, validateTeachBackInput, type TeachBackResult } from "@/lib/teach-back";
 import type { ReadingLevel } from "@/lib/reading-level";
 import type { PersonaId } from "@/lib/types";
@@ -12,6 +13,7 @@ export function TeachBackCard({
   sourceHash,
   sessionId,
   sampleId,
+  pageText = "",
   languageId,
   ttsLanguageCode,
   onComplete,
@@ -24,6 +26,7 @@ export function TeachBackCard({
   sourceHash: string;
   sessionId: string;
   sampleId: string | null;
+  pageText?: string;
   languageId: string;
   ttsLanguageCode: string;
   onComplete: (result: TeachBackResult) => void;
@@ -32,6 +35,7 @@ export function TeachBackCard({
   onClose: () => void;
 }) {
   const [text, setText] = useState("");
+  const [dictateMeta, setDictateMeta] = useState<{ raw: string; cleaned: string; via: "Dictate" | "Saaras" } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -42,6 +46,7 @@ export function TeachBackCard({
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const timerRef = useRef<number>(0);
+  const recordStartedRef = useRef(0);
 
   const promptText = getTeachBackPrompt(personaId, readingLevel);
 
@@ -80,14 +85,38 @@ export function TeachBackCard({
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       rec.onstop = () => {
+        const elapsedMs = Math.max(0, Date.now() - recordStartedRef.current);
         const blobParts = [...chunksRef.current];
         const mime = rec.mimeType || "audio/webm";
         if (blobParts.length === 0) return;
         setTranscribing(true);
         void (async () => {
           try {
+            const clip = new Blob(blobParts, { type: mime });
+            // Use Dictate (POST /v2/dictate) for clips <= 30 s with page keyterms; Saaras for longer clips
+            if (elapsedMs <= 30_000) {
+              const form = new FormData();
+              form.append("file", clip, "teach-back.webm");
+              form.append("languageCode", ttsLanguageCode);
+              const keyterms = extractVocabularyKeyterms(pageText);
+              if (keyterms.length > 0) {
+                form.append("keyterms", JSON.stringify(keyterms));
+              }
+              const res = await fetch("/api/dictate", { method: "POST", body: form });
+              if (res.ok) {
+                const data = (await res.json()) as { transcript?: string; text?: string };
+                const cleaned = (data.text || data.transcript || "").trim();
+                const raw = (data.transcript || cleaned).trim();
+                if (cleaned) {
+                  setDictateMeta({ raw, cleaned, via: "Dictate" });
+                  setText((prev) => (prev.trim() ? `${prev.trim()} ${cleaned}` : cleaned));
+                  return;
+                }
+              }
+            }
+
             const form = new FormData();
-            form.append("file", new Blob(blobParts, { type: mime }), "teach-back.webm");
+            form.append("file", clip, "teach-back.webm");
             form.append("languageCode", ttsLanguageCode);
             form.append("currentLanguage", ttsLanguageCode);
             form.append("mode", languageId === "hinglish" || languageId === "tenglish" ? "codemix" : "transcribe");
@@ -95,9 +124,9 @@ export function TeachBackCard({
             const data = (await res.json()) as { transcript?: string; error?: string };
             if (!res.ok) throw new Error(data.error || "Could not transcribe.");
             if (data.transcript?.trim()) {
-              setText((prev) =>
-                prev.trim() ? `${prev.trim()} ${data.transcript!.trim()}` : data.transcript!.trim()
-              );
+              const tr = data.transcript.trim();
+              setDictateMeta({ raw: tr, cleaned: tr, via: "Saaras" });
+              setText((prev) => (prev.trim() ? `${prev.trim()} ${tr}` : tr));
             } else {
               setError("No speech heard. You can try again or type your explanation.");
             }
@@ -108,6 +137,7 @@ export function TeachBackCard({
           }
         })();
       };
+      recordStartedRef.current = Date.now();
       rec.start();
       setRecording(true);
       // Max 90 s for Teach it back retelling
@@ -205,6 +235,18 @@ export function TeachBackCard({
             placeholder="Explain what you read in your own words, or tap the mic (up to 90 s)…"
             className="w-full resize-y rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--sarvam-blue)] focus:outline-none"
           />
+
+          {dictateMeta && (
+            <div className="space-y-1 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-[11px]">
+              <p className="font-semibold text-[var(--ink-secondary)]">
+                Transcribed with {dictateMeta.via} (grading the finished text)
+              </p>
+              {dictateMeta.via === "Dictate" && dictateMeta.raw !== dictateMeta.cleaned && (
+                <p className="text-[var(--ink-muted)]">Raw: {dictateMeta.raw}</p>
+              )}
+              <p className="text-[var(--ink-primary)]">Finished: {dictateMeta.cleaned}</p>
+            </div>
+          )}
 
           {error && (
             <p
