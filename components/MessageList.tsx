@@ -102,6 +102,9 @@ export function MessageList({
   showSarvamFlow = false,
   readAlong = null,
   dataSaver = false,
+  selectedLanguageId,
+  selectedLanguageLabel,
+  onRetellInLanguage,
   sttLatencyMs,
   translateLatencyMs,
   onCopy,
@@ -129,6 +132,9 @@ export function MessageList({
   showSarvamFlow?: boolean;
   readAlong?: ReadAlongState | null;
   dataSaver?: boolean;
+  selectedLanguageId?: string;
+  selectedLanguageLabel?: string;
+  onRetellInLanguage?: (msg: MessageItem, languageId: string) => void;
   sttLatencyMs?: number | null;
   translateLatencyMs?: number | null;
   onCopy: (id: string, text: string) => void;
@@ -451,6 +457,20 @@ export function MessageList({
                   </button>
                 </>
               )}
+              {onRetellInLanguage &&
+                selectedLanguageId &&
+                selectedLanguageLabel &&
+                msg.id === lastAssistantId &&
+                msg.languageId !== selectedLanguageId && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => onRetellInLanguage(msg, selectedLanguageId)}
+                    className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--sarvam-blue)] bg-[var(--neel-soft)] px-3 text-[11px] font-semibold text-[var(--neel-text)] hover:opacity-90 disabled:opacity-50"
+                  >
+                    Retell in {selectedLanguageLabel}
+                  </button>
+                )}
               {onQuizMe && msg.id === lastAssistantId && (
                 <button
                   type="button"

@@ -3620,6 +3620,55 @@ export function OmniComposer() {
                   showSarvamFlow={!userSettings.kidMode && showSarvamFlow}
                   readAlong={readAlongState}
                   dataSaver={userSettings.dataSaver}
+                  selectedLanguageId={outputLanguageId}
+                  selectedLanguageLabel={selectedLangOption.label}
+                  onRetellInLanguage={(msg, langId) => {
+                    // Instant zero-credit cache lookup for pre-cached samples
+                    if (activeSampleId) {
+                      const sample = SAMPLE_INPUTS.find((s) => s.id === activeSampleId);
+                      const cached = sample
+                        ? lookupCachedSampleAnswer(
+                            sampleCacheRef.current,
+                            sample.id,
+                            msg.personaId,
+                            langId
+                          )
+                        : null;
+                      if (sample && cached) {
+                        const pMeta = PERSONAS_BY_ID[msg.personaId];
+                        const lOpt = getOutputLanguage(cached.languageId);
+                        const ixId = `cache_${crypto.randomUUID().slice(0, 8)}`;
+                        const retellItem: MessageItem = {
+                          id: `a_${ixId}`,
+                          interactionId: ixId,
+                          role: "assistant",
+                          text: cached.replyText,
+                          personaId: pMeta.id,
+                          personaLabel: pMeta.displayName,
+                          personaVersion: pMeta.version,
+                          languageId: lOpt.id,
+                          languageLabel: lOpt.label,
+                          voicePreset: cached.voicePreset,
+                          theme: pMeta.theme,
+                          routing: msg.routing,
+                          visualContextUsed: true,
+                          visionStatus: "text_only",
+                          sourceId: msg.sourceId,
+                          sourceTitle: sample.title,
+                          sourceOcrText: sample.text,
+                          cachedAudioUrl: cached.audioUrl,
+                          stats: { ingestMs: 0, routeMs: 0, ttftMs: 0, totalMs: 0 },
+                        };
+                        setMessages((prev) => [...prev, retellItem].slice(-28));
+                        setToastMsg(`Retold in ${lOpt.label} from cache (0 credits)`);
+                        return;
+                      }
+                    }
+                    // Live source: single /api/chat call, never re-runs OCR
+                    void submitTurn(`Explain this in ${getOutputLanguage(langId).label}.`, false, {
+                      overrideLanguageId: langId,
+                    });
+                  }}
                   sttLatencyMs={sttLatencyMs}
                   translateLatencyMs={translateLatencyMs}
                   onCopy={(id, text) => void handleCopy(id, text)}

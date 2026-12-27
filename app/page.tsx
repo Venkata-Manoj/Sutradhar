@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import Link from "next/link";
 import { ArrowDownIcon, ArrowRightIcon, GatewayMark } from "@/components/Icons";
 import { FaqAccordion } from "@/components/FaqAccordion";
@@ -15,10 +17,25 @@ import { PERSONA_LIST } from "@/lib/personas-meta";
 
 const TOTAL_WAYS = PERSONA_LIST.length * OUTPUT_LANGUAGE_COUNT;
 
+function readRealTestCount(): string | null {
+  try {
+    const testPath = path.join(process.cwd(), "tests", "orchestration.test.mjs");
+    const src = readFileSync(testPath, "utf8");
+    const matches = src.match(/^test\(/gm);
+    return matches && matches.length > 0 ? String(matches.length) : null;
+  } catch {
+    return null;
+  }
+}
+
+const REAL_TEST_COUNT = readRealTestCount();
+
 const PROOF_ITEMS = [
   { value: "6", label: "Pre-cached book & plaque samples (0 API calls)" },
   { value: String(OUTPUT_LANGUAGE_COUNT), label: "Indian language modes across 3 voices" },
-  { value: "64", label: "Automated orchestration & safety checks passing" },
+  ...(REAL_TEST_COUNT
+    ? [{ value: REAL_TEST_COUNT, label: "Automated orchestration & safety checks" }]
+    : [{ value: "3", label: "Grounded voices keeping one shared context" }]),
   { value: "0", label: "Logins required, raw images never saved" },
 ];
 

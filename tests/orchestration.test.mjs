@@ -2197,6 +2197,24 @@ test("T-fix 5: empty state, FAQ order, Got it translate toggle, and How it sound
   assert.ok(composer.includes("pre-cached book samples"));
   assert.ok(faq.includes("page or plaque"));
   assert.ok(receipt.includes("g.pageLine &&"));
-  assert.ok(whatIRead.includes("How it sounds ("));
+  assert.ok(whatIRead.includes("sounds in "));
+});
+
+// ---------------------------------------------------------------------------
+// 27. Phase U0 Regression Tests (Retell button, dynamic test count, global error)
+// ---------------------------------------------------------------------------
+
+test("U0: Retell button, merged Bridge toggle, dynamic test count, and global-error boundary exist", async () => {
+  const { existsSync, readFileSync } = await import("node:fs");
+  assert.ok(existsSync("app/global-error.tsx"));
+  const pageSrc = readFileSync("app/page.tsx", "utf8");
+  const msgSrc = readFileSync("components/MessageList.tsx", "utf8");
+  const whatSrc = readFileSync("components/WhatIReadPanel.tsx", "utf8");
+
+  assert.ok(pageSrc.includes("readRealTestCount"));
+  assert.ok(!pageSrc.includes('value: "64"'));
+  assert.ok(msgSrc.includes("Retell in {selectedLanguageLabel}"));
+  assert.ok(!whatSrc.includes("Show original + translation ("));
+  assert.ok(whatSrc.includes("{sourceLangLabel} sounds in {langOption.label} letters"));
 });
 

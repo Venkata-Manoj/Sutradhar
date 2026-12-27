@@ -139,6 +139,7 @@ export function WhatIReadPanel({
     outputLanguageId !== "hinglish" &&
     outputLanguageId !== "tenglish" &&
     sourceCode === langOption.ttsLanguageCode;
+  const sourceLangLabel = getOutputLanguage(sourceCode).label;
   const canTransliterate = isTransliterationPairSupported(
     sourceCode,
     langOption.ttsLanguageCode
@@ -399,16 +400,7 @@ export function WhatIReadPanel({
                     onChange={(e) => void toggleBridge(e.target.checked)}
                     className="h-4 w-4 accent-[var(--sarvam-blue)]"
                   />
-                  <span>Bridge</span>
-                </label>
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
-                  <input
-                    type="checkbox"
-                    checked={showTranslation}
-                    onChange={(e) => void toggleTranslation(e.target.checked)}
-                    className="h-4 w-4 accent-[var(--sarvam-blue)]"
-                  />
-                  <span>Show original + translation ({langOption.label} via Mayura)</span>
+                  <span>Bridge ({langOption.label} via Mayura)</span>
                 </label>
                 {bridgeMode && canTransliterate && (
                   <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
@@ -418,7 +410,9 @@ export function WhatIReadPanel({
                       onChange={(e) => void toggleMyScript(e.target.checked)}
                       className="h-4 w-4 accent-[var(--sarvam-blue)]"
                     />
-                    <span>How it sounds ({langOption.label} letters)</span>
+                    <span>
+                      {sourceLangLabel} sounds in {langOption.label} letters
+                    </span>
                   </label>
                 )}
                 {bridgeMode && onPlayBridgeAudio && !bridgeLoading && (
@@ -503,7 +497,7 @@ export function WhatIReadPanel({
                       {showMyScript && canTransliterate && translit && (
                         <p className="mt-0.5 italic text-[var(--ink-muted)]">
                           <span className="mr-1 font-medium not-italic">
-                            How it sounds ({langOption.label} letters):
+                            {sourceLangLabel} sounds in {langOption.label} letters:
                           </span>
                           {stripBridgeMarkers(translit)}
                         </p>
