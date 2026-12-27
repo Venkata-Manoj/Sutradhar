@@ -68,6 +68,11 @@ const ReviewDeckCard = dynamic(
   () => import("./ReviewDeckCard").then((m) => m.ReviewDeckCard),
   { ssr: false }
 );
+const PageTalkCard = dynamic(
+  () => import("./PageTalkCard").then((m) => m.PageTalkCard),
+  { ssr: false }
+);
+import type { PageTalkTurn } from "@/lib/page-talk";
 import {
   buildChapterCombinedText,
   extractChapterMetaFromContext,
@@ -366,6 +371,11 @@ export function OmniComposer() {
   const [rememberLoading, setRememberLoading] = useState(false);
   const [teachBackOpen, setTeachBackOpen] = useState(false);
   const [readAloudOpen, setReadAloudOpen] = useState(false);
+  const [pageTalkOpen, setPageTalkOpen] = useState(false);
+  const [pageTalkTurns, setPageTalkTurns] = useState<PageTalkTurn[]>([]);
+  const [pageTalkLoading, setPageTalkLoading] = useState(false);
+  const [pageTalkError, setPageTalkError] = useState<string | null>(null);
+  const [pageTalkCached, setPageTalkCached] = useState(false);
   const [lastTeachBack, setLastTeachBack] = useState<TeachBackResult | null>(null);
   const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
   const lastQuizWasRetryRef = useRef(false);
@@ -886,6 +896,9 @@ export function OmniComposer() {
     setCanRetry(false);
     setActiveReceipt(null);
     setTeachBackOpen(false);
+    setPageTalkOpen(false);
+    setPageTalkTurns([]);
+    setPageTalkError(null);
 
     if (raw.size > MAX_FILE_BYTES) {
       setError("File exceeds the 10 MB upload limit. Choose a smaller PNG, JPG, WebP, or PDF.");
@@ -990,6 +1003,9 @@ export function OmniComposer() {
     setCanRetry(false);
     setActiveReceipt(null);
     setTeachBackOpen(false);
+    setPageTalkOpen(false);
+    setPageTalkTurns([]);
+    setPageTalkError(null);
     setCompareResults([]);
     setQuizQuestions([]);
     setQuizError(null);
@@ -1697,14 +1713,55 @@ export function OmniComposer() {
     }
   }
 
+  async function handleStartPageTalk() {
+    if (!visualContext?.ocrText?.trim()) return;
+    setPageTalkOpen(true);
+    setPageTalkLoading(true);
+    setPageTalkError(null);
+    try {
+      const res = await fetch("/api/page-talk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceHash: visualContext.imageHash,
+          sessionId: sessionIdRef.current || undefined,
+          sampleId: activeSampleId ?? undefined,
+          languageId: outputLanguageId,
+          readingLevel,
+          kidMode: userSettings.kidMode,
+        }),
+      });
+      if (res.status === 401) {
+        setNeedsUnlock(true);
+        throw new Error("Enter the demo access passcode to use Page Talk.");
+      }
+      const data = (await res.json()) as {
+        turns?: PageTalkTurn[];
+        cached?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.turns?.length) {
+        throw new Error(data.error || "Could not load Page Talk.");
+      }
+      setPageTalkTurns(data.turns);
+      setPageTalkCached(Boolean(data.cached));
+    } catch (err) {
+      setPageTalkError(err instanceof Error ? err.message : "Could not load Page Talk.");
+    } finally {
+      setPageTalkLoading(false);
+    }
+  }
+
   function startReadAlong(params: {
     targetId: string;
     sentences: string[];
     startIndex?: number;
     personaId: PersonaId;
+    personaIds?: PersonaId[];
     languageCode: string;
     languageCodes?: string[];
     speaker: string;
+    speakers?: string[];
   }) {
     if (userSettings.dataSaver) {
       setNotice("Data saver is on. Turn it off in Settings to use read-along audio.");
@@ -1737,9 +1794,11 @@ export function OmniComposer() {
     void audioControllerRef.current?.start({
       chunks,
       personaId: params.personaId,
+      personaIds: params.personaIds?.slice(startIndex),
       languageCode: params.languageCode,
       languageCodes: params.languageCodes?.slice(startIndex),
       speaker: params.speaker,
+      speakers: params.speakers?.slice(startIndex),
     });
   }
 
@@ -3742,6 +3801,15 @@ export function OmniComposer() {
                     Read it yourself
                   </button>
 
+                  <button
+                    type="button"
+                    disabled={pageTalkLoading}
+                    onClick={() => void handleStartPageTalk()}
+                    className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
+                  >
+                    {pageTalkLoading ? "Writing Page Talk…" : "Page Talk"}
+                  </button>
+
                   {chapterMeta && (
                     <>
                       <button
@@ -3787,6 +3855,62 @@ export function OmniComposer() {
                     </>
                   )}
                 </div>
+              )}
+
+              {pageTalkOpen && visualContext?.ocrText?.trim() && (
+                <PageTalkCard
+                  turns={pageTalkTurns}
+                  loading={pageTalkLoading}
+                  error={pageTalkError}
+                  cached={pageTalkCached}
+                  dataSaver={userSettings.dataSaver}
+                  languageLabel={selectedLangOption.label}
+                  readAlong={readAlongState}
+                  targetId={`ptalk:${visualContext.imageHash}`}
+                  onPlayAll={(startIdx = 0) => {
+                    startReadAlong({
+                      targetId: `ptalk:${visualContext.imageHash}`,
+                      sentences: pageTalkTurns.map((t) => t.text),
+                      startIndex: startIdx,
+                      personaId: "expert_guide",
+                      personaIds: pageTalkTurns.map((t) =>
+                        t.speaker === "acharya" ? "expert_guide" : "simple_explainer"
+                      ),
+                      languageCode: selectedLangOption.ttsLanguageCode,
+                      speaker: "ashok_hi_news",
+                      speakers: pageTalkTurns.map((t) =>
+                        t.speaker === "acharya" ? "ashok_hi_news" : "roopa_hi_companion"
+                      ),
+                    });
+                  }}
+                  onTapTurn={(turn, idx) => {
+                    const lineIdx = Math.max(0, turn.lineRef - 1);
+                    setHighlightedLineIndex(lineIdx);
+                    setWhatIReadOpenKey((n) => n + 1);
+                    if (!userSettings.dataSaver && !turn.isClosingQuestion) {
+                      startReadAlong({
+                        targetId: `ptalk:${visualContext.imageHash}`,
+                        sentences: pageTalkTurns.map((t) => t.text),
+                        startIndex: idx,
+                        personaId: "expert_guide",
+                        personaIds: pageTalkTurns.map((t) =>
+                          t.speaker === "acharya" ? "expert_guide" : "simple_explainer"
+                        ),
+                        languageCode: selectedLangOption.ttsLanguageCode,
+                        speaker: "ashok_hi_news",
+                        speakers: pageTalkTurns.map((t) =>
+                          t.speaker === "acharya" ? "ashok_hi_news" : "roopa_hi_companion"
+                        ),
+                      });
+                    }
+                  }}
+                  onOpenQuiz={() => void handleStartQuiz()}
+                  onRetry={() => void handleStartPageTalk()}
+                  onClose={() => {
+                    audioControllerRef.current?.cancel("cancelled");
+                    setPageTalkOpen(false);
+                  }}
+                />
               )}
 
               {readAloudOpen && visualContext?.ocrText?.trim() && (

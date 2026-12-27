@@ -10,6 +10,11 @@ import {
 } from "../lib/persona-router.ts";
 import { PERSONA_CONFIG_VERSION, PERSONAS_BY_ID } from "../lib/personas-meta.ts";
 import {
+  buildPageTalkCacheKey,
+  ensureClosingQuizTurn,
+  validatePageTalkTurns,
+} from "../lib/page-talk.ts";
+import {
   batchSentencesForBridge,
   bridgeSentenceKey,
   buildBridgeAudioQueue,
@@ -2216,5 +2221,52 @@ test("U0: Retell button, merged Bridge toggle, dynamic test count, and global-er
   assert.ok(msgSrc.includes("Retell in {selectedLanguageLabel}"));
   assert.ok(!whatSrc.includes("Show original + translation ("));
   assert.ok(whatSrc.includes("{sourceLangLabel} sounds in {langOption.label} letters"));
+});
+
+// ---------------------------------------------------------------------------
+// 28. Phase U1 Regression Tests (Page Talk validation, lineRef, closing quiz)
+// ---------------------------------------------------------------------------
+
+test("U1: Page Talk rejects turns missing valid lineRef, builds deterministic cache keys, and appends quiz closing turn", () => {
+  const key1 = buildPageTalkCacheKey({
+    sourceHash: "abc123",
+    languageId: "te-IN",
+    readingLevel: "standard",
+    kidMode: false,
+  });
+  const key2 = buildPageTalkCacheKey({
+    sourceHash: "abc123",
+    languageId: "te-IN",
+    readingLevel: "easy",
+    kidMode: true,
+  });
+  assert.notEqual(key1, key2);
+
+  // Missing lineRef or out-of-range lineRef -> invalid so route regenerates once
+  const bad = validatePageTalkTurns(
+    [
+      { speaker: "mitra", text: "What happened?" },
+      { speaker: "acharya", text: "Line 99 says...", lineRef: 99 },
+    ],
+    5
+  );
+  assert.equal(bad.valid, false);
+  assert.equal(bad.invalidCount, 2);
+
+  const ok = validatePageTalkTurns(
+    [
+      { speaker: "mitra", text: "Who is Bhasuraka?", lineRef: 1 },
+      { speaker: "acharya", text: "A fierce lion in the forest.", lineRef: 1 },
+      { speaker: "mitra", text: "How did the rabbit stop him?", lineRef: 3 },
+      { speaker: "acharya", text: "He led him to a deep well.", lineRef: 4 },
+    ],
+    5
+  );
+  assert.equal(ok.valid, true);
+  assert.equal(ok.turns.length, 4);
+
+  const withClosing = ensureClosingQuizTurn(ok.turns, "te-IN", 5);
+  assert.equal(withClosing.length, 5);
+  assert.equal(withClosing[4].isClosingQuestion, true);
 });
 

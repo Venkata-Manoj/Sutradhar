@@ -1,0 +1,428 @@
+{
+  "sample-tagore:en-IN": [
+    {
+      "speaker": "mitra",
+      "text": "Acharya, what does the poem describe about an ideal nation?",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "It describes a heaven of freedom where the mind is without fear and the head is held high.",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "How does the poem view the role of knowledge and reason?",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "Knowledge is free and the clear stream of reason has not lost its way into the dreary desert sand of dead habit.",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "What barriers does the poem wish to overcome?",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "It wishes to overcome narrow domestic walls that have broken up the world into fragments.",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "One question for you before we finish: ready to try the quick quiz on this page?",
+      "lineRef": 1,
+      "isClosingQuestion": true
+    }
+  ],
+  "sample-tagore:hi-IN": [
+    {
+      "speaker": "mitra",
+      "text": "आचार्य, इस कविता में मन की कैसी स्थिति बताई गई है?",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "जहाँ मन भयमुक्त है और सिर ऊँचा है।",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "ज्ञान और समाज के बारे में क्या कहा गया है?",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "ज्ञान स्वतंत्र है और दुनिया संकीर्ण दीवारों से बँटी नहीं है।",
+      "lineRef": 3,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "सत्य और तर्क के मार्ग पर क्या निर्देश हैं?",
+      "lineRef": 4,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "शब्द सत्य की गहराई से निकलते हैं और तर्क मृत आदत के रेगिस्तान में नहीं खोता।",
+      "lineRef": 5,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "अंत में देश के लिए क्या प्रार्थना की गई है?",
+      "lineRef": 8,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "अब आपके लिए एक सवाल: क्या आप इस पन्ने की क्विज़ आज़माने के लिए तैयार हैं?",
+      "lineRef": 8,
+      "isClosingQuestion": true
+    }
+  ],
+  "sample-tagore:te-IN": [
+    {
+      "speaker": "mitra",
+      "text": "అచార్య, ఈ పద్యంలో దేశం ఏ విధమైన స్వేచ్ఛను కోరుకుంటుందో వివరించగలరా?",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "మన దేశం భయం లేని మనస్సుతో, తల ఎత్తుకుని ఉండే స్వేచ్ఛను కోరుకుంటోంది.",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "జ్ఞానం మరియు సమాజం గురించి అక్కడ ఎలాంటి వాతావరణం ఉంది?",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "జ్ఞానం స్వేచ్ఛగా ఉంటుంది మరియు ప్రపంచం ఇరుకైన గోడలచే విచ్ఛిన్నం కాకుండా ఉంటుంది.",
+      "lineRef": 3,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "సత్యం మరియు నిరంతర కృషికి సంబంధించిన పంక్తులు ఏవి?",
+      "lineRef": 4,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "సత్యం లోతు నుండి వచ్చే మాటలు మరియు నిరంతర కృషి పరిపూర్ణత వైపు సాగుతాయి.",
+      "lineRef": 5,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "చివరగా ఈ స్వేచ్ఛా గమనాన్ని తండ్రీ ఎలా ముగించారు?",
+      "lineRef": 8,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "ఇప్పుడు మీకో ప్రశ్న: ఈ పేజీపై క్విజ్ ప్రయత్నించడానికి సిద్ధంగా ఉన్నారా?",
+      "lineRef": 8,
+      "isClosingQuestion": true
+    }
+  ],
+  "sample-panchatantra:en-IN": [
+    {
+      "speaker": "mitra",
+      "text": "What happened to the animals in the forest every day?",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "A fierce lion named Bhasuraka hunted many animals in the forest every day.",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "How did the animals try to survive his terror?",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "The animals agreed to send one creature daily so the rest could live without terror.",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "What trick did the clever rabbit use when his turn came?",
+      "lineRef": 3,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "When a clever rabbit's turn came, he walked slowly and arrived late.",
+      "lineRef": 3,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "How did the rabbit finally free the forest from Bhasuraka?",
+      "lineRef": 6,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "One question for you before we finish: ready to try the quick quiz on this page?",
+      "lineRef": 6,
+      "isClosingQuestion": true
+    }
+  ],
+  "sample-panchatantra:hi-IN": [
+    {
+      "speaker": "mitra",
+      "text": "आचार्य, वन में भसुरक नामक शेर क्या करता था?",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "भसुरक नामक एक भयंकर शेर प्रतिदिन जंगल में कई जानवरों का शिकार करता था।",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "तब जानवरों ने अपनी जान बचाने के लिए क्या तय किया?",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "जानवरों ने सहमति दी कि प्रतिदिन एक प्राणी को भेजा जाएगा ताकि बाकी बिना भय के रह सकें।",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "जब एक चतुर खरगोश की बारी आई, तो उसने क्या किया?",
+      "lineRef": 3,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "जब एक चतुर खरगोश की बारी आई, तो वह धीरे चला और देर से पहुँचा।",
+      "lineRef": 3,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "उसने क्रोधित शेर को क्या बताया और आगे क्या हुआ?",
+      "lineRef": 4,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "अब आपके लिए एक सवाल: क्या आप इस पन्ने की क्विज़ आज़माने के लिए तैयार हैं?",
+      "lineRef": 4,
+      "isClosingQuestion": true
+    }
+  ],
+  "sample-panchatantra:te-IN": [
+    {
+      "speaker": "mitra",
+      "text": "భసురక అనే సింహం అడవిలో జంతువులను ఎలా వేటాడేదో చెప్పగలరా?",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "భసురక అనే క్రూరమైన సింహం ప్రతిరోజూ అడవిలో అనేక జంతువులను వేటాడేది.",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "అప్పుడు జంతువులు ఆ సింహాన్ని ఎదుర్కోవడానికి ఏం చేశాయి?",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "మిగిలిన జంతువులు ప్రశాంతంగా జీవించడానికి ప్రతిరోజూ ఒక జీవిని పంపడానికి అంగీకరించాయి.",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "ఆ తెలివైన కుందేలు సింహాన్ని ఎలా మోసం చేసింది?",
+      "lineRef": 4,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "కుందేలు ఆలస్యంగా వచ్చి, దారిలో మరో సింహం తనను ఆపిందని కోపగించిన భసురకకు చెప్పింది.",
+      "lineRef": 4,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "ఆ తర్వాత భసురకకు ఏమైంది?",
+      "lineRef": 7,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "ఇప్పుడు మీకో ప్రశ్న: ఈ పేజీపై క్విజ్ ప్రయత్నించడానికి సిద్ధంగా ఉన్నారా?",
+      "lineRef": 7,
+      "isClosingQuestion": true
+    }
+  ],
+  "sample-premchand:en-IN": [
+    {
+      "speaker": "mitra",
+      "text": "Acharya, what does young Hamid carry in his pocket on the morning of Eid?",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "He walks to the fair with three paise in his pocket while his grandmother Ameena stays home baking rotis.",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "What do the other boys purchase at the fair?",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "The other boys buy clay toys, sweets, and rides on the wooden merry-go-round.",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "Why does Hamid remember Ameena burning her fingers?",
+      "lineRef": 3,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "Hamid remembers that Ameena burns her fingers every time she takes hot rotis off the iron pan because she has no tongs.",
+      "lineRef": 3,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "How does Hamid spend his three paise at the hardware stall?",
+      "lineRef": 4,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "One question for you before we finish: ready to try the quick quiz on this page?",
+      "lineRef": 4,
+      "isClosingQuestion": true
+    }
+  ],
+  "sample-premchand:hi-IN": [
+    {
+      "speaker": "mitra",
+      "text": "ईद की सुबह हामिद अपनी जेब में तीन पैसे लेकर मेले की ओर गया, जबकि उसकी दादी अमीना घर पर रोटी बना रही थीं।",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "वहाँ अन्य लड़के मिट्टी के खिलौने, मिठाइयाँ और लकड़ी के झूले पर सवारी करते हैं।",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "हामिद को याद आया कि अमीना बिना चिमटे के गर्म रोटी उतारते समय अपनी उंगलियाँ जला लेती हैं।",
+      "lineRef": 3,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "उसने हार्डवेयर की दुकान पर मोलभाव करके अपने तीन पैसे से लोहे का चिमटा खरीद लिया।",
+      "lineRef": 4,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "घर लौटने पर अमीना ने पहले तो लोहे की चीज़ खरीदने पर डाँटा, फिर हामिद की सोच जानकर खुशी से रो पड़ीं।",
+      "lineRef": 5,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "अब आपके लिए एक सवाल: क्या आप इस पन्ने की क्विज़ आज़माने के लिए तैयार हैं?",
+      "lineRef": 5,
+      "isClosingQuestion": true
+    }
+  ],
+  "sample-premchand:te-IN": [
+    {
+      "speaker": "mitra",
+      "text": "ఈ కథలో హమీద్ మరియు అమీనా గురించి ఏముందో చెప్పగలరా?",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "ఉదయం ఈద్ రోజున హమీద్ తన జేబులో మూడు పైసలతో మేళాకు వెళ్తాడు, అప్పుడే అమీనా ఇంట్లో రొట్టెలు కాల్చుతూ ఉంటుంది.",
+      "lineRef": 1,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "మేళాలో మిగతా పిల్లలు ఏమి కొంటారు, హమీద్ మనసులో అమీనా గురించి ఏముంది?",
+      "lineRef": 2,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "మిగతా పిల్లలు మట్టి బొమ్మలు, స్వీట్లు, చెక్క మెర్రీ-గో-రౌండ్ రైడ్లు కొంటారు, హమీద్ అమీనా వేళ్లు ఎప్పుడూ వేడెక్కే రొట్టెలను తీయడానికి చిమ్టా లేకపోవడాన్ని గుర్తుచేసుకుంటాడు.",
+      "lineRef": 3,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "హమీద్ ఆ మూడు పైసలతో ఏమి కొన్నాడు, ఇంటికి తిరిగి వచ్చిన తర్వాత అమీనా ఎలా స్పందించింది?",
+      "lineRef": 4,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "acharya",
+      "text": "అతను హార్డ్‌వేర్ దుకాణంలో బేరమాడి ఆ మూడు పైసలతో ఇనుప చిమ్టా కొంటాడు, ఇంటికి తిరిగి వచ్చిన తర్వాత అమీనా మొదట ఇనుము కొన్నందుకు తిడుతుంది, ఆ తర్వాత అతని ఆలోచన తెలిసి గర్వంతో, ప్రేమతో కన్నీళ్లు పెట్టుకుంటుంది.",
+      "lineRef": 5,
+      "isClosingQuestion": false
+    },
+    {
+      "speaker": "mitra",
+      "text": "ఇప్పుడు మీకో ప్రశ్న: ఈ పేజీపై క్విజ్ ప్రయత్నించడానికి సిద్ధంగా ఉన్నారా?",
+      "lineRef": 5,
+      "isClosingQuestion": true
+    }
+  ]
+}

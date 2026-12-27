@@ -173,9 +173,11 @@ export class AudioPlaybackController {
   async start(params: {
     chunks: string[];
     personaId: PersonaId;
+    personaIds?: PersonaId[];
     languageCode: string;
     languageCodes?: string[];
     speaker: string;
+    speakers?: string[];
   }): Promise<boolean> {
     this.cancel("cancelled");
     this.cleanupUrls();
@@ -186,9 +188,9 @@ export class AudioPlaybackController {
       .map((text, sequence) => ({
         sequence,
         text,
-        personaId: params.personaId,
+        personaId: params.personaIds?.[sequence] || params.personaId,
         languageCode: params.languageCodes?.[sequence] || params.languageCode,
-        speaker: params.speaker,
+        speaker: params.speakers?.[sequence] || params.speaker,
       }));
 
     this.currentChunks = ordered;
