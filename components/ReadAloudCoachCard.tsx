@@ -380,6 +380,17 @@ export function ReadAloudCoachCard({
                   </span>
                 );
               }
+              if (w.status === "close") {
+                return (
+                  <span
+                    key={idx}
+                    title={`Close match (heard "${w.spoken}") — counted as right`}
+                    className="text-[var(--ink-primary)] underline decoration-[var(--ink-muted)] decoration-dotted underline-offset-4"
+                  >
+                    {w.text}
+                  </span>
+                );
+              }
               const isSkipped = w.status === "skipped";
               return (
                 <button
@@ -470,7 +481,7 @@ export function ReadAloudCoachCard({
         )}
         {result && (
           <span className="text-[11px] text-[var(--ink-muted)]">
-            Amber = skipped · Underlined = misread
+            Dotted = close · Amber = skipped · Wavy = misread
           </span>
         )}
       </div>

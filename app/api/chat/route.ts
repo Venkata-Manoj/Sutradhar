@@ -4,6 +4,7 @@ import { resolveHiddenTaskInstruction } from "@/lib/pdf-chapter";
 import { buildPersonaSystemPrompt, getPersonaConfig } from "@/config/personas";
 import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
 import { SAMPLE_INPUTS_BY_ID } from "@/lib/sample-inputs";
+import { applySampleNameMap } from "@/lib/sample-names";
 import { callChatCompletionStream, type ChatMessage } from "@/lib/sarvam-client";
 import {
   DailyCapExceededError,
@@ -430,12 +431,17 @@ export async function POST(request: Request) {
           visionStatus: activeVisual?.visionStatus,
           imageHash: activeVisual?.imageHash,
         };
+        const cleanNormalizedFinal = applySampleNameMap(
+          cleanFinal,
+          body?.sampleId,
+          langOption.id
+        );
         const assistantTurn: ConversationTurn = {
           id: `a_${crypto.randomUUID().slice(0, 8)}`,
           interactionId,
           timestamp: nowIso,
           role: "assistant",
-          text: cleanFinal,
+          text: cleanNormalizedFinal,
           personaId: config.id,
           personaConfigVersion: config.version,
           language: langOption.id,
@@ -468,7 +474,7 @@ export async function POST(request: Request) {
           routing,
           visualContextUsed,
           visionStatus: activeVisual?.visionStatus ?? "text_only",
-          replyText: cleanFinal,
+          replyText: cleanNormalizedFinal,
           ttftMs: ttftMs || totalMs,
           totalMs,
         });

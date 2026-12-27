@@ -162,11 +162,20 @@ export function ReadingReceiptCard({
           <h4 className="text-xs font-semibold text-[var(--leaf-text)]">
             Got it ({receipt.gotIt.length})
           </h4>
-          <ul className="space-y-1 rounded-[10px] border border-[var(--leaf-border)] bg-[var(--leaf-soft)] p-3 text-xs text-[var(--leaf-text)]">
+          <ul className="space-y-2 rounded-[10px] border border-[var(--leaf-border)] bg-[var(--leaf-soft)] p-3 text-xs text-[var(--leaf-text)]">
             {receipt.gotIt.map((g, i) => (
-              <li key={i}>
-                {g.pageNumber ? `(p.${g.pageNumber}) ` : ""}
-                {g.answer}
+              <li key={i} className="space-y-1">
+                <p>
+                  {g.pageNumber ? `(p.${g.pageNumber}) ` : ""}
+                  {g.answer}
+                </p>
+                {g.pageLine && (
+                  <TranslatableQuote
+                    text={g.pageLine}
+                    pageNumber={g.pageNumber}
+                    outputLanguageId={outputLanguageId}
+                  />
+                )}
               </li>
             ))}
           </ul>

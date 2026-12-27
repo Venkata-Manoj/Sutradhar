@@ -73,28 +73,75 @@ export function batchSentencesForBridge(
 }
 
 /**
- * Splits a batched translation response back into individual sentence strings.
+ * Strips any stray batch delimiter markers (`|||`, `||`) so they NEVER leak into UI.
  */
-export function unpackBridgeBatchResponse(translated: string, expectedCount: number): string[] {
+export function stripBridgeMarkers(text: string): string {
+  return (text || "")
+    .replace(/\|{2,}/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+/**
+ * Splits a batched translation response back into individual sentence strings.
+ * Returns `exactMatch: false` when the returned count does not match `expectedCount`
+ * so callers can cleanly fall back to one request per sentence.
+ */
+export function unpackBridgeBatchStrict(
+  translated: string,
+  expectedCount: number
+): { exactMatch: boolean; items: string[] } {
   const raw = (translated || "").trim();
-  if (!raw) return new Array<string>(expectedCount).fill("");
+  if (!raw || expectedCount <= 0) {
+    return { exactMatch: expectedCount === 0, items: new Array<string>(Math.max(0, expectedCount)).fill("") };
+  }
+  if (expectedCount === 1) {
+    return { exactMatch: true, items: [stripBridgeMarkers(raw)] };
+  }
+
   const sepParts = raw
     .split(/\s*\|\|\|\s*/)
-    .map((p) => p.trim())
+    .map((p) => stripBridgeMarkers(p))
     .filter(Boolean);
-  if (sepParts.length === expectedCount) return sepParts;
+  if (sepParts.length === expectedCount) {
+    return { exactMatch: true, items: sepParts };
+  }
 
   const lineParts = raw
     .split(/\r?\n+/)
-    .map((p) => p.replace(/^\|\|\|\s*/, "").trim())
+    .map((p) => stripBridgeMarkers(p))
     .filter(Boolean);
-  if (lineParts.length === expectedCount) return lineParts;
+  if (lineParts.length === expectedCount) {
+    return { exactMatch: true, items: lineParts };
+  }
 
-  // Best-effort aligned fill
+  return {
+    exactMatch: false,
+    items: new Array<string>(expectedCount).fill(""),
+  };
+}
+
+/**
+ * Splits a batched translation response back into individual sentence strings.
+ */
+export function unpackBridgeBatchResponse(translated: string, expectedCount: number): string[] {
+  const strict = unpackBridgeBatchStrict(translated, expectedCount);
+  if (strict.exactMatch) return strict.items;
+
+  const raw = (translated || "").trim();
+  const sepParts = raw
+    .split(/\s*\|{2,}\s*/)
+    .map((p) => stripBridgeMarkers(p))
+    .filter(Boolean);
+  const lineParts = raw
+    .split(/\r?\n+/)
+    .map((p) => stripBridgeMarkers(p))
+    .filter(Boolean);
+
   const out = new Array<string>(expectedCount).fill("");
   const source = sepParts.length > 0 ? sepParts : lineParts;
   for (let i = 0; i < Math.min(expectedCount, source.length); i++) {
-    out[i] = source[i];
+    out[i] = stripBridgeMarkers(source[i]);
   }
   return out;
 }

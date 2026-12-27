@@ -5,6 +5,7 @@ import { OUTPUT_LANGUAGES } from "../lib/languages.ts";
 import { PERSONAS_BY_ID } from "../lib/personas-meta.ts";
 import { cacheAnswerKey, type CachedSampleAnswer, type SampleCacheBundle } from "../lib/sample-cache.ts";
 import { SAMPLE_INPUTS } from "../lib/sample-inputs.ts";
+import { applySampleNameMap, buildSampleNamePromptRule } from "../lib/sample-names.ts";
 import { chunkTextForTts } from "../lib/tts-utils.ts";
 import type { PersonaId } from "../lib/types.ts";
 import { buildUntrustedVisualBlock, structureVisionOutput } from "../lib/visual-context.ts";
@@ -194,16 +195,23 @@ async function main() {
         const key = cacheAnswerKey(personaId, lang.id);
         process.stdout.write(`  ${personaId} / ${lang.id} ... `);
 
-        const replyText = await generateAnswer({
+        const combinedNameRule = [
+          sample.nameSpellings?.[lang.id],
+          buildSampleNamePromptRule(sample.id, lang.id),
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const rawReplyText = await generateAnswer({
           base,
           apiKey,
           personaId,
           langPrompt: lang.promptInstruction,
           langLabel: lang.label,
-          nameRule: sample.nameSpellings?.[lang.id],
+          nameRule: combinedNameRule || undefined,
           visualBlock,
           query: sample.defaultQuery,
         });
+        const replyText = applySampleNameMap(rawReplyText, sample.id, lang.id);
         answerCount += 1;
 
         let audioUrl: string | undefined;

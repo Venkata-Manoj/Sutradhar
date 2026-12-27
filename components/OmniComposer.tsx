@@ -94,7 +94,10 @@ import {
   SETTINGS_STORAGE_KEY,
   type UserSettings,
 } from "@/lib/settings";
-import type { ShareCardPayload } from "@/lib/share-card";
+import {
+  buildShareCardPayloadForReceipt,
+  type ShareCardPayload,
+} from "@/lib/share-card";
 import type { TeachBackResult } from "@/lib/teach-back";
 import { ReadingTrail } from "./ReadingTrail";
 import {
@@ -272,6 +275,7 @@ export function OmniComposer() {
   const lastProcessedFileHashRef = useRef<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const sessionIdRef = useRef<string>("");
+  const manualLangChangeRef = useRef(0);
 
   const [sessionId, setSessionId] = useState("");
   const [question, setQuestion] = useState("");
@@ -1540,7 +1544,9 @@ export function OmniComposer() {
             setActiveMeta(metaPayload);
             setLastRouting(metaPayload.routing);
             setSelectedPersona(metaPayload.personaId);
-            setOutputLanguageId(metaPayload.languageId);
+            if (metaPayload.routing?.requestedLanguageId) {
+              setOutputLanguageId(metaPayload.languageId);
+            }
           } else if (eventName === "token") {
             accumulated += typeof parsed.text === "string" ? parsed.text : "";
             setStreamingText(accumulated);
@@ -1611,7 +1617,9 @@ export function OmniComposer() {
       setLastRouting(donePayload.routing);
       setActiveMeta(donePayload);
       setSelectedPersona(donePayload.personaId);
-      setOutputLanguageId(donePayload.languageId);
+      if (donePayload.routing?.requestedLanguageId) {
+        setOutputLanguageId(donePayload.languageId);
+      }
       setStage("idle");
       setApiStatus(
         donePayload.visionStatus === "timeout" ||
@@ -2292,7 +2300,7 @@ export function OmniComposer() {
     setNotice(`Imported ${res.added} new review ${res.added === 1 ? "card" : "cards"}.`);
   }
 
-  async function handleLoadRemember(sourceHash: string) {
+  async function handleLoadRemember(sourceHash: string): Promise<string[]> {
     setRememberLoading(true);
     try {
       const res = await fetch("/api/remember", {
@@ -2329,8 +2337,10 @@ export function OmniComposer() {
         }
         return next;
       });
+      return data.points;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load remember lines.");
+      return [];
     } finally {
       setRememberLoading(false);
     }
@@ -3364,6 +3374,7 @@ export function OmniComposer() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => {
+                        manualLangChangeRef.current = Date.now();
                         setOutputLanguageId(lang.id);
                         audioControllerRef.current?.cancel("cancelled");
                       }}
@@ -3572,12 +3583,12 @@ export function OmniComposer() {
                     <h3 className="font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--ink-primary)]">
                       {visualContext
                         ? `${visualContext.fileName || "Source"} is loaded.`
-                        : "Start with a plaque, sign or sample"}
+                        : "Start with a book page or a sample"}
                     </h3>
                     <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
                       {visualContext
                         ? "Ask anything below or click Ask Sutradhar. Switch between Acharya, Mitra and Kathakaar without losing context."
-                        : "Upload a photo or pick one of the pre-cached heritage samples below. Default sample questions load instantly with zero API calls."}
+                        : "Upload a page, paste notes, or pick one of the pre-cached book samples below. Default sample questions load instantly with zero API calls."}
                     </p>
                   </div>
                   {!visualContext && (
@@ -3858,22 +3869,41 @@ export function OmniComposer() {
                       focusLines,
                     })
                   }
-                  onShareCard={() =>
-                    setShareCardPayload({
-                      kind: "receipt",
-                      title: activeReceipt.sourceTitle,
-                      scoreLabel: `Score ${activeReceipt.receipt.score}/${activeReceipt.receipt.total}`,
-                      languageLabel: selectedLangOption.label,
-                      rememberPoints:
-                        rememberPoints.length > 0
-                          ? rememberPoints
-                          : activeReceipt.receipt.rememberPoints || [],
-                      singleQuote:
-                        activeReceipt.receipt.missed[0]?.pageLine ||
-                        activeReceipt.receipt.mixedUp[0]?.correctLine ||
-                        "",
-                    })
-                  }
+                  onShareCard={() => {
+                    const lastAssistantText =
+                      [...messages].reverse().find((m) => m.role === "assistant")?.text || "";
+                    const existingPts =
+                      rememberPoints.length > 0
+                        ? rememberPoints
+                        : activeReceipt.receipt.rememberPoints || [];
+                    const buildPayload = (pts: string[], preparing = false) =>
+                      buildShareCardPayloadForReceipt({
+                        title: activeReceipt.sourceTitle,
+                        score: activeReceipt.receipt.score,
+                        total: activeReceipt.receipt.total,
+                        languageLabel: selectedLangOption.label,
+                        rememberPoints: pts,
+                        missedLines: activeReceipt.receipt.missed.map((m) => m.pageLine),
+                        mixedUpLines: activeReceipt.receipt.mixedUp.map((m) => m.correctLine),
+                        gotItPageLines: activeReceipt.receipt.gotIt
+                          .map((g) => g.pageLine || "")
+                          .filter(Boolean),
+                        gotItAnswers: activeReceipt.receipt.gotIt.map((g) => g.answer),
+                        summaryText: lastAssistantText,
+                        pageText: visualContext?.ocrText || "",
+                        preparing,
+                      });
+
+                    if (existingPts.length > 0) {
+                      setShareCardPayload(buildPayload(existingPts, false));
+                      return;
+                    }
+                    // Wait for 3 things to remember before rendering PNG (never show blank middle)
+                    setShareCardPayload(buildPayload([], true));
+                    void handleLoadRemember(activeReceipt.sourceHash).then((loaded) => {
+                      setShareCardPayload(buildPayload(loaded, false));
+                    });
+                  }}
                   onClose={() => setActiveReceipt(null)}
                 />
               )}
@@ -4296,6 +4326,7 @@ export function OmniComposer() {
       {/* Collapsible "What I read" Panel with Mayura Translation & Source Highlight */}
       <WhatIReadPanel
         visualContext={visualContext}
+        sampleId={activeSampleId}
         outputLanguageId={outputLanguageId}
         ocrLanguageCode={ocrLanguage}
         resetKey={sourceResetKey}

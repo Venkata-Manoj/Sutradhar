@@ -6,9 +6,76 @@ export interface ShareCardPayload {
   rememberPoints: string[];
   /** Strictly at most one short quote line. */
   singleQuote?: string;
+  /** True while remember points are still being fetched. */
+  preparing?: boolean;
 }
 
 export const SHARE_CARD_URL = "https://sutradhar-alpha.vercel.app";
+
+/**
+ * Extracts up to `maxCount` clean summary sentences as a fallback when
+ * `/api/remember` points are unavailable or still empty.
+ */
+export function extractSummarySentences(raw?: string, maxCount = 2): string[] {
+  const clean = (raw || "")
+    .replace(/\[p\.\d+\]/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!clean) return [];
+  const parts = clean
+    .split(/(?<=[.!?।])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 10);
+  const picked = (parts.length > 0 ? parts : [clean]).slice(0, maxCount);
+  return picked.map((s) => (s.length > 120 ? `${s.slice(0, 117).trim()}...` : s));
+}
+
+/**
+ * Guarantees a receipt share card always has useful bullet lines and a quote,
+ * even on a perfect score (e.g., 3/3) where missed and mixedUp are both empty.
+ */
+export function buildShareCardPayloadForReceipt(params: {
+  title: string;
+  score: number;
+  total: number;
+  languageLabel: string;
+  rememberPoints?: string[];
+  missedLines?: string[];
+  mixedUpLines?: string[];
+  gotItPageLines?: string[];
+  gotItAnswers?: string[];
+  summaryText?: string;
+  pageText?: string;
+  preparing?: boolean;
+}): ShareCardPayload {
+  const cleanRemember = (params.rememberPoints || [])
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+
+  const fallbackPoints =
+    cleanRemember.length > 0
+      ? cleanRemember
+      : extractSummarySentences(params.summaryText || params.pageText, 2);
+
+  const firstQuote =
+    params.missedLines?.find((l) => l && l.trim()) ||
+    params.mixedUpLines?.find((l) => l && l.trim()) ||
+    params.gotItPageLines?.find((l) => l && l.trim()) ||
+    params.gotItAnswers?.find((l) => l && l.trim()) ||
+    extractSummarySentences(params.pageText || params.summaryText, 1)[0] ||
+    "";
+
+  return {
+    kind: "receipt",
+    title: params.title,
+    scoreLabel: `Score ${params.score}/${params.total}`,
+    languageLabel: params.languageLabel,
+    rememberPoints: fallbackPoints,
+    singleQuote: clipSingleQuoteLine(firstQuote),
+    preparing: params.preparing,
+  };
+}
 
 export function clipSingleQuoteLine(raw?: string): string {
   const clean = (raw || "").replace(/\s+/g, " ").trim();

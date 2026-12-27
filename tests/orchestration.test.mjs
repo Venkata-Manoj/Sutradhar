@@ -14,8 +14,12 @@ import {
   bridgeSentenceKey,
   buildBridgeAudioQueue,
   isTransliterationPairSupported,
+  stripBridgeMarkers,
   unpackBridgeBatchResponse,
+  unpackBridgeBatchStrict,
 } from "../lib/bridge.ts";
+import { applySampleNameMap, stripIndicLatinGlosses } from "../lib/sample-names.ts";
+import { buildShareCardPayloadForReceipt } from "../lib/share-card.ts";
 import {
   alignReadAloud,
   buildCoachEncouragement,
@@ -1998,7 +2002,7 @@ test("T2: read-aloud coach aligns English, Hindi and Telugu with skipped, extra 
   assert.equal(hi.misreadCount, 1);
   assert.equal(hi.extraCount, 1);
   assert.equal(hi.words.find((w) => w.normalized === "गहरे")?.status, "skipped");
-  assert.equal(hi.words.find((w) => w.normalized === "कुएँ")?.status, "misread");
+  assert.equal(hi.words.find((w) => w.text.startsWith("कुएँ"))?.status, "misread");
 
   // Telugu: extra "చాలా" after "కుందేలు", skipped "లోతైన", misread "నీటిలో" -> "బయట"
   const te = alignReadAloud(
@@ -2094,5 +2098,105 @@ test("T4: verifies Phase S UI contracts in ReadingReceiptCard, TeachBackCard, Om
   // 4. Show Sarvam flow strip emits Prism whenever routeMs > 0 (not just prism_auto)
   assert.match(msgSrc, /typeof msg\.stats\?\.routeMs === "number" && msg\.stats\.routeMs > 0/);
   assert.ok(msgSrc.includes("ttsFirstAudioMs"));
+});
+
+// ---------------------------------------------------------------------------
+// 26. Phase T Fix Tests (3/3 share card, translit markers, read-aloud leniency, sample names, leftovers)
+// ---------------------------------------------------------------------------
+
+test("T-fix 1: 3/3 Telugu receipt share card has 3 bullets and a quote (with summary fallback)", () => {
+  const payload = buildShareCardPayloadForReceipt({
+    title: "The Lion & the Rabbit",
+    score: 3,
+    total: 3,
+    languageLabel: "Telugu",
+    rememberPoints: [
+      "భసురక అనే సింహం ప్రతిరోజూ అడవిలో జంతువులను వేటాడేది.",
+      "తెలివైన కుందేలు భసురకను లోతైన బావి వద్దకు తీసుకెళ్లింది.",
+      "బుద్ధిబలం గుడ్డి బలాన్ని ఓడిస్తుంది.",
+    ],
+    missedLines: [],
+    mixedUpLines: [],
+    gotItPageLines: ["The rabbit led him to a deep stone well and pointed into the water."],
+  });
+  assert.equal(payload.rememberPoints.length, 3);
+  assert.ok(payload.singleQuote && payload.singleQuote.length > 10);
+
+  // Fallback when rememberPoints are empty -> first 2 summary sentences
+  const fallback = buildShareCardPayloadForReceipt({
+    title: "The Lion & the Rabbit",
+    score: 3,
+    total: 3,
+    languageLabel: "Telugu",
+    rememberPoints: [],
+    missedLines: [],
+    mixedUpLines: [],
+    gotItPageLines: [],
+    summaryText:
+      "Wisdom defeats blind strength in this fable. The rabbit tricks the lion at a stone well. The forest is freed.",
+  });
+  assert.equal(fallback.rememberPoints.length, 2);
+  assert.ok(fallback.singleQuote && fallback.singleQuote.length > 10);
+});
+
+test("T-fix 2: bridge strict unpack catches marker mismatches and strips stray ||", () => {
+  const bad = unpackBridgeBatchStrict("ఒకటి || రెండు మూడు", 3);
+  assert.equal(bad.exactMatch, false);
+  assert.equal(stripBridgeMarkers("Hello || world ||| friend"), "Hello world friend");
+});
+
+test("T-fix 3: read-aloud coach scores >= 90% on all 4 real-world cases", () => {
+  const c1 = alignReadAloud("It's 10 o'clock, Mr. Rao", "its ten oclock mister rao");
+  assert.ok(c1.accuracyPct >= 90, `Case 1 scored ${c1.accuracyPct}%`);
+
+  const c2 = alignReadAloud("कुएँ", "कुंए");
+  assert.ok(c2.accuracyPct >= 90, `Case 2 scored ${c2.accuracyPct}%`);
+
+  const c3 = alignReadAloud("దగ్గరకు", "దగ్గరికి");
+  assert.ok(c3.accuracyPct >= 90, `Case 3 scored ${c3.accuracyPct}%`);
+  assert.equal(c3.practiceWords.length, 0);
+
+  const c4 = alignReadAloud("తీసుకెళ్లింది", "తీసుకెళ్ళింది");
+  assert.ok(c4.accuracyPct >= 90, `Case 4 scored ${c4.accuracyPct}%`);
+  assert.equal(c4.practiceWords.length, 0);
+});
+
+test("T-fix 4: sample name map unifies Telugu lion name and strips Latin glosses in Indic answers", async () => {
+  const raw = "అడవిలో భసురక (Bhasuraka) మరియు భాసురకుడు, భాసురక ఉండేవారు.";
+  const cleaned = applySampleNameMap(raw, "sample-panchatantra", "te-IN");
+  assert.ok(!cleaned.includes("(Bhasuraka)"));
+  assert.ok(!cleaned.includes("భాసురకుడు"));
+  assert.ok(!cleaned.includes("భాసురక"));
+  assert.ok(cleaned.includes("భసురక"));
+  assert.equal(stripIndicLatinGlosses("चिमटा (tongs)", "hi-IN"), "चिमटा");
+
+  const { readFileSync } = await import("node:fs");
+  const bundle = JSON.parse(readFileSync("public/cache/samples.json", "utf8"));
+  const panchaAnswers = Object.values(bundle.samples["sample-panchatantra"].answers);
+  for (const ans of panchaAnswers) {
+    if (ans.languageId === "te-IN") {
+      assert.ok(!ans.replyText.includes("భాసురక"), "Found variant భాసురక in cached te-IN");
+      assert.ok(!ans.replyText.includes("భాసురకుడు"), "Found variant భాసురకుడు in cached te-IN");
+      assert.ok(!ans.replyText.includes("బిసూర్క"), "Found variant బిసూర్క in cached te-IN");
+      assert.ok(!/\([A-Za-z]{3,}\)/.test(ans.replyText), "Found Latin gloss in cached te-IN");
+    }
+    if (ans.languageId === "hi-IN") {
+      assert.ok(!ans.replyText.includes("भासुरक"), "Found variant भासुरक in cached hi-IN");
+    }
+  }
+});
+
+test("T-fix 5: empty state, FAQ order, Got it translate toggle, and How it sounds label", async () => {
+  const { readFileSync } = await import("node:fs");
+  const composer = readFileSync("components/OmniComposer.tsx", "utf8");
+  const faq = readFileSync("components/FaqAccordion.tsx", "utf8");
+  const receipt = readFileSync("components/ReadingReceiptCard.tsx", "utf8");
+  const whatIRead = readFileSync("components/WhatIReadPanel.tsx", "utf8");
+
+  assert.ok(composer.includes("Start with a book page or a sample"));
+  assert.ok(composer.includes("pre-cached book samples"));
+  assert.ok(faq.includes("page or plaque"));
+  assert.ok(receipt.includes("g.pageLine &&"));
+  assert.ok(whatIRead.includes("How it sounds ("));
 });
 

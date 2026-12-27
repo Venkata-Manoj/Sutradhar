@@ -11,7 +11,7 @@ function slugifyFaq(q: string): string {
 const FAQS = [
   {
     q: "Why the name Sutradhar?",
-    a: "In classical Sanskrit theatre, the Sutradhar (सूत्रधार) is the narrator who literally 'holds the threads' of a story and introduces each scene to the audience. Here, Sutradhar holds one shared thread of context from your plaque or page and narrates it through three voices: Acharya, Mitra and Kathakaar.",
+    a: "In classical Sanskrit theatre, the Sutradhar (सूत्रधार) is the narrator who literally 'holds the threads' of a story and introduces each scene to the audience. Here, Sutradhar holds one shared thread of context from your page or plaque and narrates it through three voices: Acharya, Mitra and Kathakaar.",
   },
   {
     q: "Is my photo stored?",

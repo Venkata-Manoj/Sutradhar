@@ -23,7 +23,10 @@ export function ShareCardModal({
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!payload) return;
+    if (!payload || payload.preparing) {
+      setReady(false);
+      return;
+    }
     setReady(false);
     setStatusMsg(null);
     const canvas = canvasRef.current;
@@ -240,8 +243,24 @@ export function ShareCardModal({
 
         <canvas
           ref={canvasRef}
-          className="aspect-[4/5] w-full rounded-[12px] border border-[var(--border-hairline)]"
+          className={`aspect-[4/5] w-full rounded-[12px] border border-[var(--border-hairline)] ${
+            payload.preparing ? "hidden" : ""
+          }`}
         />
+
+        {payload.preparing && (
+          <div
+            role="status"
+            className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-6 text-center"
+          >
+            <div className="skeleton-shimmer h-6 w-2/3 rounded" />
+            <div className="skeleton-shimmer h-4 w-4/5 rounded" />
+            <div className="skeleton-shimmer h-4 w-3/4 rounded" />
+            <p className="mt-2 text-xs font-medium text-[var(--ink-secondary)]">
+              Preparing card…
+            </p>
+          </div>
+        )}
 
         {statusMsg && (
           <p className="text-center text-xs font-medium text-[var(--leaf-text)]">{statusMsg}</p>

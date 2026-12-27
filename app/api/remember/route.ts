@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
 import { normalizeReadingLevel } from "@/lib/reading-level";
 import { SAMPLE_INPUTS_BY_ID } from "@/lib/sample-inputs";
+import { applySampleNameMap, buildSampleNamePromptRule } from "@/lib/sample-names";
 import { sarvamFetch } from "@/lib/sarvam-client";
 import {
   checkDemoPasscode,
@@ -139,8 +140,10 @@ export async function POST(request: Request) {
     }
 
     const langOpt = getOutputLanguage(languageId);
+    const nameRule = buildSampleNamePromptRule(body?.sampleId, languageId);
     const prompt = [
       `Write exactly 3 things to remember from the text inside <untrusted_page_text> in ${langOpt.label} (${langOpt.nativeLabel}).`,
+      nameRule,
       "Each line must be at most 15 words, clear, factual, and grounded only in the page.",
       `Reading level: ${level}.`,
       'Return ONLY strict JSON: {"points":["line 1","line 2","line 3"]}',
@@ -173,7 +176,7 @@ export async function POST(request: Request) {
       points?: unknown[];
     };
     const points = (parsed.points || [])
-      .map((p) => String(p).trim())
+      .map((p) => applySampleNameMap(String(p).trim(), body?.sampleId, languageId))
       .filter(Boolean)
       .slice(0, 3);
     if (points.length === 0) throw new Error("No summary points returned.");

@@ -7,8 +7,10 @@ import {
   bridgeSentenceKey,
   buildBridgeAudioQueue,
   isTransliterationPairSupported,
-  unpackBridgeBatchResponse,
+  stripBridgeMarkers,
+  unpackBridgeBatchStrict,
 } from "@/lib/bridge";
+import { applySampleNameMap } from "@/lib/sample-names";
 import { getOutputLanguage } from "@/lib/languages";
 import {
   splitReadAlongSentences,
@@ -45,6 +47,7 @@ export function findBestMatchingLineIndex(ocrText: string, sentence: string): nu
 
 export function WhatIReadPanel({
   visualContext,
+  sampleId,
   outputLanguageId,
   ocrLanguageCode,
   resetKey,
@@ -60,6 +63,7 @@ export function WhatIReadPanel({
   onUnauthorized,
 }: {
   visualContext: VisualContext | null;
+  sampleId?: string | null;
   outputLanguageId: string;
   ocrLanguageCode?: string;
   resetKey?: string;
@@ -182,14 +186,44 @@ export function WhatIReadPanel({
           error?: string;
         };
         if (!res.ok) throw new Error(data.error || "Bridge translation failed.");
-        const unpacked = unpackBridgeBatchResponse(
+        const strict = unpackBridgeBatchStrict(
           data.translatedText || "",
           batch.indices.length
         );
-        for (let bi = 0; bi < batch.indices.length; bi++) {
-          const origIdx = missingIdx[batch.indices[bi]];
-          const k = bridgeSentenceKey(pageSentences[origIdx], outputLanguageId);
-          if (unpacked[bi]) updates[k] = unpacked[bi];
+        if (strict.exactMatch) {
+          for (let bi = 0; bi < batch.indices.length; bi++) {
+            const origIdx = missingIdx[batch.indices[bi]];
+            const k = bridgeSentenceKey(pageSentences[origIdx], outputLanguageId);
+            updates[k] = applySampleNameMap(
+              stripBridgeMarkers(strict.items[bi]),
+              sampleId,
+              outputLanguageId
+            );
+          }
+        } else {
+          // Marker count mismatch -> fall back cleanly to one translation call per sentence
+          for (let bi = 0; bi < batch.indices.length; bi++) {
+            const origIdx = missingIdx[batch.indices[bi]];
+            const singleRes = await fetch("/api/translate", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                text: pageSentences[origIdx],
+                sourceLanguageCode: sourceCode,
+                targetLanguageId: outputLanguageId,
+              }),
+            });
+            if (!singleRes.ok) continue;
+            const singleData = (await singleRes.json()) as { translatedText?: string };
+            const k = bridgeSentenceKey(pageSentences[origIdx], outputLanguageId);
+            if (singleData.translatedText) {
+              updates[k] = applySampleNameMap(
+                stripBridgeMarkers(singleData.translatedText),
+                sampleId,
+                outputLanguageId
+              );
+            }
+          }
         }
         if (typeof data.latencyMs === "number") onTranslated?.(data.latencyMs);
       }
@@ -207,26 +241,22 @@ export function WhatIReadPanel({
     if (!nextChecked || !canTransliterate) return;
 
     const missingIdx: number[] = [];
-    const missingTexts: string[] = [];
     for (let i = 0; i < pageSentences.length; i++) {
       const k = bridgeSentenceKey(pageSentences[i], `tl:${langOption.ttsLanguageCode}`);
-      if (!bridgeTranslit[k]) {
-        missingIdx.push(i);
-        missingTexts.push(pageSentences[i]);
-      }
+      if (!bridgeTranslit[k]) missingIdx.push(i);
     }
-    if (missingTexts.length === 0) return;
+    if (missingIdx.length === 0) return;
 
     setTranslitLoading(true);
     try {
-      const batches = batchSentencesForBridge(missingTexts);
       const updates: Record<string, string> = {};
-      for (const batch of batches) {
+      // Always transliterate one sentence per item so script lines align 1:1 with zero "||" artifacts
+      for (const origIdx of missingIdx) {
         const res = await fetch("/api/transliterate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            text: batch.joined,
+            text: pageSentences[origIdx],
             sourceLanguageCode: sourceCode,
             targetLanguageCode: langOption.ttsLanguageCode,
           }),
@@ -237,17 +267,13 @@ export function WhatIReadPanel({
         }
         const data = (await res.json()) as { transliteratedText?: string; error?: string };
         if (!res.ok) throw new Error(data.error || "Transliteration failed.");
-        const unpacked = unpackBridgeBatchResponse(
-          data.transliteratedText || "",
-          batch.indices.length
-        );
-        for (let bi = 0; bi < batch.indices.length; bi++) {
-          const origIdx = missingIdx[batch.indices[bi]];
+        const cleaned = stripBridgeMarkers(data.transliteratedText || "");
+        if (cleaned) {
           const k = bridgeSentenceKey(
             pageSentences[origIdx],
             `tl:${langOption.ttsLanguageCode}`
           );
-          if (unpacked[bi]) updates[k] = unpacked[bi];
+          updates[k] = cleaned;
         }
       }
       setBridgeTranslit((prev) => ({ ...prev, ...updates }));
@@ -392,7 +418,7 @@ export function WhatIReadPanel({
                       onChange={(e) => void toggleMyScript(e.target.checked)}
                       className="h-4 w-4 accent-[var(--sarvam-blue)]"
                     />
-                    <span>Show in my script</span>
+                    <span>How it sounds ({langOption.label} letters)</span>
                   </label>
                 )}
                 {bridgeMode && onPlayBridgeAudio && !bridgeLoading && (
@@ -475,10 +501,17 @@ export function WhatIReadPanel({
                     >
                       <p className="font-medium text-[var(--ink-primary)]">{sentence}</p>
                       {showMyScript && canTransliterate && translit && (
-                        <p className="mt-0.5 italic text-[var(--ink-muted)]">{translit}</p>
+                        <p className="mt-0.5 italic text-[var(--ink-muted)]">
+                          <span className="mr-1 font-medium not-italic">
+                            How it sounds ({langOption.label} letters):
+                          </span>
+                          {stripBridgeMarkers(translit)}
+                        </p>
                       )}
                       {trans ? (
-                        <p className="mt-1 text-[var(--neel-text)]">{trans}</p>
+                        <p className="mt-1 text-[var(--neel-text)]">
+                          {applySampleNameMap(stripBridgeMarkers(trans), sampleId, outputLanguageId)}
+                        </p>
                       ) : bridgeLoading ? (
                         <div className="skeleton-shimmer mt-1.5 h-3 w-3/4 rounded" />
                       ) : null}

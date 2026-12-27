@@ -1,6 +1,7 @@
 export interface ReceiptGotItItem {
   question: string;
   answer: string;
+  pageLine?: string;
   pageNumber?: number;
 }
 
@@ -101,7 +102,16 @@ export function buildReadingReceipt(params: {
     const chosenAnswer = typeof pickedIdx === "number" ? q.options[pickedIdx] || "" : "";
 
     if (pickedIdx === q.correctIndex) {
-      gotIt.push({ question: q.question, answer: correctAnswer, pageNumber: q.pageNumber });
+      const verifiedGotLine =
+        findExactPageLine(q.sourceLine, params.pageText) ||
+        findOptionLineOnPage(correctAnswer, params.pageText) ||
+        q.sourceLine.replace(/^\[p\.?\s*\d+\]\s*/i, "").trim();
+      gotIt.push({
+        question: q.question,
+        answer: correctAnswer,
+        pageLine: verifiedGotLine,
+        pageNumber: q.pageNumber,
+      });
       continue;
     }
 
