@@ -437,6 +437,7 @@ export function OmniComposer() {
   >(undefined);
   const tourTimerRef = useRef<number | null>(null);
   const startJudgeTourRef = useRef<(() => void) | null>(null);
+  const prefetchedPageTalkRef = useRef<Record<string, PageTalkTurn[]> | null>(null);
   const [teachBackOpen, setTeachBackOpen] = useState(false);
   const [readAloudOpen, setReadAloudOpen] = useState(false);
   const [familyCardOpen, setFamilyCardOpen] = useState(false);
@@ -1869,8 +1870,31 @@ export function OmniComposer() {
   async function handleStartPageTalk() {
     if (!visualContext?.ocrText?.trim()) return;
     setPageTalkOpen(true);
-    setPageTalkLoading(true);
     setPageTalkError(null);
+
+    // Serve pre-cached sample Page Talk scripts straight from static JSON (0 credits, instant)
+    if (activeSampleId) {
+      const cacheKey = `${activeSampleId}:${outputLanguageId}`;
+      try {
+        if (!prefetchedPageTalkRef.current) {
+          const staticRes = await fetch("/cache/page-talk.json");
+          if (staticRes.ok) {
+            prefetchedPageTalkRef.current = (await staticRes.json()) as Record<string, PageTalkTurn[]>;
+          }
+        }
+        const cachedTurns = prefetchedPageTalkRef.current?.[cacheKey];
+        if (cachedTurns?.length) {
+          setPageTalkTurns(cachedTurns);
+          setPageTalkCached(true);
+          setPageTalkLoading(false);
+          return;
+        }
+      } catch {
+        // fall through to API only when static cache is missing
+      }
+    }
+
+    setPageTalkLoading(true);
     try {
       const res = await fetch("/api/page-talk", {
         method: "POST",
@@ -2034,6 +2058,17 @@ export function OmniComposer() {
     if (nextStep === 0) {
       selectGuideMode("book");
       setQuizInitialSelected(undefined);
+      // Prefetch static Page Talk bundle immediately so tour step 3 opens instantly (0 credits)
+      if (!prefetchedPageTalkRef.current) {
+        void fetch("/cache/page-talk.json")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((bundle: Record<string, PageTalkTurn[]> | null) => {
+            if (bundle) prefetchedPageTalkRef.current = bundle;
+          })
+          .catch(() => {
+            // retried on step 3 if needed
+          });
+      }
       applySample(idgah, {
         autoAsk: true,
         overrideLang: "en-IN",
@@ -2076,12 +2111,20 @@ export function OmniComposer() {
       setTourStep(2);
       setReadAlongState(null);
       setPageTalkOpen(true);
-      setPageTalkLoading(true);
       setPageTalkError(null);
+      const preloaded = prefetchedPageTalkRef.current?.["sample-premchand:en-IN"];
+      if (preloaded?.length) {
+        setPageTalkTurns(preloaded);
+        setPageTalkCached(true);
+        setPageTalkLoading(false);
+        return;
+      }
+      setPageTalkLoading(true);
       try {
         const res = await fetch("/cache/page-talk.json");
         if (!res.ok) throw new Error("Cached Page Talk could not be loaded.");
         const bundle = (await res.json()) as Record<string, PageTalkTurn[]>;
+        prefetchedPageTalkRef.current = bundle;
         const cachedTurns = bundle["sample-premchand:en-IN"] || [];
         if (cachedTurns.length === 0) {
           throw new Error("Cached Page Talk script for Idgah was not found.");
