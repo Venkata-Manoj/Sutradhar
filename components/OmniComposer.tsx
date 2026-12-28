@@ -154,6 +154,10 @@ import {
 } from "@/lib/review-deck";
 import { shuffleQuizOptions } from "@/lib/quiz-source";
 import {
+  applyWordMatchToDeck,
+  IDGAH_STARTER_WORDS,
+} from "@/lib/word-game";
+import {
   buildWordCacheKey,
   buildWordReviewQuestion,
   normalizeSelectedPhrase,
@@ -4912,6 +4916,32 @@ export function OmniComposer() {
           onSpeakWord={handleSpeakWord}
           onAddWordToReview={handleAddWordToReview}
           onRemoveWord={handleRemoveWord}
+          onWordGameMatch={(word, isCorrect) => {
+            setReviewDeck((prev) => {
+              const next = applyWordMatchToDeck(prev, word, isCorrect);
+              try {
+                window.localStorage.setItem(REVIEW_DECK_KEY, JSON.stringify(next));
+              } catch {
+                // ignore storage quota errors
+              }
+              return next;
+            });
+          }}
+          onLoadStarterWords={() => {
+            setSavedWords((prev) => {
+              let next = [...prev];
+              for (const sw of IDGAH_STARTER_WORDS) {
+                next = upsertSavedWord(next, sw);
+              }
+              try {
+                window.localStorage.setItem(SAVED_WORDS_KEY, JSON.stringify(next));
+              } catch {
+                // ignore storage quota errors
+              }
+              return next;
+            });
+            showToast("Loaded 5 starter words from Idgah.");
+          }}
           onClearTrail={handleClearTrail}
         />
       )}

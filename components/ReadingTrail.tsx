@@ -1,12 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { rankBySimilarity, SHELF_VECTORS_STORAGE_KEY } from "@/lib/embeddings";
 import { getOutputLanguage } from "@/lib/languages";
 import { getReadingLevelLabel } from "@/lib/reading-level";
 import { summarizeSourceReviewStatus, type ReviewCard } from "@/lib/review-deck";
 import type { SavedWord } from "@/lib/word-help";
 import { VolumeIcon } from "./Icons";
+
+const WordBankGame = dynamic(
+  () => import("./WordBankGame").then((m) => m.WordBankGame),
+  { ssr: false }
+);
 import {
   computeDayStreak,
   isOlderThanOneDay,
@@ -26,6 +32,8 @@ export function ReadingTrail({
   onSpeakWord,
   onAddWordToReview,
   onRemoveWord,
+  onWordGameMatch,
+  onLoadStarterWords,
   onClearTrail,
 }: {
   entries: ReadingTrailEntry[];
@@ -40,10 +48,13 @@ export function ReadingTrail({
   onSpeakWord?: (word: string, languageId: string) => void;
   onAddWordToReview?: (word: SavedWord) => void;
   onRemoveWord?: (wordId: string) => void;
+  onWordGameMatch?: (word: SavedWord, isCorrect: boolean) => void;
+  onLoadStarterWords?: () => void;
   onClearTrail: () => void;
 }) {
   const importRef = useRef<HTMLInputElement>(null);
   const [viewMode, setViewMode] = useState<"list" | "shelf">("list");
+  const [wordGameOpen, setWordGameOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [searchMatches, setSearchMatches] = useState<string[] | null>(null);
@@ -421,11 +432,31 @@ export function ReadingTrail({
         </div>
       )}
 
-      {visibleWords.length > 0 && (
+      {(visibleWords.length > 0 || (onWordGameMatch && onLoadStarterWords)) && (
         <div className="space-y-2 pt-2">
-          <h4 className="text-xs font-semibold text-[var(--ink-primary)]">
-            My words ({visibleWords.length})
-          </h4>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-semibold text-[var(--ink-primary)]">
+              My words ({visibleWords.length})
+            </h4>
+            {onWordGameMatch && onLoadStarterWords && (
+              <button
+                type="button"
+                onClick={() => setWordGameOpen((v) => !v)}
+                className="btn-sutra-secondary min-h-[30px] cursor-pointer rounded-full border-[var(--neel-border)] bg-[var(--neel-soft)] px-3 text-[11px] font-semibold text-[var(--neel-text)]"
+              >
+                {wordGameOpen ? "Hide game" : "Play"}
+              </button>
+            )}
+          </div>
+          {wordGameOpen && onWordGameMatch && onLoadStarterWords && (
+            <WordBankGame
+              savedWords={savedWords}
+              onMatchResult={onWordGameMatch}
+              onLoadStarterWords={onLoadStarterWords}
+              onClose={() => setWordGameOpen(false)}
+            />
+          )}
+          {visibleWords.length > 0 && (
           <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
             {visibleWords.map((w) => (
               <div
@@ -479,6 +510,7 @@ export function ReadingTrail({
               </div>
             ))}
           </div>
+          )}
         </div>
       )}
     </section>

@@ -174,6 +174,33 @@ textarea {
   touch-action: manipulation;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes confetti-fall {
+    0% {
+      transform: translateY(-10px) rotate(0deg);
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(260px) rotate(320deg);
+      opacity: 0;
+    }
+  }
+  .confetti-piece {
+    position: absolute;
+    top: 0;
+    width: 8px;
+    height: 12px;
+    border-radius: 2px;
+    animation: confetti-fall 1.4s ease-out forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti-piece {
+    display: none;
+  }
+}
+
 .below-fold {
   content-visibility: auto;
   contain-intrinsic-size: 1px 600px;

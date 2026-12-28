@@ -2664,4 +2664,30 @@ test("W3: challenge link round-trips, drops lines when over 2000 chars, and reje
   assert.equal(wrongSchema.ok, false);
 });
 
+// ---------------------------------------------------------------------------
+// 38. Phase W4 Regression Tests (Offline Word Bank game box moves)
+// ---------------------------------------------------------------------------
+
+import {
+  applyWordMatchToDeck,
+  IDGAH_STARTER_WORDS,
+  WORD_GAME_MIN_WORDS,
+} from "../lib/word-game.ts";
+
+test("W4: word bank game provides 5 Idgah starter words and moves review boxes up on match, back to 1 on miss", () => {
+  assert.equal(WORD_GAME_MIN_WORDS, 4);
+  assert.equal(IDGAH_STARTER_WORDS.length, 5);
+  const w = IDGAH_STARTER_WORDS[0];
+  let deck = [];
+  deck = applyWordMatchToDeck(deck, w, true, "2026-12-28T10:00:00.000Z");
+  assert.equal(deck.length, 1);
+  assert.equal(deck[0].box, 2);
+
+  deck = applyWordMatchToDeck(deck, w, true, "2026-12-29T10:00:00.000Z");
+  assert.equal(deck[0].box, 3);
+
+  deck = applyWordMatchToDeck(deck, w, false, "2026-12-30T10:00:00.000Z");
+  assert.equal(deck[0].box, 1);
+});
+
 
