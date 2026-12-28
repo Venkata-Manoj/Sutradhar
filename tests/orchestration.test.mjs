@@ -608,6 +608,7 @@ import {
 } from "../lib/pdf-chapter.ts";
 import {
   analyzeWavBuffer,
+  checkAudioForSilence,
   computeRmsLevel,
   isLowConfidenceTranscript,
   MIN_SPEECH_DURATION_MS,
@@ -2439,4 +2440,54 @@ test("V3: judge tour quiz uses Idgah with 3 pre-picked answers scoring 3/3 local
   assert.equal(receipt.missed.length, 0);
   assert.ok(receipt.gotIt[0].pageLine && receipt.gotIt[0].pageLine.length > 10);
 });
+
+// ---------------------------------------------------------------------------
+// 34. Phase W0 Regression Tests (Dictate / STT silence guard)
+// ---------------------------------------------------------------------------
+
+function makePcmWav(durationSec, amplitude = 0, sampleRate = 16000) {
+  const numSamples = Math.floor(durationSec * sampleRate);
+  const dataSize = numSamples * 2;
+  const buf = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buf);
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, dataSize, true);
+  for (let i = 0; i < numSamples; i++) {
+    const sample = Math.round(amplitude * Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 32767);
+    view.setInt16(44 + i * 2, sample, true);
+  }
+  return new Uint8Array(buf);
+}
+
+test("W0: silence guard rejects silent 2s WAV, short WAV, and tiny webm header without calling Sarvam", () => {
+  const silent2s = makePcmWav(2.0, 0);
+  const wav = analyzeWavBuffer(silent2s);
+  assert.ok(wav && wav.durationSec >= 1.9 && wav.rms < MIN_WAV_RMS);
+  const silentCheck = checkAudioForSilence(silent2s, "audio/wav");
+  assert.equal(silentCheck.noSpeech, true);
+
+  const shortLoud = makePcmWav(0.25, 0.3);
+  assert.equal(checkAudioForSilence(shortLoud, "audio/wav").noSpeech, true);
+
+  const speech2s = makePcmWav(2.0, 0.25);
+  assert.equal(checkAudioForSilence(speech2s, "audio/wav").noSpeech, false);
+
+  const tinyWebm = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 1, 2, 3]);
+  assert.equal(checkAudioForSilence(tinyWebm, "audio/webm").noSpeech, true);
+});
+
 

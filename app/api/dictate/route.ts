@@ -11,6 +11,7 @@ import {
   HOUR_MS,
   isAllowedOrigin,
 } from "@/lib/security";
+import { checkAudioForSilence } from "@/lib/talk-mode";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -20,6 +21,7 @@ const MAX_DICTATE_BYTES = 10 * 1024 * 1024; // 10 MB per docs.sarvam.ai/api-refe
 /**
  * Wraps Sarvam Dictate (`POST https://api.sarvam.ai/v2/dictate` — exact path, NO trailing slash).
  * Used for Teach it back voice answers <= 30s so names and keyterms are spelled right.
+ * Guards against silent/too-short clips locally before calling Sarvam to prevent hallucinations.
  * Returns both raw `transcript` and finished `text`.
  */
 export async function POST(request: Request) {
@@ -47,7 +49,7 @@ export async function POST(request: Request) {
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) {
       return NextResponse.json(
-        { error: "Provide a non-empty audio clip.", correlationId },
+        { error: "Didn't catch that. Try again.", noSpeech: true, correlationId },
         { status: 400 }
       );
     }
@@ -55,6 +57,19 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Audio clip exceeds the 10 MB limit.", correlationId },
         { status: 413 }
+      );
+    }
+
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const silenceCheck = checkAudioForSilence(bytes, file.type || "");
+    if (silenceCheck.noSpeech) {
+      return NextResponse.json(
+        {
+          noSpeech: true,
+          error: silenceCheck.reason || "Didn't catch that. Try again.",
+          correlationId,
+        },
+        { status: 200, headers: { "x-correlation-id": correlationId } }
       );
     }
 
@@ -91,7 +106,8 @@ export async function POST(request: Request) {
     });
 
     const outForm = new FormData();
-    outForm.append("file", file, file.name || "teach-back.webm");
+    const safeMime = file.type?.split(";")[0].toLowerCase() || "audio/webm";
+    outForm.append("file", new Blob([bytes], { type: safeMime }), file.name || "teach-back.webm");
     outForm.append("language_code", languageCode);
     outForm.append("mode", "transcribe");
     outForm.append("style", JSON.stringify({ preset: "clean" }));

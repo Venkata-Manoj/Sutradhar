@@ -104,7 +104,15 @@ export function TeachBackCard({
               }
               const res = await fetch("/api/dictate", { method: "POST", body: form });
               if (res.ok) {
-                const data = (await res.json()) as { transcript?: string; text?: string };
+                const data = (await res.json()) as {
+                  transcript?: string;
+                  text?: string;
+                  noSpeech?: boolean;
+                };
+                if (data.noSpeech) {
+                  setError("Didn't catch that. Try again.");
+                  return;
+                }
                 const cleaned = (data.text || data.transcript || "").trim();
                 const raw = (data.transcript || cleaned).trim();
                 if (cleaned) {
@@ -112,6 +120,8 @@ export function TeachBackCard({
                   setText((prev) => (prev.trim() ? `${prev.trim()} ${cleaned}` : cleaned));
                   return;
                 }
+                setError("Didn't catch that. Try again.");
+                return;
               }
             }
 
@@ -121,14 +131,18 @@ export function TeachBackCard({
             form.append("currentLanguage", ttsLanguageCode);
             form.append("mode", languageId === "hinglish" || languageId === "tenglish" ? "codemix" : "transcribe");
             const res = await fetch("/api/stt", { method: "POST", body: form });
-            const data = (await res.json()) as { transcript?: string; error?: string };
+            const data = (await res.json()) as { transcript?: string; noSpeech?: boolean; error?: string };
+            if (data.noSpeech) {
+              setError("Didn't catch that. Try again.");
+              return;
+            }
             if (!res.ok) throw new Error(data.error || "Could not transcribe.");
             if (data.transcript?.trim()) {
               const tr = data.transcript.trim();
               setDictateMeta({ raw: tr, cleaned: tr, via: "Saaras" });
               setText((prev) => (prev.trim() ? `${prev.trim()} ${tr}` : tr));
             } else {
-              setError("No speech heard. You can try again or type your explanation.");
+              setError("Didn't catch that. Try again.");
             }
           } catch (err) {
             setError(err instanceof Error ? err.message : "Voice input failed.");

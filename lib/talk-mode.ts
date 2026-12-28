@@ -30,6 +30,7 @@ export const SILENCE_RMS_THRESHOLD = 0.018;
 export const MIN_SPEECH_DURATION_MS = 400;
 export const MIN_WAV_DURATION_SEC = 0.5;
 export const MIN_WAV_RMS = 0.008;
+export const MIN_COMPRESSED_AUDIO_BYTES = 4000;
 export const MAX_EMPTY_CONVERSATION_TURNS = 2;
 
 export function transitionTalkState(state: TalkState, event: TalkEvent): TalkState {
@@ -194,4 +195,64 @@ export function isLowConfidenceTranscript(params: {
     return false;
   }
   return detected !== current;
+}
+
+/**
+ * Checks raw audio bytes before calling Sarvam Dictate or Saaras.
+ * Rejects short or silent WAV clips via RMS/duration, and tiny webm/ogg clips
+ * that carry only container headers with no usable speech.
+ */
+export function checkAudioForSilence(
+  bytes: Uint8Array,
+  mime = ""
+): { noSpeech: boolean; reason?: string; wavInfo: WavAnalysis | null } {
+  const wavInfo = analyzeWavBuffer(bytes);
+  if (wavInfo) {
+    if (wavInfo.durationSec < MIN_WAV_DURATION_SEC) {
+      return {
+        noSpeech: true,
+        reason: "Didn't catch that. Recording was shorter than half a second. Try again.",
+        wavInfo,
+      };
+    }
+    if (wavInfo.rms < MIN_WAV_RMS) {
+      return {
+        noSpeech: true,
+        reason: "Didn't catch that. Try again.",
+        wavInfo,
+      };
+    }
+    return { noSpeech: false, wavInfo };
+  }
+
+  const normMime = (mime || "").split(";")[0].trim().toLowerCase();
+  const isWebmMagic =
+    bytes.byteLength >= 4 &&
+    bytes[0] === 0x1a &&
+    bytes[1] === 0x45 &&
+    bytes[2] === 0xdf &&
+    bytes[3] === 0xa3;
+  const isOggMagic =
+    bytes.byteLength >= 4 &&
+    bytes[0] === 0x4f &&
+    bytes[1] === 0x67 &&
+    bytes[2] === 0x67 &&
+    bytes[3] === 0x53;
+
+  if (
+    (normMime === "audio/webm" ||
+      normMime === "video/webm" ||
+      normMime === "audio/ogg" ||
+      isWebmMagic ||
+      isOggMagic) &&
+    bytes.byteLength < MIN_COMPRESSED_AUDIO_BYTES
+  ) {
+    return {
+      noSpeech: true,
+      reason: "Didn't catch that. Try again.",
+      wavInfo: null,
+    };
+  }
+
+  return { noSpeech: false, wavInfo: null };
 }

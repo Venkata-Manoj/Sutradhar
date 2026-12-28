@@ -9,10 +9,8 @@ import {
   HOUR_MS,
 } from "@/lib/security";
 import {
-  analyzeWavBuffer,
+  checkAudioForSilence,
   isLowConfidenceTranscript,
-  MIN_WAV_DURATION_SEC,
-  MIN_WAV_RMS,
 } from "@/lib/talk-mode";
 
 export const runtime = "nodejs";
@@ -79,29 +77,17 @@ export async function POST(request: Request) {
 
     const bytes = new Uint8Array(await file.arrayBuffer());
 
-    // Guard WAV uploads against ultra-short or silent clips before calling Saaras
-    const wavInfo = analyzeWavBuffer(bytes);
-    if (wavInfo) {
-      if (wavInfo.durationSec < MIN_WAV_DURATION_SEC) {
-        return NextResponse.json(
-          {
-            error: "No speech heard. Recording was shorter than half a second.",
-            noSpeech: true,
-            correlationId,
-          },
-          { status: 400, headers: { "x-correlation-id": correlationId } }
-        );
-      }
-      if (wavInfo.rms < MIN_WAV_RMS) {
-        return NextResponse.json(
-          {
-            error: "No speech heard. Try speaking closer to the mic.",
-            noSpeech: true,
-            correlationId,
-          },
-          { status: 400, headers: { "x-correlation-id": correlationId } }
-        );
-      }
+    // Guard WAV and tiny webm/ogg uploads against ultra-short or silent clips before calling Saaras
+    const silenceCheck = checkAudioForSilence(bytes, mime);
+    if (silenceCheck.noSpeech) {
+      return NextResponse.json(
+        {
+          error: silenceCheck.reason || "Didn't catch that. Try again.",
+          noSpeech: true,
+          correlationId,
+        },
+        { status: 400, headers: { "x-correlation-id": correlationId } }
+      );
     }
 
     const safeMime = mime && mime.startsWith("audio/") ? mime : "audio/webm";
