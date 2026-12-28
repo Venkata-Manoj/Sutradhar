@@ -1,12 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { IDGAH_TOUR_QUIZ } from "@/lib/judge-tour";
 import { getOutputLanguage } from "@/lib/languages";
 import {
   capListenAnswerSentences,
   getListenStrings,
   mapListenShortcutKey,
+  matchVoiceQuizOption,
   parseListenSearchParams,
 } from "@/lib/listen-mode";
 import { splitReadAlongSentences } from "@/lib/read-along";
@@ -18,8 +21,21 @@ import {
   SILENCE_RMS_THRESHOLD,
   SILENCE_TIMEOUT_MS,
 } from "@/lib/talk-mode";
+import type { ReadingBuddyStatusConfig } from "./ReadingBuddyCard";
+
+const ReadingBuddyCard = dynamic(
+  () => import("./ReadingBuddyCard").then((m) => m.ReadingBuddyCard),
+  { ssr: false }
+);
 
 const POS_KEY_PREFIX = "sutradhar_listen_pos_";
+
+interface ListenQuizQuestion {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  sourceLine: string;
+}
 
 type ListenPhase =
   | "loading"
@@ -30,7 +46,10 @@ type ListenPhase =
   | "synthesizing"
   | "listening"
   | "transcribing"
-  | "thinking";
+  | "thinking"
+  | "quiz_loading"
+  | "quiz_speaking"
+  | "quiz_listening";
 
 export function ListenModeClient() {
   const searchParams = useSearchParams();
@@ -49,10 +68,18 @@ export function ListenModeClient() {
 
   const [phase, setPhase] = useState<ListenPhase>("loading");
   const [title, setTitle] = useState("");
+  const [pageText, setPageText] = useState("");
   const [sentences, setSentences] = useState<string[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [statusMsg, setStatusMsg] = useState("Loading listening page…");
   const [introSpoken, setIntroSpoken] = useState(false);
+
+  // Voice quiz state (L4)
+  const [quizQs, setQuizQs] = useState<ListenQuizQuestion[]>([]);
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizScore, setQuizScore] = useState(0);
+  const [buddyConfig, setBuddyConfig] = useState<ReadingBuddyStatusConfig | null>(null);
+  const [buddyOpen, setBuddyOpen] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -60,6 +87,9 @@ export function ListenModeClient() {
   const currentIdxRef = useRef(0);
   const phaseRef = useRef<ListenPhase>("loading");
   const sentencesRef = useRef<string[]>([]);
+  const quizQsRef = useRef<ListenQuizQuestion[]>([]);
+  const quizIdxRef = useRef(0);
+  const quizScoreRef = useRef(0);
 
   // Mic / silence detection refs (shared constants with Talk mode)
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -72,7 +102,7 @@ export function ListenModeClient() {
   const heardSpeechRef = useRef(false);
   const speechMsRef = useRef(0);
   const lastFrameMsRef = useRef(0);
-  const recordIntentRef = useRef<"ask" | null>(null);
+  const recordIntentRef = useRef<"ask" | "quiz" | null>(null);
 
   useEffect(() => {
     currentIdxRef.current = currentIdx;
@@ -83,6 +113,15 @@ export function ListenModeClient() {
   useEffect(() => {
     sentencesRef.current = sentences;
   }, [sentences]);
+  useEffect(() => {
+    quizQsRef.current = quizQs;
+  }, [quizQs]);
+  useEffect(() => {
+    quizIdxRef.current = quizIdx;
+  }, [quizIdx]);
+  useEffect(() => {
+    quizScoreRef.current = quizScore;
+  }, [quizScore]);
 
   const stopAudio = useCallback(() => {
     playingSeqRef.current += 1;
@@ -178,24 +217,23 @@ export function ListenModeClient() {
   );
 
   const speakLines = useCallback(
-    async (lines: string[]) => {
+    async (lines: string[], targetPhase: ListenPhase = "synthesizing"): Promise<boolean> => {
       stopAudio();
       const mySeq = playingSeqRef.current;
       try {
         for (const line of lines) {
-          if (mySeq !== playingSeqRef.current) return;
+          if (mySeq !== playingSeqRef.current) return false;
           if (!line.trim()) continue;
-          setPhase("synthesizing");
+          setPhase(targetPhase);
           const ok = await speakOne(line, mySeq);
-          if (!ok || mySeq !== playingSeqRef.current) return;
+          if (!ok || mySeq !== playingSeqRef.current) return false;
         }
-        if (mySeq === playingSeqRef.current) {
-          setPhase("ready");
-        }
+        return mySeq === playingSeqRef.current;
       } catch (err) {
-        if (mySeq !== playingSeqRef.current) return;
+        if (mySeq !== playingSeqRef.current) return false;
         setPhase("paused");
         announce(err instanceof Error ? err.message : "Could not play audio.");
+        return false;
       }
     },
     [announce, speakOne, stopAudio]
@@ -218,7 +256,9 @@ export function ListenModeClient() {
       const list = sentencesRef.current;
       if (list.length === 0) return;
       cancelledRecRef.current = true;
-      recorderRef.current?.stop();
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        recorderRef.current.stop();
+      }
       cleanupMic();
       stopAudio();
       const mySeq = playingSeqRef.current;
@@ -326,22 +366,139 @@ export function ListenModeClient() {
           }
         }
         const shortReply = capListenAnswerSentences(replyText, 3);
-        if (!shortReply) {
-          throw new Error("Could not build an answer from the page.");
-        }
+        if (!shortReply) throw new Error("Could not build an answer from the page.");
         announce(`Answer ready. ${shortReply}`);
-        await speakLines([shortReply, strings.askEnd]);
+        const done = await speakLines([shortReply, strings.askEnd]);
+        if (done) setPhase("ready");
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Could not answer right now.";
         announce(msg);
-        await speakLines([msg, strings.askEnd]);
+        const done = await speakLines([msg, strings.askEnd]);
+        if (done) setPhase("ready");
       }
     },
     [announce, parsed.languageId, parsed.level, parsed.sourceId, speakLines, strings.askEnd]
   );
 
-  const handleStopAndTranscribe = useCallback(
-    async (blob: Blob) => {
+  const startRecording = useCallback(
+    async (intent: "ask" | "quiz") => {
+      if (phaseRef.current === "expired" || phaseRef.current === "loading") return;
+      stopAudio();
+      cancelledRecRef.current = false;
+      heardSpeechRef.current = false;
+      speechMsRef.current = 0;
+      chunksRef.current = [];
+      recordIntentRef.current = intent;
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaStreamRef.current = stream;
+        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : "";
+        const recorder = mimeType
+          ? new MediaRecorder(stream, { mimeType })
+          : new MediaRecorder(stream);
+        recorderRef.current = recorder;
+
+        recorder.ondataavailable = (evt) => {
+          if (evt.data.size > 0) chunksRef.current.push(evt.data);
+        };
+        recorder.onstop = () => {
+          const wasCancelled = cancelledRecRef.current;
+          const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+          cleanupMic();
+          if (!wasCancelled) {
+            void onRecordingCompleteRef.current(blob, intent);
+          }
+        };
+
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          audioCtxRef.current = ctx;
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 1024;
+          source.connect(analyser);
+          const samples = new Float32Array(analyser.fftSize);
+          let silenceStart = 0;
+          lastFrameMsRef.current = performance.now();
+
+          const loop = () => {
+            if (phaseRef.current !== "listening" && phaseRef.current !== "quiz_listening") return;
+            const now = performance.now();
+            const dt = now - lastFrameMsRef.current;
+            lastFrameMsRef.current = now;
+            analyser.getFloatTimeDomainData(samples);
+            const rms = computeRmsLevel(samples);
+            if (rms >= SILENCE_RMS_THRESHOLD) {
+              heardSpeechRef.current = true;
+              speechMsRef.current += dt;
+              silenceStart = 0;
+            } else if (heardSpeechRef.current) {
+              if (!silenceStart) silenceStart = now;
+              if (now - silenceStart >= SILENCE_TIMEOUT_MS) {
+                recorderRef.current?.stop();
+                return;
+              }
+            }
+            rafRef.current = window.requestAnimationFrame(loop);
+          };
+          rafRef.current = window.requestAnimationFrame(loop);
+        }
+
+        recorder.start();
+        setPhase(intent === "quiz" ? "quiz_listening" : "listening");
+        announce(
+          intent === "quiz"
+            ? "Listening for your answer. Say the option number or words."
+            : "Listening. Speak your question, or tap Ask again to stop."
+        );
+        maxTimerRef.current = window.setTimeout(() => {
+          if (recorderRef.current && recorderRef.current.state !== "inactive") {
+            recorderRef.current.stop();
+          }
+        }, MAX_TALK_DURATION_MS);
+      } catch {
+        cleanupMic();
+        setPhase("ready");
+        const msg = "Microphone is off. Allow it in your browser and try again.";
+        announce(msg);
+        await speakLines([msg]);
+      }
+    },
+    [announce, cleanupMic, speakLines, stopAudio]
+  );
+
+  const askQuizQuestion = useCallback(
+    async (qs: ListenQuizQuestion[], index: number) => {
+      if (index >= qs.length) {
+        const finalMsg = `${strings.scorePrefix} ${quizScoreRef.current} out of ${qs.length}. Tap Play to keep listening, or Quiz me to try again.`;
+        announce(finalMsg);
+        const ok = await speakLines([finalMsg], "quiz_speaking");
+        if (ok) setPhase("ready");
+        return;
+      }
+      const q = qs[index];
+      setQuizIdx(index);
+      const optionSpoken = q.options
+        .map((opt, oi) => `${strings.optionWord} ${oi + 1}, ${opt}`)
+        .join(". ");
+      const prompt = `Question ${index + 1} of ${qs.length}. ${q.question} ${optionSpoken}. Say your answer.`;
+      announce(`Question ${index + 1} of ${qs.length}: ${q.question}`);
+      const ok = await speakLines([prompt], "quiz_speaking");
+      if (ok) {
+        await startRecording("quiz");
+      }
+    },
+    [announce, speakLines, startRecording, strings.optionWord, strings.scorePrefix]
+  );
+
+  const onRecordingComplete = useCallback(
+    async (blob: Blob, intent: "ask" | "quiz") => {
       if (!heardSpeechRef.current || speechMsRef.current < MIN_SPEECH_DURATION_MS) {
         setPhase("ready");
         announce(strings.noSpeech);
@@ -349,10 +506,10 @@ export function ListenModeClient() {
         return;
       }
       setPhase("transcribing");
-      announce("Listening stopped. Understanding your question.");
+      announce("Understanding your voice…");
       try {
         const form = new FormData();
-        form.append("audio", blob, "question.webm");
+        form.append("audio", blob, "voice.webm");
         form.append("languageCode", langOpt.ttsLanguageCode);
         const sttRes = await fetch("/api/stt", { method: "POST", body: form });
         const sttData = (await sttRes.json()) as {
@@ -360,9 +517,7 @@ export function ListenModeClient() {
           noSpeech?: boolean;
           error?: string;
         };
-        if (!sttRes.ok) {
-          throw new Error(sttData.error || "Could not understand audio.");
-        }
+        if (!sttRes.ok) throw new Error(sttData.error || "Could not understand audio.");
         const transcript = (sttData.transcript || "").trim();
         if (sttData.noSpeech || !transcript) {
           setPhase("ready");
@@ -370,8 +525,28 @@ export function ListenModeClient() {
           await speakLines([strings.noSpeech]);
           return;
         }
-        if (recordIntentRef.current === "ask") {
+        if (intent === "ask") {
           await answerVoiceQuestion(transcript);
+          return;
+        }
+        // Quiz voice answer grading (13-language option number + fuzzy option text)
+        const qs = quizQsRef.current;
+        const idx = quizIdxRef.current;
+        const q = qs[idx];
+        if (!q) return;
+        const picked = matchVoiceQuizOption(transcript, q.options);
+        const isCorrect = picked === q.correctIndex;
+        const nextScore = quizScoreRef.current + (isCorrect ? 1 : 0);
+        setQuizScore(nextScore);
+        quizScoreRef.current = nextScore;
+        const feedback = isCorrect
+          ? `${strings.rightPrefix} ${q.options[q.correctIndex]}.`
+          : `${strings.wrongPrefix} ${q.options[q.correctIndex]}.`;
+        const lineNote = q.sourceLine ? ` From the page: ${q.sourceLine}` : "";
+        announce(`${feedback}${lineNote}`);
+        const ok = await speakLines([`${feedback}${lineNote}`], "quiz_speaking");
+        if (ok) {
+          await askQuizQuestion(qs, idx + 1);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Could not understand audio.";
@@ -380,104 +555,82 @@ export function ListenModeClient() {
         await speakLines([msg]);
       }
     },
-    [announce, answerVoiceQuestion, langOpt.ttsLanguageCode, speakLines, strings.noSpeech]
+    [announce, answerVoiceQuestion, askQuizQuestion, langOpt.ttsLanguageCode, speakLines, strings.noSpeech, strings.rightPrefix, strings.wrongPrefix]
   );
 
-  const startVoiceAsk = useCallback(async () => {
-    if (phaseRef.current === "expired" || phaseRef.current === "loading") return;
+  const onRecordingCompleteRef = useRef(onRecordingComplete);
+  useEffect(() => {
+    onRecordingCompleteRef.current = onRecordingComplete;
+  }, [onRecordingComplete]);
+
+  const startVoiceAsk = useCallback(() => {
     if (phaseRef.current === "listening") {
       recorderRef.current?.stop();
       return;
     }
+    void startRecording("ask");
+  }, [startRecording]);
+
+  const startVoiceQuiz = useCallback(async () => {
+    if (phaseRef.current === "expired" || phaseRef.current === "loading") return;
+    if (phaseRef.current === "quiz_listening") {
+      recorderRef.current?.stop();
+      return;
+    }
     stopAudio();
-    cancelledRecRef.current = false;
-    heardSpeechRef.current = false;
-    speechMsRef.current = 0;
-    chunksRef.current = [];
-    recordIntentRef.current = "ask";
-
+    setPhase("quiz_loading");
+    setQuizScore(0);
+    quizScoreRef.current = 0;
+    setQuizIdx(0);
+    announce("Building 3 quiz questions…");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaStreamRef.current = stream;
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-        ? "audio/webm;codecs=opus"
-        : "";
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
-      recorderRef.current = recorder;
+      const sourceId = parsed.sourceId || "";
+      const isSample = sourceId.startsWith("sample_");
+      const sampleId = isSample ? sourceId.slice("sample_".length) : undefined;
+      let loadedQs: ListenQuizQuestion[] = [];
 
-      recorder.ondataavailable = (evt) => {
-        if (evt.data.size > 0) chunksRef.current.push(evt.data);
-      };
-      recorder.onstop = () => {
-        const wasCancelled = cancelledRecRef.current;
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
-        cleanupMic();
-        if (!wasCancelled) {
-          void handleStopAndTranscribe(blob);
+      if (sampleId === "sample-premchand" && parsed.languageId === "en-IN") {
+        loadedQs = IDGAH_TOUR_QUIZ.slice(0, 3);
+      } else {
+        const res = await fetch("/api/quiz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            languageId: parsed.languageId,
+            activeSourceHash: isSample ? undefined : sourceId,
+            sampleId,
+            questionCount: 3,
+            readingLevel: parsed.level,
+          }),
+        });
+        const data = (await res.json()) as { questions?: ListenQuizQuestion[]; error?: string };
+        if (!res.ok || !data.questions?.length) {
+          throw new Error(data.error || "Could not build quiz questions right now.");
         }
-      };
-
-      // Silence detector using Talk mode RMS threshold and 1.5s timeout
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        audioCtxRef.current = ctx;
-        const source = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 1024;
-        source.connect(analyser);
-        const samples = new Float32Array(analyser.fftSize);
-        let silenceStart = 0;
-        lastFrameMsRef.current = performance.now();
-
-        const loop = () => {
-          if (phaseRef.current !== "listening") return;
-          const now = performance.now();
-          const dt = now - lastFrameMsRef.current;
-          lastFrameMsRef.current = now;
-          analyser.getFloatTimeDomainData(samples);
-          const rms = computeRmsLevel(samples);
-          if (rms >= SILENCE_RMS_THRESHOLD) {
-            heardSpeechRef.current = true;
-            speechMsRef.current += dt;
-            silenceStart = 0;
-          } else if (heardSpeechRef.current) {
-            if (!silenceStart) silenceStart = now;
-            if (now - silenceStart >= SILENCE_TIMEOUT_MS) {
-              recorderRef.current?.stop();
-              return;
-            }
-          }
-          rafRef.current = window.requestAnimationFrame(loop);
-        };
-        rafRef.current = window.requestAnimationFrame(loop);
+        loadedQs = data.questions.slice(0, 3);
       }
-
-      recorder.start();
-      setPhase("listening");
-      announce("Listening. Speak your question, or tap Ask again to stop.");
-      maxTimerRef.current = window.setTimeout(() => {
-        if (recorderRef.current && recorderRef.current.state !== "inactive") {
-          recorderRef.current.stop();
-        }
-      }, MAX_TALK_DURATION_MS);
-    } catch {
-      cleanupMic();
+      setQuizQs(loadedQs);
+      quizQsRef.current = loadedQs;
+      await askQuizQuestion(loadedQs, 0);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not build quiz questions right now.";
       setPhase("ready");
-      const msg = "Microphone is off. Allow it in your browser and try again.";
       announce(msg);
       await speakLines([msg]);
     }
-  }, [announce, cleanupMic, handleStopAndTranscribe, speakLines, stopAudio]);
+  }, [announce, askQuizQuestion, parsed.languageId, parsed.level, parsed.sourceId, speakLines, stopAudio]);
 
-  // Load source text (offline-ready for curated book samples)
+  // Load source text + optional Reading Buddy availability check
   useEffect(() => {
     let active = true;
     stopAudio();
+
+    void fetch("/api/voice-agent/status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: ReadingBuddyStatusConfig | null) => {
+        if (active && d?.configured) setBuddyConfig(d);
+      })
+      .catch(() => {});
 
     const sourceId = parsed.sourceId;
     if (!sourceId) {
@@ -494,6 +647,7 @@ export function ListenModeClient() {
           const match = SAMPLE_INPUTS.find((s) => s.id === rawId);
           if (!match) return false;
           setTitle(match.title);
+          setPageText(match.text);
           const sents = splitReadAlongSentences(match.text);
           setSentences(sents);
           const saved = Number(window.localStorage.getItem(`${POS_KEY_PREFIX}${sourceId}`) || "0");
@@ -526,6 +680,7 @@ export function ListenModeClient() {
           return;
         }
         setTitle(data.title || "Reading page");
+        setPageText(data.text);
         const sents = splitReadAlongSentences(data.text);
         setSentences(sents);
         try {
@@ -543,6 +698,7 @@ export function ListenModeClient() {
           const match = SAMPLE_INPUTS.find((s) => s.id === rawId);
           if (match) {
             setTitle(match.title);
+            setPageText(match.text);
             setSentences(splitReadAlongSentences(match.text));
             setPhase("ready");
             announce(`${match.title}. ${strings.guideIntro}`);
@@ -576,7 +732,7 @@ export function ListenModeClient() {
     }
   }, [introSpoken, phase, speakOne, strings.expired, strings.guideIntro, strings.photoDisclaimer, title]);
 
-  // Keyboard shortcuts: Space = Play/Pause, A = Ask, R = Repeat, Esc = Stop
+  // Keyboard shortcuts: Space = Play/Pause, A = Ask, Q = Quiz, R = Repeat, Esc = Stop
   useEffect(() => {
     const onKeyDown = (evt: KeyboardEvent) => {
       const target = evt.target as HTMLElement | null;
@@ -587,7 +743,10 @@ export function ListenModeClient() {
         handleTogglePlay();
       } else if (action === "ask") {
         evt.preventDefault();
-        void startVoiceAsk();
+        startVoiceAsk();
+      } else if (action === "quiz") {
+        evt.preventDefault();
+        void startVoiceQuiz();
       } else if (action === "repeat") {
         evt.preventDefault();
         handleRepeat();
@@ -598,7 +757,7 @@ export function ListenModeClient() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleRepeat, handleStop, handleTogglePlay, startVoiceAsk]);
+  }, [handleRepeat, handleStop, handleTogglePlay, startVoiceAsk, startVoiceQuiz]);
 
   if (phase === "expired") {
     return (
@@ -615,6 +774,8 @@ export function ListenModeClient() {
 
   const isReading = phase === "playing" || phase === "synthesizing";
   const isListening = phase === "listening";
+  const isQuizBusy =
+    phase === "quiz_loading" || phase === "quiz_speaking" || phase === "quiz_listening";
 
   return (
     <main className="flex min-h-dvh flex-col bg-black text-white">
@@ -656,7 +817,7 @@ export function ListenModeClient() {
 
         <button
           type="button"
-          onClick={() => void startVoiceAsk()}
+          onClick={startVoiceAsk}
           aria-pressed={isListening}
           aria-label={isListening ? "Stop recording your question" : "Ask a question by voice"}
           className={`flex min-h-[120px] w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-4 border-white px-6 py-8 text-center text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${
@@ -673,18 +834,63 @@ export function ListenModeClient() {
 
         <button
           type="button"
-          disabled
-          aria-label="Quiz me by voice"
-          className="flex min-h-[120px] w-full flex-col items-center justify-center rounded-2xl border-4 border-white bg-amber-800 px-6 py-8 text-center text-white opacity-95 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+          onClick={() => void startVoiceQuiz()}
+          aria-pressed={isQuizBusy}
+          aria-label={
+            phase === "quiz_listening"
+              ? "Stop answering quiz question"
+              : "Quiz me by voice"
+          }
+          className={`flex min-h-[120px] w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-4 border-white px-6 py-8 text-center text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${
+            phase === "quiz_listening" ? "bg-red-800" : "bg-amber-800"
+          }`}
         >
           <span className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Quiz me
+            {phase === "quiz_loading"
+              ? "Building quiz…"
+              : phase === "quiz_listening"
+                ? "Listening…"
+                : "Quiz me"}
           </span>
           <span className="mt-2 text-lg font-medium text-amber-100">
-            3 questions by voice
+            {quizQs.length > 0 && isQuizBusy
+              ? `Question ${quizIdx + 1} of ${quizQs.length}`
+              : "3 questions by voice"}
           </span>
         </button>
       </div>
+
+      {/* Optional small 4th button only when Reading Buddy is configured */}
+      {buddyConfig?.configured && (
+        <div className="px-3 pb-3">
+          {!buddyOpen ? (
+            <button
+              type="button"
+              onClick={() => {
+                handleStop();
+                setBuddyOpen(true);
+              }}
+              className="min-h-[52px] w-full cursor-pointer rounded-xl border-2 border-white/60 bg-zinc-900 px-4 text-base font-semibold text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+            >
+              Talk to Reading Buddy
+            </button>
+          ) : (
+            <div className="rounded-xl bg-white p-2 text-black">
+              <ReadingBuddyCard
+                config={buddyConfig}
+                pageTitle={title || "Book page"}
+                pageText={pageText}
+                questions={quizQs.slice(0, 3)}
+                languageId={parsed.languageId}
+                kidMode={parsed.level === "easy"}
+                onOpenPageTalk={() => setBuddyOpen(false)}
+                onCallEnded={() => setBuddyOpen(false)}
+                onClose={() => setBuddyOpen(false)}
+              />
+            </div>
+          )}
+        </div>
+      )}
     </main>
   );
 }

@@ -13,6 +13,7 @@ import {
   HOUR_MS,
 } from "@/lib/security";
 import { loadGlobalOcrCacheAsync, loadSessionAsync, getSession } from "@/lib/session-store";
+import { loadListenSourceAsync } from "@/lib/listen-store";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -72,15 +73,24 @@ export async function POST(request: Request) {
       },
     });
 
-    // Safety net: recover OCR text from global SHA-256 cache if session missed across instances
+    // Safety net: prefer helper-checked Listen mode text (7-day TTL) or global OCR cache
     if (!resolved && body?.activeSourceHash) {
-      const cachedCtx = await loadGlobalOcrCacheAsync(body.activeSourceHash);
-      if (cachedCtx && cachedCtx.ocrText.trim().length >= 20) {
+      const listenSaved = await loadListenSourceAsync(body.activeSourceHash);
+      if (listenSaved && listenSaved.text.trim().length >= 20) {
         resolved = {
-          sourceId: cachedCtx.imageHash,
-          text: cachedCtx.ocrText.trim().slice(0, 8_000),
+          sourceId: listenSaved.sourceId,
+          text: listenSaved.text.trim().slice(0, 8_000),
           origin: "session_hash",
         };
+      } else {
+        const cachedCtx = await loadGlobalOcrCacheAsync(body.activeSourceHash);
+        if (cachedCtx && cachedCtx.ocrText.trim().length >= 20) {
+          resolved = {
+            sourceId: cachedCtx.imageHash,
+            text: cachedCtx.ocrText.trim().slice(0, 8_000),
+            origin: "session_hash",
+          };
+        }
       }
     }
 
