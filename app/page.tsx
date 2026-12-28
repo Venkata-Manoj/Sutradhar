@@ -154,6 +154,9 @@ export default function HomePage() {
               Pick a story or add your own page. Listen, ask, and quiz yourself in {OUTPUT_LANGUAGE_COUNT} Indian languages.
             </p>
           </div>
+          <div className="relative z-10 mt-3">
+            <FirstVisitTips />
+          </div>
           <div className="relative z-10">
             <HeroLauncher />
           </div>
@@ -161,7 +164,6 @@ export default function HomePage() {
 
         {/* The guide sits directly under the hero */}
         <section id="studio" className="scroll-mt-20 mx-auto max-w-6xl px-4 pb-10 pt-2 sm:px-8 sm:pb-14">
-          <FirstVisitTips />
           <OmniComposer />
         </section>
 

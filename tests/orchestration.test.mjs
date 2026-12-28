@@ -2983,4 +2983,14 @@ test("UXF3: guide removes duplicate 6-sample list and opens ChangePageModal pick
   assert.ok(pickerSrc.includes("createPortal"));
 });
 
+test("UXF4: FirstVisitTips renders inside the hero above HeroLauncher", async () => {
+  const { readFileSync } = await import("node:fs");
+  const pageSrc = readFileSync("app/page.tsx", "utf8");
+  const tipsIdx = pageSrc.indexOf("<FirstVisitTips />");
+  const heroLauncherIdx = pageSrc.indexOf("<HeroLauncher />");
+  assert.ok(tipsIdx > 0 && heroLauncherIdx > tipsIdx);
+  const tipsSrc = readFileSync("components/FirstVisitTips.tsx", "utf8");
+  assert.ok(tipsSrc.includes("FIRST_VISIT_TIPS_KEY"));
+});
+
 
