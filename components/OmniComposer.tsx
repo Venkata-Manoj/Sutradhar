@@ -437,6 +437,10 @@ export function OmniComposer() {
   >(undefined);
   const tourTimerRef = useRef<number | null>(null);
   const startJudgeTourRef = useRef<(() => void) | null>(null);
+  const applySampleRef = useRef<
+    ((sample: SampleInput, opts?: { autoAsk?: boolean; overridePersona?: PersonaId; overrideLang?: string; fromDeepLink?: boolean }) => void) | null
+  >(null);
+  const pickActionRef = useRef<((action: "camera" | "upload" | "paste") => void) | null>(null);
   const prefetchedPageTalkRef = useRef<Record<string, PageTalkTurn[]> | null>(null);
   const [teachBackOpen, setTeachBackOpen] = useState(false);
   const [readAloudOpen, setReadAloudOpen] = useState(false);
@@ -830,11 +834,37 @@ export function OmniComposer() {
     audioControllerRef.current = controller;
 
     const onLoadSample = (evt: Event) => {
-      const custom = evt as CustomEvent<{ personaId?: PersonaId }>;
-      const match = SAMPLE_INPUTS.find((s) => s.personaId === custom.detail?.personaId);
-      if (match) applySample(match);
+      const custom = evt as CustomEvent<{
+        sampleId?: string;
+        personaId?: PersonaId;
+        scrollToAnswer?: boolean;
+      }>;
+      const match =
+        (custom.detail?.sampleId
+          ? SAMPLE_INPUTS.find((s) => s.id === custom.detail?.sampleId)
+          : undefined) ||
+        SAMPLE_INPUTS.find((s) => s.personaId === custom.detail?.personaId) ||
+        SAMPLE_INPUTS[0];
+      if (match && applySampleRef.current) {
+        applySampleRef.current(match, { autoAsk: true });
+        if (custom.detail?.scrollToAnswer) {
+          window.setTimeout(() => {
+            const answerEl = document.querySelector(`[data-sample-source="sample_${match.id}"]`);
+            if (answerEl) {
+              answerEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            } else {
+              document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          }, 120);
+        }
+      }
     };
     window.addEventListener("omni:load-sample", onLoadSample);
+    const onPickAction = (evt: Event) => {
+      const custom = evt as CustomEvent<{ action?: "camera" | "upload" | "paste" }>;
+      if (custom.detail?.action) pickActionRef.current?.(custom.detail.action);
+    };
+    window.addEventListener("sutradhar:pick-action", onPickAction);
     const onStartJudgeTour = () => startJudgeTourRef.current?.();
     window.addEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
 
@@ -854,6 +884,7 @@ export function OmniComposer() {
 
     return () => {
       window.removeEventListener("omni:load-sample", onLoadSample);
+      window.removeEventListener("sutradhar:pick-action", onPickAction);
       window.removeEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
       window.removeEventListener("sutradhar:open-review", onOpenReview);
       window.removeEventListener("online", syncOnline);
@@ -2192,6 +2223,12 @@ export function OmniComposer() {
 
   startJudgeTourRef.current = () => {
     void runJudgeTourStep(0);
+  };
+  applySampleRef.current = applySample;
+  pickActionRef.current = (action) => {
+    if (action === "camera") handleCameraClick();
+    else if (action === "upload") fileInputRef.current?.click();
+    else if (action === "paste") setPasteModalOpen(true);
   };
   const activePersonaMeta = PERSONAS_BY_ID[selectedPersona];
   const isBusy = stage !== "idle";
