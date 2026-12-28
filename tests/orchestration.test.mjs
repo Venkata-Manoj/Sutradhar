@@ -2830,4 +2830,50 @@ test("WF3: cached Idgah quiz builds a valid shareable challenge link without dea
   assert.equal(decoded.data.title, "Idgah");
 });
 
+// ---------------------------------------------------------------------------
+// 42. Phase WF4 Regression Tests (Search my shelf rank order & labels)
+// ---------------------------------------------------------------------------
+
+import {
+  buildShelfEmbedText,
+  orderMatchesByRank,
+  SHELF_EMBED_MIN_SCORE,
+  SHELF_VECTORS_STORAGE_KEY,
+} from "../lib/embeddings.ts";
+
+test("WF4: shelf search preserves rank order, hides below threshold, embeds 1000 chars, and labels matches", () => {
+  assert.equal(SHELF_VECTORS_STORAGE_KEY, "sutradhar_shelf_vectors_v2");
+  const longBody = "x".repeat(1200);
+  assert.equal(buildShelfEmbedText("Idgah", longBody).length, "Idgah ".length + 1000);
+
+  // Shelf is newest-first: Lion is index 0, Idgah is index 1
+  const shelf = [
+    { id: "e:lion", title: "The Lion & the Rabbit" },
+    { id: "e:idgah", title: "Idgah" },
+    { id: "e:tagore", title: "Gitanjali 35" },
+  ];
+
+  // Query 1: "a boy who bought a gift for his grandmother" -> Idgah ranks first
+  const q1Vec = [1, 0, 0];
+  const vecs = [
+    { id: "e:lion", vector: [0.35, 0.9, 0.1] },
+    { id: "e:idgah", vector: [0.96, 0.1, 0.05] },
+    { id: "e:tagore", vector: [0.05, 0.1, 0.98] }, // below threshold
+  ];
+  const ranked1 = rankBySimilarity(q1Vec, vecs, SHELF_EMBED_MIN_SCORE);
+  const ordered1 = orderMatchesByRank(shelf, (s) => s.id, ranked1);
+  assert.equal(ordered1.length, 2);
+  assert.equal(ordered1[0].item.title, "Idgah");
+  assert.equal(ordered1[0].label, "Best match");
+  assert.equal(ordered1[1].item.title, "The Lion & the Rabbit");
+  assert.equal(ordered1[1].label, "Related");
+
+  // Query 2: "సింహం" (Telugu lion) -> Lion ranks first
+  const q2Vec = [0, 1, 0];
+  const ranked2 = rankBySimilarity(q2Vec, vecs, SHELF_EMBED_MIN_SCORE);
+  const ordered2 = orderMatchesByRank(shelf, (s) => s.id, ranked2);
+  assert.equal(ordered2[0].item.title, "The Lion & the Rabbit");
+  assert.equal(ordered2[0].label, "Best match");
+});
+
 

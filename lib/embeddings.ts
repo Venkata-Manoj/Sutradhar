@@ -4,7 +4,35 @@
  */
 
 export const EMBED_MODEL = "embeddinggemma-2";
-export const SHELF_VECTORS_STORAGE_KEY = "sutradhar_shelf_vectors_v1";
+// v2 embeds title + first 1,000 chars of page text (re-embeds old v1 title+300c vectors)
+export const SHELF_VECTORS_STORAGE_KEY = "sutradhar_shelf_vectors_v2";
+export const SHELF_EMBED_MIN_SCORE = 0.25;
+export const SHELF_EMBED_TEXT_CHARS = 1000;
+
+export function buildShelfEmbedText(title: string, bodyText: string): string {
+  return `${(title || "").trim()} ${(bodyText || "").trim().slice(0, SHELF_EMBED_TEXT_CHARS)}`.trim();
+}
+
+export function getShelfMatchLabel(rankIndex: number): "Best match" | "Related" {
+  return rankIndex === 0 ? "Best match" : "Related";
+}
+
+export function orderMatchesByRank<T>(
+  items: readonly T[],
+  getId: (item: T) => string,
+  ranked: ReadonlyArray<{ id: string; score: number }>
+): Array<{ item: T; score: number; label: "Best match" | "Related" }> {
+  const byId = new Map<string, T>();
+  for (const item of items) byId.set(getId(item), item);
+  const out: Array<{ item: T; score: number; label: "Best match" | "Related" }> = [];
+  for (const r of ranked) {
+    const found = byId.get(r.id);
+    if (found) {
+      out.push({ item: found, score: r.score, label: getShelfMatchLabel(out.length) });
+    }
+  }
+  return out;
+}
 
 /**
  * Computes dot product (cosine similarity for unit-length `embeddinggemma-2` vectors).

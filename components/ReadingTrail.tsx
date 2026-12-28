@@ -2,7 +2,13 @@
 
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { rankBySimilarity, SHELF_VECTORS_STORAGE_KEY } from "@/lib/embeddings";
+import {
+  buildShelfEmbedText,
+  orderMatchesByRank,
+  rankBySimilarity,
+  SHELF_EMBED_MIN_SCORE,
+  SHELF_VECTORS_STORAGE_KEY,
+} from "@/lib/embeddings";
 import { getOutputLanguage } from "@/lib/languages";
 import { getReadingLevelLabel } from "@/lib/reading-level";
 import { summarizeSourceReviewStatus, type ReviewCard } from "@/lib/review-deck";
@@ -57,7 +63,7 @@ export function ReadingTrail({
   const [wordGameOpen, setWordGameOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);
-  const [searchMatches, setSearchMatches] = useState<string[] | null>(null);
+  const [searchMatches, setSearchMatches] = useState<Array<{ id: string; score: number }> | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
 
   if (entries.length === 0 && deckCount === 0 && savedWords.length === 0) return null;
@@ -74,7 +80,7 @@ export function ReadingTrail({
       const items = [
         ...entries.map((e) => ({
           id: `e:${e.imageHash}`,
-          text: `${e.titleGuess} ${e.ocrText.slice(0, 300)}`,
+          text: buildShelfEmbedText(e.titleGuess, e.ocrText),
         })),
         ...savedWords.map((w) => ({
           id: `w:${w.id}`,
@@ -83,16 +89,20 @@ export function ReadingTrail({
       ];
       if (items.length === 0) return;
 
-      let cache: Record<string, number[]> = {};
+      let cache: Record<string, { v: 2; vector: number[] }> = {};
       try {
-        cache = JSON.parse(window.localStorage.getItem(SHELF_VECTORS_STORAGE_KEY) || "{}") as Record<
-          string,
-          number[]
-        >;
+        const raw = JSON.parse(
+          window.localStorage.getItem(SHELF_VECTORS_STORAGE_KEY) || "{}"
+        ) as Record<string, unknown>;
+        for (const [k, val] of Object.entries(raw)) {
+          if (val && typeof val === "object" && "v" in val && (val as { v?: number }).v === 2 && Array.isArray((val as { vector?: unknown }).vector)) {
+            cache[k] = val as { v: 2; vector: number[] };
+          }
+        }
       } catch {
         cache = {};
       }
-      const missing = items.filter((it) => !Array.isArray(cache[it.id]) || cache[it.id].length === 0);
+      const missing = items.filter((it) => !cache[it.id]?.vector?.length);
       const inputs = [q, ...missing.map((m) => m.text)];
 
       const res = await fetch("/api/embed", {
@@ -108,7 +118,7 @@ export function ReadingTrail({
       const queryVec = data.vectors[0];
       for (let i = 0; i < missing.length; i++) {
         if (data.vectors[i + 1]?.length) {
-          cache[missing[i].id] = data.vectors[i + 1];
+          cache[missing[i].id] = { v: 2, vector: data.vectors[i + 1] };
         }
       }
       try {
@@ -120,11 +130,11 @@ export function ReadingTrail({
       const ranked = rankBySimilarity(
         queryVec,
         items
-          .filter((it) => Array.isArray(cache[it.id]))
-          .map((it) => ({ id: it.id, vector: cache[it.id] })),
-        0.22
+          .filter((it) => Boolean(cache[it.id]?.vector?.length))
+          .map((it) => ({ id: it.id, vector: cache[it.id].vector })),
+        SHELF_EMBED_MIN_SCORE
       );
-      setSearchMatches(ranked.map((r) => r.id));
+      setSearchMatches(ranked);
     } catch (err) {
       setSearchError(err instanceof Error ? err.message : "Could not search.");
     } finally {
@@ -132,12 +142,14 @@ export function ReadingTrail({
     }
   }
 
-  const visibleEntries = searchMatches
-    ? entries.filter((e) => searchMatches.includes(`e:${e.imageHash}`))
-    : entries;
-  const visibleWords = searchMatches
-    ? savedWords.filter((w) => searchMatches.includes(`w:${w.id}`))
-    : savedWords;
+  const rankedEntries = searchMatches
+    ? orderMatchesByRank(entries, (e) => `e:${e.imageHash}`, searchMatches)
+    : entries.map((item) => ({ item, score: 0, label: null as "Best match" | "Related" | null }));
+  const rankedWords = searchMatches
+    ? orderMatchesByRank(savedWords, (w) => `w:${w.id}`, searchMatches)
+    : savedWords.map((item) => ({ item, score: 0, label: null as "Best match" | "Related" | null }));
+  const visibleEntries = rankedEntries.map((r) => r.item);
+  const visibleWords = rankedWords.map((r) => r.item);
 
   const streak = computeDayStreak(entries, Date.now(), reviewDays);
   const scoredEntries = entries.filter((e) => e.quizScore && e.quizScore.total > 0);
@@ -287,9 +299,15 @@ export function ReadingTrail({
         </div>
       )}
 
+      {searchMatches && visibleEntries.length === 0 && visibleWords.length === 0 && (
+        <p className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
+          No strong matches found on your shelf for &ldquo;{searchQuery}&rdquo;.
+        </p>
+      )}
+
       {visibleEntries.length > 0 && viewMode === "shelf" && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {entries.map((entry) => {
+          {rankedEntries.map(({ item: entry, label }) => {
             const status = summarizeSourceReviewStatus(reviewDeck, entry.imageHash);
             const teaser =
               entry.receipt?.missed[0]?.pageLine ||
@@ -301,7 +319,20 @@ export function ReadingTrail({
                 className="flex flex-col justify-between gap-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3.5 text-xs"
               >
                 <div className="space-y-1">
-                  <p className="font-semibold text-[var(--ink-primary)]">{entry.titleGuess}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <p className="font-semibold text-[var(--ink-primary)]">{entry.titleGuess}</p>
+                    {label && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          label === "Best match"
+                            ? "bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
+                            : "bg-[var(--neel-soft)] text-[var(--neel-text)]"
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[11px] text-[var(--ink-secondary)]">
                     {entry.quizScore
                       ? `Quiz ${entry.quizScore.score}/${entry.quizScore.total}`
@@ -343,7 +374,7 @@ export function ReadingTrail({
 
       {visibleEntries.length > 0 && viewMode === "list" && (
         <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
-          {visibleEntries.map((entry) => {
+          {rankedEntries.map(({ item: entry, label }) => {
             const langLabel = getOutputLanguage(entry.languageId).label;
             const dateLabel = new Date(entry.createdAt).toLocaleDateString("en-IN", {
               day: "numeric",
@@ -358,9 +389,22 @@ export function ReadingTrail({
                 className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-[var(--ink-primary)]">
-                    {entry.titleGuess}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="truncate font-medium text-[var(--ink-primary)]">
+                      {entry.titleGuess}
+                    </p>
+                    {label && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          label === "Best match"
+                            ? "bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
+                            : "bg-[var(--neel-soft)] text-[var(--neel-text)]"
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    )}
+                  </div>
                   <p className="flex flex-wrap items-center gap-1 text-[11px] text-[var(--ink-secondary)]">
                     <span>{dateLabel}</span>
                     {entry.pageRange ? <span>· {entry.pageRange}</span> : null}
