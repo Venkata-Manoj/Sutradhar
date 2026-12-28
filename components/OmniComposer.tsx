@@ -2385,6 +2385,17 @@ export function OmniComposer() {
     setActiveQuizHash(targetHash);
     setQuizError(null);
     setQuizQuestions([]);
+    // Zero-credit offline quiz support for cached Idgah sample
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (activeSampleId === "sample-premchand") {
+        setQuizQuestions(IDGAH_TOUR_QUIZ);
+        setQuizLoading(false);
+        return;
+      }
+      setQuizError("Needs internet for a live quiz. Open Idgah to quiz offline.");
+      setQuizLoading(false);
+      return;
+    }
     setQuizLoading(true);
     try {
       const res = await fetch("/api/quiz", {
@@ -3591,20 +3602,34 @@ export function OmniComposer() {
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
+                    disabled={!isOnline}
                     onClick={handleCameraClick}
-                    aria-label="Use camera to scan plaque or page"
-                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] sm:min-h-[34px]"
+                    title={!isOnline ? "Needs internet" : undefined}
+                    aria-label={
+                      !isOnline
+                        ? "Camera scan needs internet"
+                        : "Use camera to scan plaque or page"
+                    }
+                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[34px]"
                   >
                     <CameraIcon className="h-3.5 w-3.5" />
-                    <span>Use camera</span>
+                    <span>{!isOnline ? "Needs internet" : "Use camera"}</span>
                   </button>
                   <button
                     type="button"
+                    disabled={!isOnline}
                     onClick={() => fileInputRef.current?.click()}
-                    aria-label={selectedFile ? "Replace uploaded file" : "Choose image or PDF file"}
-                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] sm:min-h-[34px]"
+                    title={!isOnline ? "Needs internet" : undefined}
+                    aria-label={
+                      !isOnline
+                        ? "Upload needs internet"
+                        : selectedFile
+                          ? "Replace uploaded file"
+                          : "Choose image or PDF file"
+                    }
+                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[34px]"
                   >
-                    {selectedFile ? "Replace" : "Choose file"}
+                    {!isOnline ? "Needs internet" : selectedFile ? "Replace" : "Choose file"}
                   </button>
                   <button
                     type="button"
@@ -4597,6 +4622,7 @@ export function OmniComposer() {
                 languageLocked={languageLocked}
                 currentLanguageCode={selectedLangOption.ttsLanguageCode}
                 relistenTrigger={talkRelistenTrigger}
+                disabledOffline={!isOnline}
                 onBargeIn={() => audioControllerRef.current?.cancel("cancelled")}
                 onStopAll={() => {
                   requestSeqRef.current += 1;

@@ -32,6 +32,7 @@ export function TalkModeButton({
   onTranscriptDraft,
   onUnauthorized,
   relistenTrigger,
+  disabledOffline = false,
 }: {
   isThinking: boolean;
   isSpeaking: boolean;
@@ -45,6 +46,7 @@ export function TalkModeButton({
   onUnauthorized?: () => void;
   /** Incremented by parent when Bulbul playback finishes cleanly. */
   relistenTrigger: number;
+  disabledOffline?: boolean;
 }) {
   const [talkState, setTalkState] = useState<TalkState>("idle");
   const [level, setLevel] = useState(0);
@@ -515,15 +517,19 @@ export function TalkModeButton({
         )}
         <button
           type="button"
+          disabled={disabledOffline}
           onClick={handleTapTalk}
+          title={disabledOffline ? "Needs internet" : undefined}
           aria-label={
-            isRecordingPhase
-              ? autoSend
-                ? "Stop listening and send"
-                : "Stop listening and put text in box"
-              : "Start hands-free Talk mode"
+            disabledOffline
+              ? "Talk mode needs internet"
+              : isRecordingPhase
+                ? autoSend
+                  ? "Stop listening and send"
+                  : "Stop listening and put text in box"
+                : "Start hands-free Talk mode"
           }
-          className={`relative flex h-16 w-16 min-h-[64px] min-w-[64px] shrink-0 cursor-pointer items-center justify-center rounded-full text-xs font-semibold shadow-sm transition-transform active:scale-95 ${
+          className={`relative flex h-16 w-16 min-h-[64px] min-w-[64px] shrink-0 cursor-pointer items-center justify-center rounded-full text-xs font-semibold shadow-sm transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${
             talkState === "listening"
               ? "bg-[#b81514] text-white"
               : talkState === "paused"
@@ -534,7 +540,7 @@ export function TalkModeButton({
           <span className="flex flex-col items-center gap-0.5 leading-none">
             <MicIcon className="h-5 w-5" />
             <span className="text-[10px]">
-              {isRecordingPhase ? (autoSend ? "Send" : "Done") : "Talk"}
+              {disabledOffline ? "Offline" : isRecordingPhase ? (autoSend ? "Send" : "Done") : "Talk"}
             </span>
           </span>
         </button>
