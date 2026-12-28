@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { AudioWaveform } from "./AudioWaveform";
 import {
   ArrowRightIcon,
-  CameraIcon,
   CloseIcon,
   FileDocIcon,
   GlobeIcon,
@@ -22,6 +21,7 @@ import {
 } from "./Icons";
 import type { QuizQuestionItem } from "./BookQuizCard";
 import { FullPageDropOverlay } from "./FullPageDropOverlay";
+import { ChangePageModal } from "./ChangePageModal";
 import { MessageList, type MessageItem } from "./MessageList";
 import type { PreparedChapterPage } from "./PdfChapterPicker";
 import { TalkModeButton } from "./TalkModeButton";
@@ -380,7 +380,6 @@ export function OmniComposer() {
   const [userSettings, setUserSettings] = useState<UserSettings>(DEFAULT_USER_SETTINGS);
   const voiceSpeedRef = useRef(1.0);
   const preKidLevelRef = useRef<ReadingLevel>("standard");
-  const [dragActive, setDragActive] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [stage, setStage] = useState<"idle" | "ingesting" | "generating">("idle");
@@ -498,6 +497,7 @@ export function OmniComposer() {
   const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
   const [pdfPickerOpen, setPdfPickerOpen] = useState(false);
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
+  const [changePageOpen, setChangePageOpen] = useState(false);
   const [pastingSource, setPastingSource] = useState(false);
   const [chapterProgress, setChapterProgress] = useState<string | null>(null);
   const [chapterMeta, setChapterMeta] = useState<{
@@ -3802,31 +3802,15 @@ export function OmniComposer() {
                 )}
               </div>
 
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragActive(true);
-                }}
-                onDragLeave={() => setDragActive(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragActive(false);
-                  void handleFileSelected(e.dataTransfer.files?.[0] ?? null);
-                }}
-                className={`space-y-3 rounded-[12px] border border-dashed p-3.5 transition-colors ${
-                  dragActive
-                    ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)]"
-                    : "border-[var(--border-strong)] bg-[var(--surface-panel)]"
-                }`}
-              >
+              <div className="space-y-2.5 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-3.5">
                 <div className="flex items-center gap-3">
                   {filePreviewUrl ? (
-                    <div className="thumb-fly-in relative h-13 w-13 shrink-0 overflow-hidden rounded-[8px] border border-[var(--border-hairline)]">
+                    <div className="thumb-fly-in relative h-12 w-12 shrink-0 overflow-hidden rounded-[8px] border border-[var(--border-hairline)]">
                       <img
                         src={filePreviewUrl}
-                        alt={selectedFile?.name || "Uploaded exhibit preview"}
-                        width={52}
-                        height={52}
+                        alt={selectedFile?.name || "Uploaded page preview"}
+                        width={48}
+                        height={48}
                         className="h-full w-full object-cover"
                       />
                       {stage === "ingesting" && (
@@ -3866,16 +3850,9 @@ export function OmniComposer() {
                         </p>
                       </>
                     ) : (
-                      <>
-                        <p className="font-medium text-[var(--ink-primary)]">
-                          {guideMode === "book"
-                            ? "Drop a book page or chapter PDF"
-                            : "Drop plaque, sign or PDF"}
-                        </p>
-                        <p className="text-[11px] text-[var(--ink-muted)]">
-                          PNG, JPG, WebP, PDF · max 10 MB
-                        </p>
-                      </>
+                      <p className="text-xs text-[var(--ink-secondary)]">
+                        Pick a story or add your page above
+                      </p>
                     )}
                   </div>
 
@@ -3891,6 +3868,7 @@ export function OmniComposer() {
                   )}
                 </div>
 
+                {/* Hidden inputs retained for hero & Change page picker triggers */}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -3917,47 +3895,6 @@ export function OmniComposer() {
                   }}
                 />
 
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    disabled={!isOnline}
-                    onClick={handleCameraClick}
-                    title={!isOnline ? "Needs internet" : undefined}
-                    aria-label={
-                      !isOnline
-                        ? "Camera scan needs internet"
-                        : "Use camera to scan plaque or page"
-                    }
-                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[34px]"
-                  >
-                    <CameraIcon className="h-3.5 w-3.5" />
-                    <span>{!isOnline ? "Needs internet" : "Use camera"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!isOnline}
-                    onClick={() => fileInputRef.current?.click()}
-                    title={!isOnline ? "Needs internet" : undefined}
-                    aria-label={
-                      !isOnline
-                        ? "Upload needs internet"
-                        : selectedFile
-                          ? "Replace uploaded file"
-                          : "Choose image or PDF file"
-                    }
-                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[34px]"
-                  >
-                    {!isOnline ? "Needs internet" : selectedFile ? "Replace" : "Choose file"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPasteModalOpen(true)}
-                    className="inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--sarvam-blue)] hover:text-[var(--ink-primary)] sm:min-h-[32px]"
-                  >
-                    Paste text (notes / highlight)
-                  </button>
-                </div>
-
                 {visualContext && !selectedFile && (
                   <button
                     type="button"
@@ -3967,15 +3904,10 @@ export function OmniComposer() {
                     Clear active context
                   </button>
                 )}
-              </div>
 
-              {/* Single "Change page" button scrolls back to the hero story/upload picker */}
-              <div className="pt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    document.getElementById("top")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
+                  onClick={() => setChangePageOpen(true)}
                   className="btn-sutra-secondary min-h-[40px] w-full cursor-pointer rounded-full px-4 text-xs font-medium"
                 >
                   Change page
@@ -4304,27 +4236,22 @@ export function OmniComposer() {
                     <h3 className="font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--ink-primary)]">
                       {visualContext
                         ? `${visualContext.fileName || "Source"} is loaded.`
-                        : "Start with a book page or a sample"}
+                        : "Pick a story or add your page above"}
                     </h3>
                     <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
                       {visualContext
-                        ? "Ask anything below or click Ask Sutradhar. Switch between Acharya, Mitra and Kathakaar without losing context."
-                        : "Upload a page, paste notes, or pick one of the pre-cached book samples below. Default sample questions load instantly with zero API calls."}
+                        ? "Open Ask to type or talk, or open Practice to quiz yourself."
+                        : "Choose one of the 3 stories or upload your page above, or open Change page below."}
                     </p>
                   </div>
                   {!visualContext && (
-                    <div className="flex flex-wrap gap-2">
-                      {SAMPLE_INPUTS.map((s) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => applySample(s)}
-                          className="min-h-[38px] cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--sarvam-blue)] hover:text-[var(--sarvam-blue)]"
-                        >
-                          Try {s.title}
-                        </button>
-                      ))}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setChangePageOpen(true)}
+                      className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 text-xs font-semibold"
+                    >
+                      Change page
+                    </button>
                   )}
                 </div>
               ) : (() => {
@@ -5514,6 +5441,16 @@ export function OmniComposer() {
           {toastMsg}
         </div>
       )}
+
+      <ChangePageModal
+        open={changePageOpen}
+        isOnline={isOnline}
+        onClose={() => setChangePageOpen(false)}
+        onSelectSample={(s) => applySample(s, { autoAsk: true })}
+        onUpload={() => fileInputRef.current?.click()}
+        onCamera={handleCameraClick}
+        onPaste={() => setPasteModalOpen(true)}
+      />
 
       <CameraCaptureModal
         open={cameraModalOpen}

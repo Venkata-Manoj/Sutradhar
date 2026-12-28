@@ -2222,8 +2222,8 @@ test("T-fix 5: empty state, FAQ order, Got it translate toggle, and How it sound
   const receipt = readFileSync("components/ReadingReceiptCard.tsx", "utf8");
   const whatIRead = readFileSync("components/WhatIReadPanel.tsx", "utf8");
 
-  assert.ok(composer.includes("Start with a book page or a sample"));
-  assert.ok(composer.includes("pre-cached book samples"));
+  assert.ok(composer.includes("Pick a story or add your page above"));
+  assert.ok(composer.includes("Change page"));
   assert.ok(faq.includes("page or plaque"));
   assert.ok(receipt.includes("g.pageLine &&"));
   assert.ok(whatIRead.includes("sounds in "));
@@ -2970,6 +2970,17 @@ test("UXF2: Read, Ask, Practice, and Share tabs isolate their own panels with CS
   assert.ok(composerSrc.includes('data-tab-panel="practice" className={activeTab === "practice"'));
   assert.ok(composerSrc.includes('data-tab-panel="share" className={activeTab === "share"'));
   assert.ok(composerSrc.includes('activeTab === "ask" ? "" : "hidden"'));
+});
+
+test("UXF3: guide removes duplicate 6-sample list and opens ChangePageModal picker sheet", async () => {
+  const { readFileSync } = await import("node:fs");
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(!composerSrc.includes("SAMPLE_INPUTS.map("));
+  assert.ok(composerSrc.includes("Pick a story or add your page above"));
+  assert.ok(composerSrc.includes("<ChangePageModal"));
+  const pickerSrc = readFileSync("components/ChangePageModal.tsx", "utf8");
+  assert.ok(pickerSrc.includes("More samples"));
+  assert.ok(pickerSrc.includes("createPortal"));
 });
 
 
