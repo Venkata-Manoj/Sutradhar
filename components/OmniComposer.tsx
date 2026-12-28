@@ -461,6 +461,7 @@ export function OmniComposer() {
   const [activeTab, setActiveTab] = useState<StudioTab>("read");
   const [devFlagFromUrl, setDevFlagFromUrl] = useState(false);
   const [readingBuddyOpen, setReadingBuddyOpen] = useState(false);
+  const [readingBuddyRunId, setReadingBuddyRunId] = useState(0);
   const [readingBuddyConfig, setReadingBuddyConfig] =
     useState<ReadingBuddyStatusConfig | null>(null);
   const [isOnline, setIsOnline] = useState(true);
@@ -1144,6 +1145,7 @@ export function OmniComposer() {
     setTtsError(null);
     setCanRetry(false);
     setActiveReceipt(null);
+    setReadingBuddyOpen(false);
     setTeachBackOpen(false);
     setFamilyCardOpen(false);
     setPageTalkOpen(false);
@@ -1271,6 +1273,7 @@ export function OmniComposer() {
     setTtsError(null);
     setCanRetry(false);
     setActiveReceipt(null);
+    setReadingBuddyOpen(false);
     setTeachBackOpen(false);
     setFamilyCardOpen(false);
     setPageTalkOpen(false);
@@ -4595,7 +4598,20 @@ export function OmniComposer() {
                     <button
                       type="button"
                       disabled={!isOnline}
-                      onClick={() => setReadingBuddyOpen((v) => !v)}
+                      onClick={() => {
+                        setReadingBuddyOpen((prev) => {
+                          const next = !prev;
+                          if (next) {
+                            setReadingBuddyRunId((n) => n + 1);
+                            window.setTimeout(() => {
+                              document
+                                .querySelector('[aria-label="Reading Buddy voice call"]')
+                                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                            }, 60);
+                          }
+                          return next;
+                        });
+                      }}
                       title={
                         !isOnline
                           ? "Needs internet"
@@ -4640,6 +4656,7 @@ export function OmniComposer() {
 
               {readingBuddyOpen && readingBuddyConfig?.configured && visualContext?.ocrText?.trim() && (
                 <ReadingBuddyCard
+                  key={`${visualContext.imageHash}_${readingBuddyRunId}`}
                   config={readingBuddyConfig}
                   pageTitle={visualContext.fileName || "Book page"}
                   pageText={visualContext.ocrText}
