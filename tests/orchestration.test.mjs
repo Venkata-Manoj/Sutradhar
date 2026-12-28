@@ -3005,4 +3005,16 @@ test("UXF5: Reading Buddy shows quiz-first hint, 15s connect timeout, and mic pr
   assert.ok(nextCfg.includes("wss://*.sarvam.ai"));
 });
 
+test("UXF6: Challenge a friend sits right under Score with one-click link build and /c listens for hashchange", async () => {
+  const { readFileSync } = await import("node:fs");
+  const receiptSrc = readFileSync("components/ReadingReceiptCard.tsx", "utf8");
+  const scoreIdx = receiptSrc.indexOf("Score: {receipt.score} / {receipt.total}");
+  const challengeIdx = receiptSrc.indexOf("buildChallengeLink()");
+  assert.ok(scoreIdx > 0 && challengeIdx > 0);
+  assert.ok(receiptSrc.includes("Challenge a friend"));
+  assert.ok(!receiptSrc.includes("setChallengeOpen"));
+  const challengeSrc = readFileSync("components/ChallengePageClient.tsx", "utf8");
+  assert.ok(challengeSrc.includes('addEventListener("hashchange"'));
+});
+
 

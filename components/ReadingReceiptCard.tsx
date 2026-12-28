@@ -121,7 +121,6 @@ export function ReadingReceiptCard({
   challengeQuestions?: QuizQuestionItem[];
   onClose: () => void;
 }) {
-  const [challengeOpen, setChallengeOpen] = useState(true);
   const [challengeName, setChallengeName] = useState("");
   const [challengeUrl, setChallengeUrl] = useState<string | null>(null);
   const [challengeNote, setChallengeNote] = useState<string | null>(null);
@@ -196,33 +195,97 @@ export function ReadingReceiptCard({
       aria-label="Reading receipt"
       className="paper-card animate-stage-enter space-y-4 rounded-[16px] border border-[var(--border-strong)] p-4 sm:p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
-        <div>
-          <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
-            Your score card · {sourceTitle}
-          </h3>
-          <p className="text-xs font-medium text-[var(--leaf-text)]">
-            Score: {receipt.score} / {receipt.total}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {onShareCard && (
+      <div className="space-y-3 border-b border-[var(--border-hairline)] pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+              Your score card · {sourceTitle}
+            </h3>
+            <p className="text-xs font-medium text-[var(--leaf-text)]">
+              Score: {receipt.score} / {receipt.total}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onShareCard && (
+              <button
+                type="button"
+                onClick={onShareCard}
+                className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
+              >
+                Share card
+              </button>
+            )}
             <button
               type="button"
-              onClick={onShareCard}
-              className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
+              onClick={onClose}
+              className="cursor-pointer rounded-full border border-[var(--border-hairline)] px-3 py-1 text-[11px] text-[var(--ink-secondary)]"
             >
-              Share card
+              Close
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-full border border-[var(--border-hairline)] px-3 py-1 text-[11px] text-[var(--ink-secondary)]"
-          >
-            Close
-          </button>
+          </div>
         </div>
+
+        {/* One-click Challenge a friend right under Score */}
+        {challengeQuestions.length > 0 && (
+          <div className="space-y-2 rounded-[12px] border border-[var(--neel-border)] bg-[var(--neel-soft)]/45 p-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={buildingChallenge}
+                onClick={() => void buildChallengeLink()}
+                className="btn-sutra-primary min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold disabled:opacity-55"
+              >
+                {buildingChallenge ? "Creating…" : "Challenge a friend"}
+              </button>
+              <input
+                type="text"
+                value={challengeName}
+                onChange={(e) => setChallengeName(e.target.value.slice(0, 20))}
+                placeholder="Your first name (optional)"
+                aria-label="Your first name (optional)"
+                className="min-w-[160px] flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1.5 text-xs text-[var(--ink-primary)]"
+              />
+            </div>
+            {challengeUrl && (
+              <div className="space-y-2 pt-1">
+                <input
+                  type="text"
+                  readOnly
+                  value={challengeUrl}
+                  aria-label="Shareable challenge link"
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1.5 font-mono-data text-[11px] text-[var(--ink-primary)]"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(challengeUrl);
+                      setChallengeNote("Challenge link copied.");
+                    }}
+                    className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
+                  >
+                    Copy link
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(`Can you beat my ${receipt.score}/${Math.min(3, challengeQuestions.length)} score on ${sourceTitle}? ${challengeUrl}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[32px] items-center rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-3 text-[11px] font-medium text-[var(--leaf-text)]"
+                  >
+                    WhatsApp
+                  </a>
+                </div>
+              </div>
+            )}
+            {challengeError && (
+              <p role="alert" className="text-[11px] text-[var(--error-text)]">
+                {challengeError}
+              </p>
+            )}
+            {challengeNote && <p className="text-[11px] text-[var(--leaf-text)]">{challengeNote}</p>}
+          </div>
+        )}
       </div>
 
       {/* Got it */}
@@ -360,93 +423,18 @@ export function ReadingReceiptCard({
         )}
       </div>
 
-      {/* Retry what I missed & Challenge a friend (0 credits) */}
-      <div className="space-y-2.5">
+      {/* Retry what I missed (0 credits) */}
+      {onRetryMissed && allMissedLines.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          {onRetryMissed && allMissedLines.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onRetryMissed(allMissedLines)}
-              className="btn-sutra-primary min-h-[40px] cursor-pointer rounded-full px-5 text-xs font-medium"
-            >
-              Retry what I missed (2 questions)
-            </button>
-          )}
-          {challengeQuestions.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setChallengeOpen((v) => !v)}
-              className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full border-[var(--neel-border)] bg-[var(--neel-soft)] px-4 text-xs font-semibold text-[var(--neel-text)]"
-            >
-              Challenge a friend
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => onRetryMissed(allMissedLines)}
+            className="btn-sutra-primary min-h-[40px] cursor-pointer rounded-full px-5 text-xs font-medium"
+          >
+            Retry what I missed (2 questions)
+          </button>
         </div>
-
-        {challengeOpen && (
-          <div className="space-y-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3 text-xs">
-            <p className="text-[11px] text-[var(--ink-secondary)]">
-              Builds a shareable link with no server storage (0 credits). Friendly challenge, not an exam.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                value={challengeName}
-                onChange={(e) => setChallengeName(e.target.value.slice(0, 20))}
-                placeholder="Your first name (optional)"
-                aria-label="Your first name (optional)"
-                className="min-w-[160px] flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1.5 text-xs text-[var(--ink-primary)]"
-              />
-              <button
-                type="button"
-                disabled={buildingChallenge}
-                onClick={() => void buildChallengeLink()}
-                className="btn-sutra-primary min-h-[34px] cursor-pointer rounded-full px-4 text-xs font-medium disabled:opacity-55"
-              >
-                {buildingChallenge ? "Creating…" : "Create challenge link"}
-              </button>
-            </div>
-            {challengeUrl && (
-              <div className="space-y-2 pt-1">
-                <input
-                  type="text"
-                  readOnly
-                  value={challengeUrl}
-                  aria-label="Shareable challenge link"
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1.5 font-mono-data text-[11px] text-[var(--ink-primary)]"
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(challengeUrl);
-                      setChallengeNote("Challenge link copied.");
-                    }}
-                    className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
-                  >
-                    Copy link
-                  </button>
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(`Can you beat my ${receipt.score}/${Math.min(3, challengeQuestions.length)} score on ${sourceTitle}? ${challengeUrl}`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[32px] items-center rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-3 text-[11px] font-medium text-[var(--leaf-text)]"
-                  >
-                    WhatsApp
-                  </a>
-                </div>
-              </div>
-            )}
-            {challengeError && (
-              <p role="alert" className="text-[11px] text-[var(--error-text)]">
-                {challengeError}
-              </p>
-            )}
-            {challengeNote && <p className="text-[11px] text-[var(--leaf-text)]">{challengeNote}</p>}
-          </div>
-        )}
-      </div>
+      )}
     </section>
   );
 }

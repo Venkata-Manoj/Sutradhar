@@ -24,19 +24,29 @@ export function ChallengePageClient() {
 
   useEffect(() => {
     let active = true;
-    const hash = window.location.hash || "";
-    void decodeChallengeHash(hash).then((res) => {
-      if (!active) return;
-      if (!res.ok) {
-        setErrorMsg(res.error);
-        setStatus("error");
-        return;
-      }
-      setPayload(res.data);
-      setStatus("ready");
-    });
+    const readHash = () => {
+      const hash = window.location.hash || "";
+      setStatus("loading");
+      setErrorMsg("");
+      setPayload(null);
+      setSelected({});
+      setSubmitted(false);
+      void decodeChallengeHash(hash).then((res) => {
+        if (!active) return;
+        if (!res.ok) {
+          setErrorMsg(res.error);
+          setStatus("error");
+          return;
+        }
+        setPayload(res.data);
+        setStatus("ready");
+      });
+    };
+    readHash();
+    window.addEventListener("hashchange", readHash);
     return () => {
       active = false;
+      window.removeEventListener("hashchange", readHash);
     };
   }, []);
 
