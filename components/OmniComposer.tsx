@@ -125,6 +125,15 @@ import {
   type ReadingReceiptSummary,
 } from "@/lib/reading-receipt";
 import {
+  computeCurrentGuideStep,
+  FIRST_VISIT_TIPS_KEY,
+  GUIDE_STEPS,
+  isDevModeEnabledFromSearch,
+  LANGUAGE_STORAGE_KEY,
+  STUDIO_TABS,
+  type StudioTab,
+} from "@/lib/ux-flow";
+import {
   IDGAH_TOUR_PRESELECTED,
   IDGAH_TOUR_QUIZ,
   IDGAH_TOUR_REMEMBER_POINTS,
@@ -3409,6 +3418,79 @@ export function OmniComposer() {
             Unlock
           </button>
         </form>
+      )}
+
+      {/* 4-step student progress stepper */}
+      <nav aria-label="Reading steps" className="overflow-x-auto pb-1">
+        <ol className="flex min-w-max items-center gap-2 sm:min-w-0 sm:flex-wrap">
+          {GUIDE_STEPS.map((st) => {
+            const currentStep = computeCurrentGuideStep({
+              hasSource: Boolean(visualContext?.ocrText?.trim()),
+              hasQuizOrPractice:
+                quizQuestions.length > 0 || quizLoading || teachBackOpen || readAloudOpen || readingBuddyOpen,
+              hasReceiptOrShare: Boolean(activeReceipt) || familyCardOpen,
+            });
+            const isActive = st.id === currentStep;
+            const isDone = st.id < currentStep;
+            return (
+              <li
+                key={st.id}
+                className={`inline-flex min-h-[36px] items-center rounded-full border px-3 text-xs font-medium transition-colors ${
+                  isActive
+                    ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] font-semibold text-[var(--neel-text)]"
+                    : isDone
+                      ? "border-[var(--leaf-border)] bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
+                      : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-muted)]"
+                }`}
+                aria-current={isActive ? "step" : undefined}
+              >
+                {st.label}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      {/* "What next?" card right after a page loads */}
+      {Boolean(visualContext?.ocrText?.trim()) && (
+        <div className="paper-card flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--neel-border)] bg-[var(--neel-soft)]/45 px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[var(--neel-text)]">What next?</p>
+            <p className="truncate text-[11px] text-[var(--ink-secondary)]">
+              {visualContext?.fileName || "Your page"} is ready. Pick one step:
+            </p>
+          </div>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <button
+              type="button"
+              onClick={() => {
+                const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+                if (lastAssistant) handleSpeakMessage(lastAssistant);
+                else handleReadPageAloud(0);
+              }}
+              className="btn-sutra-primary min-h-[44px] flex-1 cursor-pointer rounded-full px-4 text-xs font-semibold sm:flex-initial"
+            >
+              Listen
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                textareaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                textareaRef.current?.focus({ preventScroll: true });
+              }}
+              className="btn-sutra-secondary min-h-[44px] flex-1 cursor-pointer rounded-full px-4 text-xs font-semibold sm:flex-initial"
+            >
+              Ask a question
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleStartQuiz(chapterMeta ? { questionCount: 5 } : undefined)}
+              className="btn-sutra-secondary min-h-[44px] flex-1 cursor-pointer rounded-full px-4 text-xs font-semibold sm:flex-initial"
+            >
+              Quiz me
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Unified Sarvam Studio Split-Pane Workspace */}
