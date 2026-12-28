@@ -1168,11 +1168,16 @@ export function OmniComposer() {
     const targetLang = opts?.overrideLang ?? outputLanguageId;
     const autoAsk = opts?.autoAsk ?? true;
 
+    const prevTitle = visualContext?.fileName || "your last page";
     const hadOpenQuiz = quizQuestions.length > 0 || quizLoading || Boolean(quizError);
     audioControllerRef.current?.cancel("cancelled");
     clearFile();
     setError(null);
-    setWarning(hadOpenQuiz ? "Quiz closed because you changed the source." : null);
+    setWarning(
+      hadOpenQuiz
+        ? `New page loaded. Your quiz for ${prevTitle} is saved in My shelf.`
+        : null
+    );
     setNotice(null);
     setTtsError(null);
     setCanRetry(false);
@@ -4219,9 +4224,38 @@ export function OmniComposer() {
                     </div>
                   )}
                 </div>
-              ) : (
-                <MessageList
-                  messages={messages}
+              ) : (() => {
+                const activeSourceId = visualContext?.imageHash;
+                const earlierMsgs = activeSourceId
+                  ? messages.filter((m) => m.sourceId && m.sourceId !== activeSourceId)
+                  : [];
+                const activeMsgs = activeSourceId
+                  ? messages.filter((m) => !m.sourceId || m.sourceId === activeSourceId)
+                  : messages;
+                const earlierTitles = Array.from(
+                  new Set(earlierMsgs.map((m) => m.sourceTitle).filter(Boolean))
+                );
+                return (
+                <>
+                  {earlierMsgs.length > 0 && (
+                    <details className="mb-3 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-rail)]/60 px-3.5 py-2 text-xs">
+                      <summary className="cursor-pointer font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                        Earlier: {earlierTitles.join(", ") || "previous page"} ({earlierMsgs.length})
+                      </summary>
+                      <div className="mt-2 space-y-2 border-t border-[var(--border-hairline)] pt-2">
+                        {earlierMsgs.map((em) => (
+                          <div key={em.id} className="text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+                            <span className="font-semibold text-[var(--ink-primary)]">
+                              {em.role === "user" ? "You: " : `${em.personaLabel}: `}
+                            </span>
+                            <span>{em.text.slice(0, 240)}{em.text.length > 240 ? "…" : ""}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                  <MessageList
+                  messages={activeMsgs}
                   streamingText={streamingText}
                   isGenerating={stage === "generating"}
                   isIngesting={stage === "ingesting"}
@@ -4320,7 +4354,9 @@ export function OmniComposer() {
                   onHighlightSentence={handleHighlightSentence}
                   endRef={messagesEndRef}
                 />
-              )}
+                </>
+                );
+              })()}
 
               {/* Book Page & PDF Chapter actions whenever OCR text is loaded */}
               {guideMode === "book" && visualContext?.ocrText?.trim() && (
