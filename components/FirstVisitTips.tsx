@@ -50,7 +50,7 @@ export function FirstVisitTips() {
       <button
         type="button"
         onClick={dismiss}
-        aria-label="Dismiss quick start tips"
+        title="Dismiss quick start tips"
         className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[var(--neel-border)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--neel-text)]"
       >
         <CloseIcon className="h-3.5 w-3.5" />

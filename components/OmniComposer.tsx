@@ -4233,11 +4233,11 @@ export function OmniComposer() {
               {messages.length === 0 && !streamingText && !isBusy ? (
                 <div className="flex h-full min-h-[240px] flex-col items-start justify-center space-y-4 rounded-[12px] border border-dashed border-[var(--border-hairline)] bg-[var(--surface-canvas)]/55 p-6">
                   <div className="max-w-[46ch] space-y-1.5">
-                    <h3 className="font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--ink-primary)]">
+                    <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold text-[var(--ink-primary)]">
                       {visualContext
                         ? `${visualContext.fileName || "Source"} is loaded.`
                         : "Pick a story or add your page above"}
-                    </h3>
+                    </h2>
                     <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
                       {visualContext
                         ? "Open Ask to type or talk, or open Practice to quiz yourself."
