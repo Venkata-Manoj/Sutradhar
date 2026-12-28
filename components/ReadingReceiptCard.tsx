@@ -199,7 +199,7 @@ export function ReadingReceiptCard({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
         <div>
           <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
-            Reading receipt · {sourceTitle}
+            Your score card · {sourceTitle}
           </h3>
           <p className="text-xs font-medium text-[var(--leaf-text)]">
             Score: {receipt.score} / {receipt.total}

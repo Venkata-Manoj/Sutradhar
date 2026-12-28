@@ -222,7 +222,7 @@ export function TeachBackCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Teach it back</h3>
+          <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Explain it in your words</h3>
           <p className="text-xs text-[var(--ink-secondary)]">{promptText}</p>
         </div>
         <button

@@ -610,7 +610,7 @@ export function TalkModeButton({
               }}
               className="h-3.5 w-3.5 accent-[var(--sarvam-blue)]"
             />
-            <span>Auto-send on silence (resets off after voice mode)</span>
+            <span>Send when I stop talking</span>
           </label>
 
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--ink-secondary)]">

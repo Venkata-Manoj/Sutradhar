@@ -128,6 +128,7 @@ import { StudioTabBar } from "./StudioTabBar";
 import {
   computeCurrentGuideStep,
   FIRST_VISIT_TIPS_KEY,
+  getPlainVoiceLabel,
   GUIDE_STEPS,
   isDevModeEnabledFromSearch,
   LANGUAGE_STORAGE_KEY,
@@ -527,6 +528,10 @@ export function OmniComposer() {
       const savedMode = window.localStorage.getItem(GUIDE_MODE_STORAGE_KEY);
       if (savedMode === "book" || savedMode === "plaque") {
         setGuideMode(savedMode);
+      }
+      const savedLang = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      if (savedLang && isAllowedLanguageId(savedLang)) {
+        setOutputLanguageId(savedLang);
       }
       const savedLevel = window.localStorage.getItem(READING_LEVEL_KEY);
       if (savedLevel) setReadingLevel(normalizeReadingLevel(savedLevel));
@@ -1230,7 +1235,7 @@ export function OmniComposer() {
           version: pMeta.version,
           theme: pMeta.theme,
           source: "session_rule",
-          reason: "Instant answer served from pre-cached sample (0 API credits).",
+          reason: "Instant, saved copy",
           locked: personaLocked,
           switched: false,
           flagged: false,
@@ -3862,14 +3867,20 @@ export function OmniComposer() {
               </div>
             </div>
 
-            {/* 2. Voice Picker (Sarvam Bulbul-style selectable rows) */}
+            {/* 2. Voice Picker */}
             <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
-              <span className="block text-xs font-semibold text-[var(--ink-primary)]">
-                Narrator voice
-              </span>
+              <div>
+                <span className="block text-xs font-semibold text-[var(--ink-primary)]">
+                  Narrator voice
+                </span>
+                <p className="text-[11px] text-[var(--ink-muted)]">
+                  Pick how you want the page explained. Your page stays the same.
+                </p>
+              </div>
               <div className="grid gap-1.5" role="group" aria-label="Select narrator voice">
                 {PERSONA_LIST.map((p) => {
                   const active = selectedPersona === p.id;
+                  const plain = getPlainVoiceLabel(p.id);
                   return (
                     <button
                       key={p.id}
@@ -3889,24 +3900,13 @@ export function OmniComposer() {
                           style={{ backgroundColor: p.theme.accentColor }}
                         />
                         <span className="min-w-0 leading-tight">
-                          <span className="flex items-baseline gap-1.5 text-xs font-semibold">
-                            <span>{p.displayName}</span>
-                            {p.nativeName && (
-                              <>
-                                <span aria-hidden="true" className="opacity-55">·</span>
-                                <span lang="hi" className="text-[11px] font-normal opacity-80">
-                                  {p.nativeName}
-                                </span>
-                              </>
-                            )}
+                          <span className="block text-xs font-semibold">
+                            {plain.title}
                           </span>
                           <span className="block truncate text-[11px] font-normal text-[var(--ink-muted)]">
-                            {p.subtitle}
+                            {p.displayName} · {p.nativeName}
                           </span>
                         </span>
-                      </span>
-                      <span className="shrink-0 text-[10px] text-[var(--ink-muted)]">
-                        {p.voiceDisplayName}
                       </span>
                     </button>
                   );
@@ -3917,9 +3917,14 @@ export function OmniComposer() {
             {/* 3. Reading Level (Book Page mode) */}
             {guideMode === "book" && (
               <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
-                <span className="block text-xs font-semibold text-[var(--ink-primary)]">
-                  Reading level
-                </span>
+                <div>
+                  <span className="block text-xs font-semibold text-[var(--ink-primary)]">
+                    Reading level
+                  </span>
+                  <p className="text-[11px] text-[var(--ink-muted)]">
+                    Choose simpler words or deeper details for answers and quizzes.
+                  </p>
+                </div>
                 <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Reading level">
                   {READING_LEVELS.filter((lvl) => !(userSettings.kidMode && lvl.id === "deep")).map((lvl) => {
                     const active = (userSettings.kidMode ? "easy" : readingLevel) === lvl.id;
@@ -3954,39 +3959,40 @@ export function OmniComposer() {
               </div>
             )}
 
-            {/* 4. Language Selector */}
+            {/* 4. Language Selector Dropdown (native names, remembered in localStorage) */}
             <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+              <label
+                htmlFor="output-language-select"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]"
+              >
                 <GlobeIcon className="h-3.5 w-3.5 text-[var(--sarvam-blue)]" />
-                Language
-              </span>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Output language">
-                {OUTPUT_LANGUAGES.map((lang) => {
-                  const active = outputLanguageId === lang.id;
-                  return (
-                    <button
-                      key={lang.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        manualLangChangeRef.current = Date.now();
-                        setOutputLanguageId(lang.id);
-                        audioControllerRef.current?.cancel("cancelled");
-                      }}
-                      className={`min-h-[34px] cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors duration-150 sm:min-h-[30px] ${
-                        active
-                          ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)] font-semibold"
-                          : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
-                      }`}
-                    >
-                      {lang.label}
-                      {lang.id !== "en-IN" ? (
-                        <span className="ml-1 opacity-75">{lang.nativeLabel}</span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
+                <span>Language</span>
+              </label>
+              <select
+                id="output-language-select"
+                aria-label="Output language"
+                value={outputLanguageId}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  manualLangChangeRef.current = Date.now();
+                  setOutputLanguageId(next);
+                  try {
+                    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+                  } catch {
+                    // ignore storage errors
+                  }
+                  audioControllerRef.current?.cancel("cancelled");
+                }}
+                className="min-h-[44px] w-full cursor-pointer rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 py-2 text-sm font-medium text-[var(--ink-primary)] focus:border-[var(--sarvam-blue)] focus:outline-none"
+              >
+                {OUTPUT_LANGUAGES.map((lang) => (
+                  <option key={lang.id} value={lang.id}>
+                    {lang.id === "en-IN"
+                      ? lang.label
+                      : `${lang.nativeLabel} (${lang.label})`}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* 4. Advanced Routing Controls */}
@@ -4327,26 +4333,26 @@ export function OmniComposer() {
                   <button
                     type="button"
                     onClick={() => setTeachBackOpen((v) => !v)}
-                    className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
+                    className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
                   >
-                    Teach it back
+                    Explain it in your words
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setReadAloudOpen((v) => !v)}
-                    className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
+                    className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
                   >
-                    Read it yourself
+                    Practice reading aloud
                   </button>
 
                   <button
                     type="button"
                     disabled={pageTalkLoading}
                     onClick={() => void handleStartPageTalk()}
-                    className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
+                    className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
                   >
-                    {pageTalkLoading ? "Writing Page Talk…" : "Page Talk"}
+                    {pageTalkLoading ? "Loading…" : "Listen to two friends talk about this page"}
                   </button>
 
                   {readingBuddyConfig?.configured && (
@@ -4969,7 +4975,7 @@ export function OmniComposer() {
                     onClick={() => void handleCompareAll3()}
                     className="btn-sutra-secondary inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center rounded-full px-4 text-xs font-medium transition-colors disabled:opacity-55 sm:flex-initial"
                   >
-                    {comparing ? "Comparing…" : "Compare all 3"}
+                    {comparing ? "Comparing…" : "Compare the 3 styles"}
                   </button>
                   <button
                     type="submit"
