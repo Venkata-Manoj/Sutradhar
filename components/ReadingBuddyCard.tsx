@@ -163,6 +163,25 @@ export function ReadingBuddyCard({
     const maxSec = config.maxDurationSec || VOICE_AGENT_MAX_DURATION_SEC;
     setRemainingSec(maxSec);
 
+    let micState = "unknown";
+    try {
+      if (navigator.permissions?.query) {
+        const perm = await navigator.permissions.query({
+          name: "microphone" as PermissionName,
+        });
+        micState = perm.state;
+      }
+    } catch {
+      micState = "unknown";
+    }
+    pushDevLog(`start mic_permission=${micState}`);
+    if (micState === "denied") {
+      setMicPrompting(false);
+      setStarting(false);
+      setError("Microphone is off. Allow it in your browser and try again.");
+      return;
+    }
+
     let agent: ConversationAgent | null = null;
     try {
       const langName = mapLanguageIdToVoiceAgentName(
@@ -195,7 +214,7 @@ export function ReadingBuddyCard({
           agent_variables: variables,
         },
         stateCallback: (next) => {
-          pushDevLog(`state=${next}`);
+          pushDevLog(`state=${next} mic=${micState}`);
           setCallState(next);
           if (
             next === AgentState.CONNECTED ||
@@ -208,13 +227,38 @@ export function ReadingBuddyCard({
           } else if (next === AgentState.ERROR) {
             clearConnectTimeout();
             setMicPrompting(false);
-            setError("Reading Buddy couldn't connect. Try again or use Quiz me.");
+            setError(
+              micState === "denied"
+                ? "Microphone is off. Allow it in your browser and try again."
+                : "Reading Buddy couldn't connect. Try again or use Quiz me."
+            );
             void stopCall(false);
           }
         },
         telemetryCallback: (evt) => {
-          if (evt.name.includes("error") || evt.name.includes("fail")) {
-            pushDevLog(`telemetry=${evt.name} ${JSON.stringify(evt.properties || {})}`);
+          const props = (evt.properties || {}) as Record<string, unknown>;
+          if (
+            evt.name === "ws_disconnected" ||
+            evt.name === "ws_error" ||
+            evt.name === "session_ended" ||
+            evt.name.includes("error") ||
+            evt.name.includes("fail")
+          ) {
+            const closeCode = props.code !== undefined ? ` ws_code=${String(props.code)}` : "";
+            const reason = props.reason !== undefined ? ` reason=${String(props.reason)}` : "";
+            pushDevLog(
+              `telemetry=${evt.name}${closeCode}${reason} mic=${micState} props=${JSON.stringify(props)}`
+            );
+            if (evt.name === "ws_disconnected" && !connectedRef.current) {
+              clearConnectTimeout();
+              setMicPrompting(false);
+              setError(
+                micState === "denied"
+                  ? "Microphone is off. Allow it in your browser and try again."
+                  : "Reading Buddy couldn't connect. Try again or use Quiz me."
+              );
+              void stopCall(false);
+            }
           }
         },
         audioLevelCallback: (level) => {
@@ -262,15 +306,20 @@ export function ReadingBuddyCard({
     } catch (err) {
       clearConnectTimeout();
       setMicPrompting(false);
-      const errName = err instanceof Error ? err.name : "";
+      const errName = err instanceof Error ? err.name : typeof err;
       const msg = err instanceof Error ? err.message : String(err);
       const reasonMatch = msg.match(/"reason"\s*:\s*"([a-z_]+)"/i);
       const reason = reasonMatch?.[1] || "upstream";
-      pushDevLog(`error=${reason} name=${errName} msg=${msg}`);
-      if (errName === "NotAllowedError" || errName === "PermissionDeniedError" || /permission|denied|microphone/i.test(msg)) {
-        setError("Microphone access is blocked. Allow it in your browser settings and try again.");
-      } else if (errName === "NotFoundError") {
-        setError("No microphone found. Try Quiz me instead.");
+      pushDevLog(`error=${reason} name=${errName} msg=${msg} mic=${micState}`);
+      if (
+        errName === "NotAllowedError" ||
+        errName === "PermissionDeniedError" ||
+        errName === "NotFoundError" ||
+        errName === "NotReadableError" ||
+        errName === "OverconstrainedError" ||
+        /permission|denied|microphone/i.test(msg)
+      ) {
+        setError("Microphone is off. Allow it in your browser and try again.");
       } else if (reason === "rate_limited" || /429|resting/i.test(msg)) {
         setLimitHit(true);
         setError("Reading Buddy is resting today. Try Listen or Quiz me.");
