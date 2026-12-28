@@ -457,6 +457,7 @@ export function OmniComposer() {
   const [readAloudOpen, setReadAloudOpen] = useState(false);
   const [familyCardOpen, setFamilyCardOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<StudioTab>("read");
+  const [devFlagFromUrl, setDevFlagFromUrl] = useState(false);
   const [readingBuddyOpen, setReadingBuddyOpen] = useState(false);
   const [readingBuddyConfig, setReadingBuddyConfig] =
     useState<ReadingBuddyStatusConfig | null>(null);
@@ -532,6 +533,9 @@ export function OmniComposer() {
       const savedLang = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
       if (savedLang && isAllowedLanguageId(savedLang)) {
         setOutputLanguageId(savedLang);
+      }
+      if (isDevModeEnabledFromSearch(window.location.search, false)) {
+        setDevFlagFromUrl(true);
       }
       const savedLevel = window.localStorage.getItem(READING_LEVEL_KEY);
       if (savedLevel) setReadingLevel(normalizeReadingLevel(savedLevel));
@@ -3379,6 +3383,8 @@ export function OmniComposer() {
     setError(null);
   }
 
+  const showDevTools = !userSettings.kidMode && (userSettings.showDevTools || devFlagFromUrl);
+
   return (
     <div
       className={`space-y-5 ${
@@ -3662,29 +3668,33 @@ export function OmniComposer() {
             {/* 1. Source Upload & Preview */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[var(--ink-primary)]">Source</span>
-                <label className="sr-only" htmlFor="ocr-language">
-                  OCR language
-                </label>
-                <select
-                  id="ocr-language"
-                  aria-label="Document OCR language"
-                  value={ocrLanguage}
-                  onChange={(e) => setOcrLanguage(e.target.value)}
-                  className="min-h-[30px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)]"
-                >
-                  {Array.from(
-                    new Map(
-                      OUTPUT_LANGUAGES.filter(
-                        (l) => l.id !== "hinglish" && l.id !== "tenglish"
-                      ).map((l) => [l.ttsLanguageCode, l])
-                    ).values()
-                  ).map((l) => (
-                    <option key={l.ttsLanguageCode} value={l.ttsLanguageCode}>
-                      OCR: {l.ttsLanguageCode}
-                    </option>
-                  ))}
-                </select>
+                <span className="text-xs font-semibold text-[var(--ink-primary)]">Your page</span>
+                {showDevTools && (
+                  <>
+                    <label className="sr-only" htmlFor="ocr-language">
+                      OCR language
+                    </label>
+                    <select
+                      id="ocr-language"
+                      aria-label="Document OCR language"
+                      value={ocrLanguage}
+                      onChange={(e) => setOcrLanguage(e.target.value)}
+                      className="min-h-[30px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)]"
+                    >
+                      {Array.from(
+                        new Map(
+                          OUTPUT_LANGUAGES.filter(
+                            (l) => l.id !== "hinglish" && l.id !== "tenglish"
+                          ).map((l) => [l.ttsLanguageCode, l])
+                        ).values()
+                      ).map((l) => (
+                        <option key={l.ttsLanguageCode} value={l.ttsLanguageCode}>
+                          OCR: {l.ttsLanguageCode}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
               </div>
 
               <div
@@ -3995,7 +4005,8 @@ export function OmniComposer() {
               </select>
             </div>
 
-            {/* 4. Advanced Routing Controls */}
+            {/* 4. Advanced Routing Controls (hidden unless Settings > developer mode or ?dev=1) */}
+            {showDevTools && (
             <details className="border-t border-[var(--border-hairline)] pt-3">
               <summary className="cursor-pointer list-none text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
                 Advanced routing controls
@@ -4079,6 +4090,7 @@ export function OmniComposer() {
                 </label>
               </div>
             </details>
+            )}
           </aside>
 
           {/* RIGHT CANVAS: Active Stage, Output Thread, Composer & Audio Dock */}
@@ -4122,9 +4134,9 @@ export function OmniComposer() {
               >
                 {[
                   { id: "upload", label: "Uploading", done: stage !== "ingesting" || elapsedSec >= 2, active: stage === "ingesting" && elapsedSec < 2 },
-                  { id: "ocr", label: "Reading text (Document AI)", done: stage === "generating" || (stage === "idle" && ttsStatus === "synthesizing"), active: stage === "ingesting" && elapsedSec >= 2 },
-                  { id: "think", label: "Thinking (Sarvam 105B)", done: stage === "idle" && ttsStatus === "synthesizing", active: stage === "generating" },
-                  { id: "voice", label: "Preparing voice (Bulbul)", done: false, active: stage === "idle" && ttsStatus === "synthesizing" },
+                  { id: "ocr", label: showDevTools ? "Reading text (Document AI)" : "Reading text", done: stage === "generating" || (stage === "idle" && ttsStatus === "synthesizing"), active: stage === "ingesting" && elapsedSec >= 2 },
+                  { id: "think", label: showDevTools ? "Thinking (Sarvam 105B)" : "Thinking", done: stage === "idle" && ttsStatus === "synthesizing", active: stage === "generating" },
+                  { id: "voice", label: showDevTools ? "Preparing voice (Bulbul)" : "Preparing voice", done: false, active: stage === "idle" && ttsStatus === "synthesizing" },
                 ].map((step, i, arr) => (
                   <span key={step.id} className="inline-flex items-center gap-1.5">
                     {step.done ? (
@@ -5329,8 +5341,8 @@ export function OmniComposer() {
         }
       />
 
-      {/* Collapsible Developer / Trace Panel (hidden in Kid mode) */}
-      {!userSettings.kidMode && (
+      {/* Collapsible Developer / Trace Panel (only when developer mode or ?dev=1 is active) */}
+      {showDevTools && (
         <TracePanel
           sessionId={sessionId}
           turnCount={Math.floor(messages.length / 2)}

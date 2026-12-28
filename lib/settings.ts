@@ -6,6 +6,7 @@ export interface UserSettings {
   showCitations: boolean;
   kidMode: boolean;
   voiceSpeed: number;
+  showDevTools: boolean;
 }
 
 export const SETTINGS_STORAGE_KEY = "sutradhar_settings_v1";
@@ -18,6 +19,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   showCitations: true,
   kidMode: false,
   voiceSpeed: 1.0,
+  showDevTools: false,
 };
 
 export function clampVoiceSpeed(raw: unknown): number {
@@ -36,5 +38,6 @@ export function normalizeUserSettings(raw: Partial<UserSettings> | null | undefi
     showCitations: typeof raw.showCitations === "boolean" ? raw.showCitations : true,
     kidMode: typeof raw.kidMode === "boolean" ? raw.kidMode : false,
     voiceSpeed: clampVoiceSpeed(raw.voiceSpeed),
+    showDevTools: typeof raw.showDevTools === "boolean" ? raw.showDevTools : false,
   };
 }

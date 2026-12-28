@@ -147,6 +147,23 @@ export function SettingsSheet({
             />
           </label>
 
+          <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-3">
+            <span>
+              <span className="block font-medium text-[var(--ink-primary)]">
+                Show how it works (for developers)
+              </span>
+              <span className="block text-[11px] text-[var(--ink-muted)]">
+                Shows advanced routing, OCR codes, model names, and trace panel. Also enabled by ?dev=1.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={settings.showDevTools}
+              onChange={(e) => onChange({ showDevTools: e.target.checked })}
+              className="h-4 w-4 accent-[var(--sarvam-blue)]"
+            />
+          </label>
+
           <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-3">
             <div className="flex justify-between">
               <span className="font-medium text-[var(--ink-primary)]">Voice speed (Bulbul pace)</span>
