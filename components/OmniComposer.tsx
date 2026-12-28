@@ -1381,6 +1381,18 @@ export function OmniComposer() {
           stats: { ingestMs: 0, routeMs: 0, ttftMs: 0, totalMs: 0 },
         };
         setMessages((prev) => {
+          if (
+            !opts?.fromDeepLink &&
+            prev.some(
+              (m) =>
+                m.role === "assistant" &&
+                m.sourceId === sampleCtx.imageHash &&
+                m.languageId === lOpt.id &&
+                m.personaId === pMeta.id
+            )
+          ) {
+            return prev;
+          }
           if (prev.length === 0) return [userItem, assistantItem];
           const divider: MessageItem = {
             id: `div_${ixId}`,
@@ -4244,18 +4256,9 @@ export function OmniComposer() {
                     <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
                       {visualContext
                         ? "Open Ask to type or talk, or open Practice to quiz yourself."
-                        : "Choose one of the 3 stories or upload your page above, or open Change page below."}
+                        : "Choose one of the 3 stories or upload your page above, or use Change page on the left."}
                     </p>
                   </div>
-                  {!visualContext && (
-                    <button
-                      type="button"
-                      onClick={() => setChangePageOpen(true)}
-                      className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 text-xs font-semibold"
-                    >
-                      Change page
-                    </button>
-                  )}
                 </div>
               ) : (() => {
                 const activeSourceId = visualContext?.imageHash;
