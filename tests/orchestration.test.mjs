@@ -3017,4 +3017,16 @@ test("UXF6: Challenge a friend sits right under Score with one-click link build 
   assert.ok(challengeSrc.includes('addEventListener("hashchange"'));
 });
 
+test("UXF7: plain tooltips, quiz Try again reset returns Check answers, and toast stacks above Install app chip", async () => {
+  const { readFileSync } = await import("node:fs");
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(!composerSrc.includes("Start a 3-minute voice quiz with Sarvam Voice Agents"));
+  assert.ok(!composerSrc.includes("Record question with Saaras voice input"));
+  assert.ok(composerSrc.includes("Ask by voice"));
+  assert.ok(composerSrc.includes("fixed bottom-36 right-4 z-50"));
+  const quizSrc = readFileSync("components/BookQuizCard.tsx", "utf8");
+  assert.ok(quizSrc.includes("Try again"));
+  assert.ok(quizSrc.includes("setSubmitted(false)"));
+});
+
 

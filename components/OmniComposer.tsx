@@ -5081,7 +5081,7 @@ export function OmniComposer() {
                     aria-label={
                       sttStatus === "recording"
                         ? "Stop recording question"
-                        : "Record question with Saaras voice input"
+                        : "Ask by voice"
                     }
                     className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors disabled:opacity-55 ${
                       sttStatus === "recording"
@@ -5441,7 +5441,7 @@ export function OmniComposer() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 right-4 z-50 rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2 text-xs font-medium text-[var(--leaf-text)] shadow-md sm:bottom-24 sm:right-6"
+          className="fixed bottom-36 right-4 z-50 rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2 text-xs font-medium text-[var(--leaf-text)] shadow-md md:bottom-20 md:right-6"
         >
           {toastMsg}
         </div>

@@ -244,15 +244,27 @@ export function BookQuizCard({
               Check answers ({answeredCount}/{total})
             </button>
           ) : (
-            onNewQuestions && (
+            <>
               <button
                 type="button"
-                onClick={onNewQuestions}
+                onClick={() => {
+                  setSelected({});
+                  setSubmitted(false);
+                }}
                 className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-4 py-2 text-xs font-medium"
               >
-                New questions
+                Try again
               </button>
-            )
+              {onNewQuestions && (
+                <button
+                  type="button"
+                  onClick={onNewQuestions}
+                  className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-4 py-2 text-xs font-medium"
+                >
+                  New questions
+                </button>
+              )}
+            </>
           )}
         </div>
       )}
