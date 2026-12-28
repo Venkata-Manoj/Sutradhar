@@ -49,7 +49,7 @@ export function SettingsSheet({
             <span>
               <span className="block font-medium text-[var(--ink-primary)]">Auto-play voice</span>
               <span className="block text-[11px] text-[var(--ink-muted)]">
-                Read answers aloud with Bulbul when ready.
+                Read answers aloud when ready.
               </span>
             </span>
             <input
@@ -153,7 +153,9 @@ export function SettingsSheet({
                 Show how it works (for developers)
               </span>
               <span className="block text-[11px] text-[var(--ink-muted)]">
-                Shows advanced routing, OCR codes, model names, and trace panel. Also enabled by ?dev=1.
+                {settings.showDevTools
+                  ? "Shows advanced routing, OCR codes, model names, and trace panel. Also enabled by ?dev=1."
+                  : "Off by default."}
               </span>
             </span>
             <input
@@ -166,7 +168,7 @@ export function SettingsSheet({
 
           <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-3">
             <div className="flex justify-between">
-              <span className="font-medium text-[var(--ink-primary)]">Voice speed (Bulbul pace)</span>
+              <span className="font-medium text-[var(--ink-primary)]">Voice speed</span>
               <span className="font-mono-data text-[var(--ink-secondary)]">
                 {settings.voiceSpeed.toFixed(2)}×
               </span>
