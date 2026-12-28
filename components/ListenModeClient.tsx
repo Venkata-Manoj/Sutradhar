@@ -11,6 +11,8 @@ import {
   mapListenShortcutKey,
   matchVoiceQuizOption,
   parseListenSearchParams,
+  playListenCue,
+  vibrateListenCue,
 } from "@/lib/listen-mode";
 import { splitReadAlongSentences } from "@/lib/read-along";
 import { SAMPLE_INPUTS } from "@/lib/sample-inputs";
@@ -123,7 +125,25 @@ export function ListenModeClient() {
     quizScoreRef.current = quizScore;
   }, [quizScore]);
 
+  const thinkingTickRef = useRef<number | null>(null);
+
+  const stopThinkingTick = useCallback(() => {
+    if (thinkingTickRef.current !== null) {
+      window.clearInterval(thinkingTickRef.current);
+      thinkingTickRef.current = null;
+    }
+  }, []);
+
+  const startThinkingTick = useCallback(() => {
+    stopThinkingTick();
+    playListenCue("thinking_tick");
+    thinkingTickRef.current = window.setInterval(() => {
+      playListenCue("thinking_tick");
+    }, 1800);
+  }, [stopThinkingTick]);
+
   const stopAudio = useCallback(() => {
+    stopThinkingTick();
     playingSeqRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
@@ -182,7 +202,18 @@ export function ListenModeClient() {
       if (!res.ok) throw new Error("Voice could not be played right now.");
       const blob = await res.blob();
       if (mySeq !== playingSeqRef.current) return false;
-      const url = URL.createObjectURL(blob);
+      // Guard: stop any other HTMLAudioElement / SpeechSynthesis before starting (never two audios at once)
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+    const url = URL.createObjectURL(blob);
       return new Promise<boolean>((resolve, reject) => {
         const audio = audioRef.current ?? new Audio();
         audioRef.current = audio;
@@ -325,6 +356,7 @@ export function ListenModeClient() {
     async (question: string) => {
       if (!parsed.sourceId) return;
       setPhase("thinking");
+      startThinkingTick();
       announce("Thinking");
       try {
         const isSample = parsed.sourceId.startsWith("sample_");
@@ -366,18 +398,20 @@ export function ListenModeClient() {
           }
         }
         const shortReply = capListenAnswerSentences(replyText, 3);
+        stopThinkingTick();
         if (!shortReply) throw new Error("Could not build an answer from the page.");
         announce(`Answer ready. ${shortReply}`);
         const done = await speakLines([shortReply, strings.askEnd]);
         if (done) setPhase("ready");
       } catch (err) {
+        stopThinkingTick();
         const msg = err instanceof Error ? err.message : "Could not answer right now.";
         announce(msg);
         const done = await speakLines([msg, strings.askEnd]);
         if (done) setPhase("ready");
       }
     },
-    [announce, parsed.languageId, parsed.level, parsed.sourceId, speakLines, strings.askEnd]
+    [announce, parsed.languageId, parsed.level, parsed.sourceId, speakLines, startThinkingTick, stopThinkingTick, strings.askEnd]
   );
 
   const startRecording = useCallback(
@@ -408,6 +442,8 @@ export function ListenModeClient() {
           const wasCancelled = cancelledRecRef.current;
           const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
           cleanupMic();
+          playListenCue("mic_close");
+          vibrateListenCue(40);
           if (!wasCancelled) {
             void onRecordingCompleteRef.current(blob, intent);
           }
@@ -451,6 +487,8 @@ export function ListenModeClient() {
         }
 
         recorder.start();
+        playListenCue("mic_open");
+        vibrateListenCue([35, 30, 35]);
         setPhase(intent === "quiz" ? "quiz_listening" : "listening");
         announce(
           intent === "quiz"
@@ -712,16 +750,17 @@ export function ListenModeClient() {
     void load();
     return () => {
       active = false;
+      stopThinkingTick();
       cleanupMic();
       stopAudio();
     };
-  }, [announce, cleanupMic, parsed.sourceId, stopAudio, strings.expired, strings.guideIntro]);
+  }, [announce, cleanupMic, parsed.sourceId, stopAudio, stopThinkingTick, strings.expired, strings.guideIntro]);
 
   // Speak one short intro on open (or expired message); respects browser autoplay policies
   useEffect(() => {
     if (introSpoken) return;
-    if (phase === "expired") {
-      setIntroSpoken(true);
+      if (phase === "expired") {
+        setIntroSpoken(true);
       const mySeq = ++playingSeqRef.current;
       void speakOne(strings.expired, mySeq).catch(() => {});
     } else if (phase === "ready" && title) {
