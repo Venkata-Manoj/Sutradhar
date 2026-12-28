@@ -3059,4 +3059,14 @@ test("P1-P6: Reading Buddy error diagnostics, dedupe, neutral notice, plain sett
   assert.ok(swSrc.includes("offlineHtmlResponse"));
 });
 
+test("RB1: production CSP allows blob: in script-src and worker-src without adding data: to script-src", async () => {
+  const { readFileSync } = await import("node:fs");
+  const nextCfg = readFileSync("next.config.ts", "utf8");
+  const prodScriptLine = nextCfg.match(/"script-src 'self' 'unsafe-inline'[^"]*"/)?.[0] || "";
+  assert.ok(prodScriptLine.includes("blob:"), `Expected blob: in ${prodScriptLine}`);
+  assert.ok(!prodScriptLine.includes("data:"), `Did not expect data: in ${prodScriptLine}`);
+  assert.ok(nextCfg.includes('"worker-src \'self\' blob:"'));
+  assert.ok(nextCfg.includes("wss://*.sarvam.ai"));
+});
+
 

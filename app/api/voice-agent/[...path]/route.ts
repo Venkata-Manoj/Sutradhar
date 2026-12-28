@@ -170,10 +170,25 @@ export async function GET(
       );
     }
 
-    // Never log signed URLs or API keys
+    // Log only the WebSocket host (never the full signed URL, query token, or API key)
+    let wsHost = "";
+    try {
+      wsHost = new URL(data.url).host;
+    } catch {
+      wsHost = "";
+    }
+    if (wsHost) {
+      console.info("[voice-agent]", correlationId, "signed_url_ws_host:", wsHost);
+    }
     return NextResponse.json(
       { url: data.url, reference_id: data.reference_id },
-      { headers: { "x-correlation-id": correlationId, "Cache-Control": "no-store" } }
+      {
+        headers: {
+          "x-correlation-id": correlationId,
+          ...(wsHost ? { "x-voice-agent-ws-host": wsHost } : {}),
+          "Cache-Control": "no-store",
+        },
+      }
     );
   } catch (err) {
     console.error("[voice-agent]", correlationId, err);
