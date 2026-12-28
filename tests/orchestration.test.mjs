@@ -3069,4 +3069,20 @@ test("RB1: production CSP allows blob: in script-src and worker-src without addi
   assert.ok(nextCfg.includes("wss://*.sarvam.ai"));
 });
 
+test("RB2-RB4: Reading Buddy pre-quiz panel, step diagnostics, TracePanel status, and quiz auto-retry", async () => {
+  const { readFileSync } = await import("node:fs");
+  const composer = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composer.includes('const next = !readingBuddyOpen;'));
+  assert.ok(composer.includes("quizQuestions.slice(0, 3)"));
+  assert.ok(composer.includes("voiceAgentStatus={voiceAgentStatus}"));
+  assert.ok(composer.includes("if (!res.ok && res.status >= 500)"));
+
+  const rb = readFileSync("components/ReadingBuddyCard.tsx", "utf8");
+  assert.ok(rb.includes("stepRef"));
+  assert.ok(rb.includes('inferredStep = /worklet|addModule|AudioWorklet/i.test(msg)'));
+
+  const trace = readFileSync("components/TracePanel.tsx", "utf8");
+  assert.ok(trace.includes("Voice Agents (Reading Buddy"));
+});
+
 

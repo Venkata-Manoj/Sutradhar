@@ -2638,20 +2638,36 @@ export function OmniComposer() {
     }
     setQuizLoading(true);
     try {
-      const res = await fetch("/api/quiz", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId: sessionIdRef.current || undefined,
-          languageId: targetLang,
-          activeSourceHash: targetHash ?? undefined,
-          sampleId: options?.savedPageText ? undefined : (activeSampleId ?? undefined),
-          questionCount: options?.questionCount ?? userSettings.quizLength,
-          readingLevel: userSettings.kidMode ? "easy" : readingLevel,
-          focusLines: options?.focusLines,
-          savedPageText: options?.savedPageText,
-        }),
+      const requestBody = JSON.stringify({
+        sessionId: sessionIdRef.current || undefined,
+        languageId: targetLang,
+        activeSourceHash: targetHash ?? undefined,
+        sampleId: options?.savedPageText ? undefined : (activeSampleId ?? undefined),
+        questionCount: options?.questionCount ?? userSettings.quizLength,
+        readingLevel: userSettings.kidMode ? "easy" : readingLevel,
+        focusLines: options?.focusLines,
+        savedPageText: options?.savedPageText,
       });
+
+      const doFetch = () =>
+        fetch("/api/quiz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: requestBody,
+        });
+
+      let res: Response;
+      try {
+        res = await doFetch();
+        if (!res.ok && res.status >= 500) {
+          await new Promise((r) => setTimeout(r, 400));
+          res = await doFetch();
+        }
+      } catch {
+        await new Promise((r) => setTimeout(r, 400));
+        res = await doFetch();
+      }
+
       if (res.status === 401) {
         setNeedsUnlock(true);
         throw new Error("Enter the demo access passcode to run a quiz.");
