@@ -371,6 +371,8 @@ export function OmniComposer() {
   const [activeSampleId, setActiveSampleId] = useState<string | null>(null);
   const pendingSampleResetRef = useRef(false);
   const sampleCacheRef = useRef<SampleCacheBundle | null>(null);
+  const sampleCachePromiseRef = useRef<Promise<SampleCacheBundle | null> | null>(null);
+  const scrollCleanupRef = useRef<(() => void) | null>(null);
 
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [showSarvamFlow, setShowSarvamFlow] = useState(false);
@@ -594,12 +596,21 @@ export function OmniComposer() {
     window.addEventListener("keydown", markInteracted, { once: true, passive: true });
 
     // Load static sample cache once (zero API calls for default sample demos)
-    fetch("/cache/samples.json")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((bundle: SampleCacheBundle | null) => {
-        if (bundle && bundle.samples) sampleCacheRef.current = bundle;
-      })
-      .catch(() => {})
+    const fetchSamplesBundle = () => {
+      const p = fetch("/cache/samples.json")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((bundle: SampleCacheBundle | null) => {
+          if (bundle && bundle.samples) {
+            sampleCacheRef.current = bundle;
+            return bundle;
+          }
+          return null;
+        })
+        .catch(() => null);
+      sampleCachePromiseRef.current = p;
+      return p;
+    };
+    void fetchSamplesBundle()
       .finally(() => {
         // Support exhibit deep links: /?sample=<id>&persona=<id>&lang=<code>
         const params = new URLSearchParams(window.location.search);
@@ -858,33 +869,92 @@ export function OmniComposer() {
     });
     audioControllerRef.current = controller;
 
+    const scrollToSampleAnswer = (sampleId: string) => {
+      scrollCleanupRef.current?.();
+      const selector = `[data-sample-source="sample_${sampleId}"]`;
+      const tryScroll = () => {
+        const answerEl = document.querySelector(selector);
+        if (answerEl) {
+          answerEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          return true;
+        }
+        return false;
+      };
+      if (tryScroll()) return;
+
+      let done = false;
+      const cleanup = () => {
+        if (done) return;
+        done = true;
+        observer.disconnect();
+        window.clearTimeout(timer);
+        if (scrollCleanupRef.current === cleanup) scrollCleanupRef.current = null;
+      };
+      const observer = new MutationObserver(() => {
+        if (tryScroll()) cleanup();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      const timer = window.setTimeout(() => {
+        if (!tryScroll()) {
+          document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        cleanup();
+      }, 3000);
+      scrollCleanupRef.current = cleanup;
+    };
+
+    const handleLoadSampleDetail = (detail?: {
+      sampleId?: string;
+      personaId?: PersonaId;
+      scrollToAnswer?: boolean;
+      handled?: boolean;
+    }) => {
+      const match =
+        (detail?.sampleId
+          ? SAMPLE_INPUTS.find((s) => s.id === detail.sampleId)
+          : undefined) ||
+        SAMPLE_INPUTS.find((s) => s.personaId === detail?.personaId) ||
+        SAMPLE_INPUTS[0];
+      if (!match) return;
+      if (detail) detail.handled = true;
+
+      const run = () => {
+        if (!applySampleRef.current) return;
+        applySampleRef.current(match, { autoAsk: true });
+        if (detail?.scrollToAnswer) {
+          scrollToSampleAnswer(match.id);
+        }
+      };
+
+      if (sampleCacheRef.current) {
+        run();
+        return;
+      }
+      // Wait for static /cache/samples.json before falling back to live API calls
+      const pending = sampleCachePromiseRef.current ?? fetchSamplesBundle();
+      void pending.finally(run);
+    };
+
     const onLoadSample = (evt: Event) => {
       const custom = evt as CustomEvent<{
         sampleId?: string;
         personaId?: PersonaId;
         scrollToAnswer?: boolean;
+        handled?: boolean;
       }>;
-      const match =
-        (custom.detail?.sampleId
-          ? SAMPLE_INPUTS.find((s) => s.id === custom.detail?.sampleId)
-          : undefined) ||
-        SAMPLE_INPUTS.find((s) => s.personaId === custom.detail?.personaId) ||
-        SAMPLE_INPUTS[0];
-      if (match && applySampleRef.current) {
-        applySampleRef.current(match, { autoAsk: true });
-        if (custom.detail?.scrollToAnswer) {
-          window.setTimeout(() => {
-            const answerEl = document.querySelector(`[data-sample-source="sample_${match.id}"]`);
-            if (answerEl) {
-              answerEl.scrollIntoView({ behavior: "smooth", block: "center" });
-            } else {
-              document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }
-          }, 120);
-        }
-      }
+      handleLoadSampleDetail(custom.detail);
     };
     window.addEventListener("omni:load-sample", onLoadSample);
+
+    // Drain any sample click dispatched before OmniComposer finished hydrating
+    const winPending = window as unknown as {
+      __sutradharPendingSample?: { sampleId?: string; scrollToAnswer?: boolean };
+    };
+    if (winPending.__sutradharPendingSample) {
+      const queued = winPending.__sutradharPendingSample;
+      delete winPending.__sutradharPendingSample;
+      handleLoadSampleDetail(queued);
+    }
     const onPickAction = (evt: Event) => {
       const custom = evt as CustomEvent<{ action?: "camera" | "upload" | "paste" }>;
       if (custom.detail?.action) pickActionRef.current?.(custom.detail.action);
@@ -924,6 +994,7 @@ export function OmniComposer() {
       window.removeEventListener("online", syncOnline);
       window.removeEventListener("offline", syncOnline);
       if (tourTimerRef.current !== null) window.clearTimeout(tourTimerRef.current);
+      scrollCleanupRef.current?.();
       requestAbortRef.current?.abort();
       evalAbortRef.current?.abort();
       controller.dispose();
@@ -1172,9 +1243,12 @@ export function OmniComposer() {
         (m) => m.role === "assistant" && m.sourceId === `sample_${sample.id}`
       );
       if (alreadyShown) {
-        const el = document.querySelector(`[data-sample-source="sample_${sample.id}"]`);
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-        else messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        setActiveTab("read");
+        window.setTimeout(() => {
+          const el = document.querySelector(`[data-sample-source="sample_${sample.id}"]`);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+          else messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 40);
         return;
       }
     }
@@ -1508,10 +1582,10 @@ export function OmniComposer() {
     if (
       !selectedFile &&
       !isRetry &&
-      activeSampleId &&
-      messages.length === 0
+      effectiveSampleId &&
+      (messages.length === 0 || Boolean(options.overrideSampleId))
     ) {
-      const sampleMeta = SAMPLE_INPUTS.find((s) => s.id === activeSampleId);
+      const sampleMeta = SAMPLE_INPUTS.find((s) => s.id === effectiveSampleId);
       const isDefaultQuery =
         sampleMeta &&
         trimmed.toLowerCase() === sampleMeta.defaultQuery.trim().toLowerCase();
@@ -1519,9 +1593,9 @@ export function OmniComposer() {
         const cachedPersona: PersonaId = effectiveOverride ?? selectedPersona;
         const cachedAnswer = lookupCachedSampleAnswer(
           sampleCacheRef.current,
-          activeSampleId,
+          effectiveSampleId,
           cachedPersona,
-          outputLanguageId
+          effectiveLangId
         );
         if (cachedAnswer) {
           const pMeta = PERSONAS_BY_ID[cachedPersona];

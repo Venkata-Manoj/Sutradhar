@@ -34,13 +34,22 @@ const HERO_STORIES = [
   },
 ];
 
+type PendingSampleDetail = {
+  sampleId: string;
+  scrollToAnswer: boolean;
+  handled?: boolean;
+};
+
 function openSample(sampleId: string) {
-  window.dispatchEvent(
-    new CustomEvent("omni:load-sample", {
-      detail: { sampleId, scrollToAnswer: true },
-    })
-  );
-  document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const detail: PendingSampleDetail = { sampleId, scrollToAnswer: true, handled: false };
+  window.dispatchEvent(new CustomEvent("omni:load-sample", { detail }));
+  if (!detail.handled) {
+    (window as unknown as { __sutradharPendingSample?: PendingSampleDetail }).__sutradharPendingSample = {
+      sampleId,
+      scrollToAnswer: true,
+    };
+    document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 function triggerInputAction(action: "camera" | "upload" | "paste") {

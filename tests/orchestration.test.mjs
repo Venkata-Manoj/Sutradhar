@@ -2939,4 +2939,27 @@ test("UX: 5 tabs, stepper progression, ?dev=1 flag, plain labels, language stora
   assert.ok(heroSrc.includes("scrollToAnswer: true"));
 });
 
+test("UXF1: hero sample clicks queue before hydration, await samples.json, and wait for [data-sample-source] before scroll", async () => {
+  const { readFileSync } = await import("node:fs");
+  const heroSrc = readFileSync("components/HeroLauncher.tsx", "utf8");
+  assert.ok(heroSrc.includes("__sutradharPendingSample"));
+  assert.ok(heroSrc.includes("handled"));
+  assert.ok(heroSrc.includes("sample-premchand"));
+  assert.ok(heroSrc.includes("sample-panchatantra"));
+  assert.ok(heroSrc.includes("sample-tagore"));
+
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composerSrc.includes("sampleCachePromiseRef"));
+  assert.ok(composerSrc.includes("MutationObserver"));
+  assert.ok(composerSrc.includes("__sutradharPendingSample"));
+  assert.ok(composerSrc.includes("effectiveSampleId"));
+  assert.ok(composerSrc.includes("effectiveLangId"));
+
+  const bundle = JSON.parse(readFileSync("public/cache/samples.json", "utf8"));
+  for (const id of ["sample-premchand", "sample-panchatantra", "sample-tagore"]) {
+    assert.ok(bundle.samples[id], `Missing cached sample ${id}`);
+    assert.ok(Object.keys(bundle.samples[id].answers).length >= 3);
+  }
+});
+
 
