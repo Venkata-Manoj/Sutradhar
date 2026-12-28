@@ -38,6 +38,8 @@ function formatCountdown(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+export const READING_BUDDY_CONNECT_TIMEOUT_MS = 15_000;
+
 export function ReadingBuddyCard({
   config,
   pageTitle,
@@ -46,6 +48,8 @@ export function ReadingBuddyCard({
   languageId,
   kidMode,
   disabledOffline = false,
+  showDevTools = false,
+  onStartQuiz,
   onOpenPageTalk,
   onCallEnded,
   onClose,
@@ -57,6 +61,8 @@ export function ReadingBuddyCard({
   languageId: string;
   kidMode: boolean;
   disabledOffline?: boolean;
+  showDevTools?: boolean;
+  onStartQuiz?: () => void;
   onOpenPageTalk: () => void;
   onCallEnded: (summary: { questionsAnswered: number; durationSec: number }) => void;
   onClose: () => void;
@@ -71,14 +77,31 @@ export function ReadingBuddyCard({
   const [error, setError] = useState<string | null>(null);
   const [limitHit, setLimitHit] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [micPrompting, setMicPrompting] = useState(false);
+  const [devLogs, setDevLogs] = useState<string[]>([]);
 
   const agentRef = useRef<ConversationAgent | null>(null);
   const timerRef = useRef<number | null>(null);
+  const connectTimeoutRef = useRef<number | null>(null);
+  const connectedRef = useRef(false);
   const startedAtRef = useRef<number>(0);
   const userTurnsRef = useRef<number>(0);
   const endedReportedRef = useRef(false);
 
+  function pushDevLog(line: string) {
+    console.warn("[reading-buddy]", line);
+    setDevLogs((prev) => [...prev.slice(-11), `${new Date().toLocaleTimeString()} ${line}`]);
+  }
+
+  function clearConnectTimeout() {
+    if (connectTimeoutRef.current !== null) {
+      window.clearTimeout(connectTimeoutRef.current);
+      connectTimeoutRef.current = null;
+    }
+  }
+
   async function stopCall(reportResult = true) {
+    clearConnectTimeout();
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
@@ -92,6 +115,8 @@ export function ReadingBuddyCard({
         // ignore teardown errors
       }
     }
+    connectedRef.current = false;
+    setMicPrompting(false);
     setCallState(AgentState.IDLE);
     setAudioLevel(0);
     setMuted(false);
@@ -122,10 +147,17 @@ export function ReadingBuddyCard({
       setError("Needs internet to start a live Reading Buddy call.");
       return;
     }
+    if (questions.length === 0) {
+      setError("Take the quiz first, then Reading Buddy asks you the same 3 questions.");
+      return;
+    }
     setError(null);
     setLimitHit(false);
     setTranscripts([]);
+    setDevLogs([]);
     setStarting(true);
+    setMicPrompting(true);
+    connectedRef.current = false;
     endedReportedRef.current = false;
     userTurnsRef.current = 0;
     const maxSec = config.maxDurationSec || VOICE_AGENT_MAX_DURATION_SEC;
@@ -163,7 +195,27 @@ export function ReadingBuddyCard({
           agent_variables: variables,
         },
         stateCallback: (next) => {
+          pushDevLog(`state=${next}`);
           setCallState(next);
+          if (
+            next === AgentState.CONNECTED ||
+            next === AgentState.LISTENING ||
+            next === AgentState.SPEAKING
+          ) {
+            connectedRef.current = true;
+            setMicPrompting(false);
+            clearConnectTimeout();
+          } else if (next === AgentState.ERROR) {
+            clearConnectTimeout();
+            setMicPrompting(false);
+            setError("Reading Buddy couldn't connect. Try again or use Quiz me.");
+            void stopCall(false);
+          }
+        },
+        telemetryCallback: (evt) => {
+          if (evt.name.includes("error") || evt.name.includes("fail")) {
+            pushDevLog(`telemetry=${evt.name} ${JSON.stringify(evt.properties || {})}`);
+          }
         },
         audioLevelCallback: (level) => {
           setAudioLevel(Math.min(1, Math.max(0, level.rms * 3.5)));
@@ -188,6 +240,15 @@ export function ReadingBuddyCard({
 
       agentRef.current = agent;
       startedAtRef.current = Date.now();
+
+      connectTimeoutRef.current = window.setTimeout(() => {
+        if (!connectedRef.current) {
+          pushDevLog(`connect_timeout after ${READING_BUDDY_CONNECT_TIMEOUT_MS}ms state=${agent?.getState() ?? "none"}`);
+          setError("Reading Buddy couldn't connect. Try again or use Quiz me.");
+          void stopCall(false);
+        }
+      }, READING_BUDDY_CONNECT_TIMEOUT_MS);
+
       await agent.start();
 
       timerRef.current = window.setInterval(() => {
@@ -199,14 +260,23 @@ export function ReadingBuddyCard({
         }
       }, 500);
     } catch (err) {
+      clearConnectTimeout();
+      setMicPrompting(false);
+      const errName = err instanceof Error ? err.name : "";
       const msg = err instanceof Error ? err.message : String(err);
       const reasonMatch = msg.match(/"reason"\s*:\s*"([a-z_]+)"/i);
       const reason = reasonMatch?.[1] || "upstream";
-      console.warn("[reading-buddy] call failed:", reason, msg);
-      if (reason === "rate_limited" || /429|resting/i.test(msg)) {
+      pushDevLog(`error=${reason} name=${errName} msg=${msg}`);
+      if (errName === "NotAllowedError" || errName === "PermissionDeniedError" || /permission|denied|microphone/i.test(msg)) {
+        setError("Microphone access is blocked. Allow it in your browser settings and try again.");
+      } else if (errName === "NotFoundError") {
+        setError("No microphone found. Try Quiz me instead.");
+      } else if (reason === "rate_limited" || /429|resting/i.test(msg)) {
         setLimitHit(true);
+        setError("Reading Buddy is resting today. Try Listen or Quiz me.");
+      } else {
+        setError("Reading Buddy couldn't connect. Try again or use Quiz me.");
       }
-      setError("Reading Buddy is not available right now. Try Listen or Quiz me.");
       if (agent) {
         try {
           await agent.stop();
@@ -241,15 +311,19 @@ export function ReadingBuddyCard({
     callState === AgentState.SPEAKING;
 
   const stateLabel =
-    callState === AgentState.CONNECTING
-      ? "Connecting"
-      : callState === AgentState.SPEAKING
-        ? "Speaking"
-        : callState === AgentState.LISTENING || callState === AgentState.CONNECTED
-          ? "Listening"
-          : starting
-            ? "Connecting"
-            : "Ready";
+    micPrompting && callState === AgentState.IDLE
+      ? "Allow the microphone to talk"
+      : callState === AgentState.CONNECTING
+        ? micPrompting
+          ? "Connecting… (Allow the microphone to talk)"
+          : "Connecting"
+        : callState === AgentState.SPEAKING
+          ? "Speaking"
+          : callState === AgentState.LISTENING || callState === AgentState.CONNECTED
+            ? "Listening"
+            : starting
+              ? "Allow the microphone to talk"
+              : "Ready";
 
   return (
     <section
@@ -262,7 +336,9 @@ export function ReadingBuddyCard({
             Reading Buddy
           </h3>
           <p className="text-xs text-[var(--ink-secondary)]">
-            Live voice quiz via Sarvam Voice Agents (Web SDK). Max 3 minutes. No audio is saved.
+            {showDevTools
+              ? "Live voice quiz via Sarvam Voice Agents (Web SDK). Max 3 minutes. No audio is saved."
+              : "3-minute voice quiz on this page. No audio is saved."}
           </p>
         </div>
         <button
@@ -278,19 +354,35 @@ export function ReadingBuddyCard({
       </div>
 
       {!isActive && !starting ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={disabledOffline || questions.length === 0}
-            onClick={() => void startCall()}
-            className="btn-sutra-primary inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
-          >
-            <MicIcon className="h-3.5 w-3.5" />
-            <span>{disabledOffline ? "Needs internet" : "Start voice call"}</span>
-          </button>
-          <span className="text-[11px] text-[var(--ink-muted)]">
-            Language: {mapLanguageIdToVoiceAgentName(languageId)}
-          </span>
+        <div className="space-y-2.5">
+          {questions.length === 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
+              <span>Take the quiz first, then Reading Buddy asks you the same 3 questions.</span>
+              {onStartQuiz && (
+                <button
+                  type="button"
+                  onClick={onStartQuiz}
+                  className="btn-sutra-secondary min-h-[34px] cursor-pointer rounded-full px-3 text-[11px] font-semibold"
+                >
+                  Quiz me
+                </button>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={disabledOffline || questions.length === 0}
+              onClick={() => void startCall()}
+              className="btn-sutra-primary inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
+            >
+              <MicIcon className="h-3.5 w-3.5" />
+              <span>{disabledOffline ? "Needs internet" : "Start voice call"}</span>
+            </button>
+            <span className="text-[11px] text-[var(--ink-muted)]">
+              Language: {mapLanguageIdToVoiceAgentName(languageId)}
+            </span>
+          </div>
         </div>
       ) : (
         <div className="space-y-3">
@@ -361,16 +453,34 @@ export function ReadingBuddyCard({
           className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--kumkum-border)] bg-[var(--kumkum-soft)] px-3 py-2 text-xs text-[var(--kumkum-text)]"
         >
           <span>{error}</span>
-          {limitHit && (
-            <button
-              type="button"
-              onClick={onOpenPageTalk}
-              className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-semibold"
-            >
-              Open Page Talk
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onStartQuiz && (
+              <button
+                type="button"
+                onClick={onStartQuiz}
+                className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-semibold"
+              >
+                Quiz me
+              </button>
+            )}
+            {limitHit && (
+              <button
+                type="button"
+                onClick={onOpenPageTalk}
+                className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-semibold"
+              >
+                Open Page Talk
+              </button>
+            )}
+          </div>
         </div>
+      )}
+
+      {showDevTools && devLogs.length > 0 && (
+        <details className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-2.5 text-[10px] text-[var(--ink-secondary)]">
+          <summary className="cursor-pointer font-medium">Reading Buddy SDK log ({devLogs.length})</summary>
+          <pre className="mt-1.5 max-h-28 overflow-auto whitespace-pre-wrap font-mono-data">{devLogs.join("\n")}</pre>
+        </details>
       )}
     </section>
   );

@@ -2993,4 +2993,16 @@ test("UXF4: FirstVisitTips renders inside the hero above HeroLauncher", async ()
   assert.ok(tipsSrc.includes("FIRST_VISIT_TIPS_KEY"));
 });
 
+test("UXF5: Reading Buddy shows quiz-first hint, 15s connect timeout, and mic prompt state", async () => {
+  const { readFileSync } = await import("node:fs");
+  const rbSrc = readFileSync("components/ReadingBuddyCard.tsx", "utf8");
+  assert.ok(rbSrc.includes("Take the quiz first, then Reading Buddy asks you the same 3 questions."));
+  assert.ok(rbSrc.includes("READING_BUDDY_CONNECT_TIMEOUT_MS = 15_000"));
+  assert.ok(rbSrc.includes("Reading Buddy couldn't connect. Try again or use Quiz me."));
+  assert.ok(rbSrc.includes("Allow the microphone to talk"));
+  assert.ok(rbSrc.includes("telemetryCallback"));
+  const nextCfg = readFileSync("next.config.ts", "utf8");
+  assert.ok(nextCfg.includes("wss://*.sarvam.ai"));
+});
+
 

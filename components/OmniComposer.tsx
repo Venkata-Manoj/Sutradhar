@@ -4653,6 +4653,11 @@ export function OmniComposer() {
                   languageId={outputLanguageId}
                   kidMode={userSettings.kidMode}
                   disabledOffline={!isOnline}
+                  showDevTools={showDevTools}
+                  onStartQuiz={() => {
+                    setReadingBuddyOpen(false);
+                    void handleStartQuiz(chapterMeta ? { questionCount: 5 } : undefined);
+                  }}
                   onOpenPageTalk={() => {
                     setReadingBuddyOpen(false);
                     setActiveTab("read");
