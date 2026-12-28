@@ -13,6 +13,7 @@ import {
   HOUR_MS,
   isAllowedOrigin,
 } from "@/lib/security";
+import { signFamilyCardToken } from "@/lib/voice-clone-token";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -156,10 +157,23 @@ export async function POST(request: Request) {
       throw new Error("Incomplete family card JSON.");
     }
 
+    const cleanSummary = summary.slice(0, 260);
+    const cleanDinner = dinnerQuestion.slice(0, 180);
+    const cardSourceHash = (body?.sourceHash || body?.sampleId || "none").trim().slice(0, 128);
+    const signed = signFamilyCardToken({
+      cardText: cleanSummary,
+      sourceHash: cardSourceHash,
+      language: familyLanguageId,
+    });
+
     return NextResponse.json({
-      summary: summary.slice(0, 260),
-      dinnerQuestion: dinnerQuestion.slice(0, 180),
+      summary: cleanSummary,
+      dinnerQuestion: cleanDinner,
       languageId: familyLanguageId,
+      sourceHash: cardSourceHash,
+      cardText: signed.cardText,
+      cardToken: signed.cardToken,
+      cardExpiry: signed.cardExpiry,
     });
   } catch (err) {
     if (err instanceof DailyCapExceededError) {

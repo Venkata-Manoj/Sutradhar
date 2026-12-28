@@ -46,7 +46,14 @@ export function FamilyCardPanel({
 }) {
   const [familyLangId, setFamilyLangId] = useState(DEFAULT_FAMILY_LANGUAGE_ID);
   const [childName, setChildName] = useState("");
-  const [content, setContent] = useState<FamilyCardContent | null>(null);
+  const [content, setContent] = useState<
+    (FamilyCardContent & {
+      cardText?: string;
+      cardToken?: string;
+      cardExpiry?: number;
+      sourceHash?: string;
+    }) | null
+  >(null);
   const [loading, setLoading] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
@@ -204,10 +211,17 @@ export function FamilyCardPanel({
     setError(null);
     setCloneLoading(true);
     try {
-      const langOpt = getOutputLanguage(familyLangId);
+      const langOpt = getOutputLanguage(content.languageId || familyLangId);
+      if (!content.cardToken || !content.cardExpiry || !content.cardText) {
+        throw new Error("This card changed. Make the card again.");
+      }
       const form = new FormData();
       form.append("consent", "true");
-      form.append("text", content.summary.slice(0, VOICE_CLONE_MAX_TEXT_CHARS));
+      form.append("cardText", content.cardText);
+      form.append("cardToken", content.cardToken);
+      form.append("cardExpiry", String(content.cardExpiry));
+      form.append("sourceHash", content.sourceHash || sourceHash || sampleId || "none");
+      form.append("languageId", content.languageId || familyLangId);
       form.append("languageCode", langOpt.ttsLanguageCode);
       form.append(
         "ref_audio",
@@ -382,7 +396,13 @@ export function FamilyCardPanel({
         onUnauthorized?.();
         throw new Error("Enter the demo access passcode to create a family card.");
       }
-      const data = (await res.json()) as FamilyCardContent & { error?: string };
+      const data = (await res.json()) as FamilyCardContent & {
+        cardText?: string;
+        cardToken?: string;
+        cardExpiry?: number;
+        sourceHash?: string;
+        error?: string;
+      };
       if (!res.ok || !data.summary) {
         throw new Error(data.error || "Could not create the family card.");
       }

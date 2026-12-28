@@ -2690,4 +2690,90 @@ test("W4: word bank game provides 5 Idgah starter words and moves review boxes u
   assert.equal(deck[0].box, 1);
 });
 
+// ---------------------------------------------------------------------------
+// 39. Phase WF1 Regression Tests (HMAC card token for voice-clone)
+// ---------------------------------------------------------------------------
+
+import {
+  signFamilyCardToken,
+  verifyFamilyCardToken,
+} from "../lib/voice-clone-token.ts";
+
+test("WF1: voice-clone card HMAC rejects changed text, expired token, wrong language, and accepts valid token", () => {
+  const secret = "test-sarvam-key-for-hkdf";
+  const now = 1_760_000_000_000;
+  const signed = signFamilyCardToken(
+    {
+      cardText: "Today's reading was Idgah.",
+      sourceHash: "sample_sample-premchand",
+      language: "en-IN",
+      nowMs: now,
+    },
+    secret
+  );
+
+  // Valid
+  assert.equal(
+    verifyFamilyCardToken(
+      {
+        cardText: signed.cardText,
+        sourceHash: "sample_sample-premchand",
+        language: "en-IN",
+        cardToken: signed.cardToken,
+        cardExpiry: signed.cardExpiry,
+        nowMs: now + 60_000,
+      },
+      secret
+    ).ok,
+    true
+  );
+
+  // Changed text -> invalid (403)
+  assert.equal(
+    verifyFamilyCardToken(
+      {
+        cardText: "Any sentence I want, not from any page.",
+        sourceHash: "sample_sample-premchand",
+        language: "en-IN",
+        cardToken: signed.cardToken,
+        cardExpiry: signed.cardExpiry,
+        nowMs: now + 60_000,
+      },
+      secret
+    ).ok,
+    false
+  );
+
+  // Expired -> expired (403)
+  const expired = verifyFamilyCardToken(
+    {
+      cardText: signed.cardText,
+      sourceHash: "sample_sample-premchand",
+      language: "en-IN",
+      cardToken: signed.cardToken,
+      cardExpiry: signed.cardExpiry,
+      nowMs: now + 31 * 60 * 1000,
+    },
+    secret
+  );
+  assert.equal(expired.ok, false);
+  assert.equal(expired.reason, "expired");
+
+  // Changed language -> invalid (403)
+  assert.equal(
+    verifyFamilyCardToken(
+      {
+        cardText: signed.cardText,
+        sourceHash: "sample_sample-premchand",
+        language: "hi-IN",
+        cardToken: signed.cardToken,
+        cardExpiry: signed.cardExpiry,
+        nowMs: now + 60_000,
+      },
+      secret
+    ).ok,
+    false
+  );
+});
+
 

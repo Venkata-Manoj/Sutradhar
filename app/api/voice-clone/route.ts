@@ -15,6 +15,7 @@ import {
   VOICE_CLONE_PER_IP_DAILY_CAP,
   VOICE_CLONE_PRODUCT_LABEL,
 } from "@/lib/voice-clone";
+import { verifyFamilyCardToken } from "@/lib/voice-clone-token";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -43,9 +44,27 @@ export async function POST(request: Request) {
   try {
     const formData = await request.formData();
     const consent = formData.get("consent") === "true";
-    const text = String(formData.get("text") || "").trim();
+    const cardText = String(formData.get("cardText") || "").trim();
+    const cardToken = String(formData.get("cardToken") || "").trim();
+    const cardExpiry = Number(formData.get("cardExpiry") || "0");
+    const sourceHash = String(formData.get("sourceHash") || "none").trim();
+    const cardLanguage = String(formData.get("languageId") || "").trim();
     const langRaw = String(formData.get("languageCode") || "").trim();
     const file = formData.get("ref_audio");
+
+    const tokenCheck = verifyFamilyCardToken({
+      cardText,
+      sourceHash,
+      language: cardLanguage,
+      cardToken,
+      cardExpiry,
+    });
+    if (!tokenCheck.ok) {
+      return NextResponse.json(
+        { error: "This card changed. Make the card again.", correlationId },
+        { status: 403 }
+      );
+    }
 
     if (!(file instanceof File)) {
       return NextResponse.json(
@@ -55,7 +74,7 @@ export async function POST(request: Request) {
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const check = validateVoiceCloneInput({ consent, text, bytes });
+    const check = validateVoiceCloneInput({ consent, text: cardText, bytes });
     if (!check.ok) {
       return NextResponse.json(
         {
@@ -99,7 +118,7 @@ export async function POST(request: Request) {
 
     const outForm = new FormData();
     outForm.append("ref_audio", new Blob([bytes], { type: "audio/wav" }), "family-clip.wav");
-    outForm.append("text", text);
+    outForm.append("text", cardText);
     const languageCode = resolveVoiceCloneLanguageCode(langRaw);
     if (languageCode) {
       outForm.append("language_code", languageCode);
