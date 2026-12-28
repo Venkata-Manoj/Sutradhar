@@ -121,3 +121,37 @@ export function buildReadingBuddyVariables(params: {
     kid_mode: params.kidMode ? "true" : "false",
   };
 }
+
+export type VoiceAgentFailureReason =
+  | "auth"
+  | "not_found"
+  | "no_version"
+  | "rate_limited"
+  | "upstream";
+
+export function classifyVoiceAgentFailureReason(
+  status: number,
+  bodySnippet: string
+): VoiceAgentFailureReason {
+  const lower = (bodySnippet || "").toLowerCase();
+  if (status === 401 || status === 403) return "auth";
+  if (status === 429) return "rate_limited";
+  if (/version|commit|deploy/.test(lower)) return "no_version";
+  if (status === 404) return "not_found";
+  return "upstream";
+}
+
+export function friendlyVoiceAgentReason(reason: VoiceAgentFailureReason): string {
+  switch (reason) {
+    case "auth":
+      return "Reading Buddy key was rejected (auth). Check the Voice Agents workspace API key.";
+    case "not_found":
+      return "Reading Buddy agent ID was not found (not_found). Verify org, workspace, and app IDs.";
+    case "no_version":
+      return "Reading Buddy has no committed version yet (no_version). Commit a version in the dashboard.";
+    case "rate_limited":
+      return "Reading Buddy is resting today (rate_limited). Try Page Talk.";
+    default:
+      return "Reading Buddy could not connect right now (upstream). Try Page Talk.";
+  }
+}

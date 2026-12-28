@@ -200,11 +200,19 @@ export function ReadingBuddyCard({
       }, 500);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/429|limit|resting/i.test(msg)) {
+      const reasonMatch = msg.match(/"reason"\s*:\s*"([a-z_]+)"/i);
+      const reason = reasonMatch?.[1] || "";
+      if (reason === "rate_limited" || /429|resting/i.test(msg)) {
         setLimitHit(true);
-        setError("Reading Buddy is resting today. Try Page Talk.");
+        setError("Reading Buddy is resting today (rate_limited). Try Page Talk.");
+      } else if (reason === "auth") {
+        setError("Reading Buddy key was rejected (auth). Check the Voice Agents workspace API key.");
+      } else if (reason === "not_found") {
+        setError("Reading Buddy agent ID was not found (not_found). Verify org, workspace, and app IDs.");
+      } else if (reason === "no_version") {
+        setError("Reading Buddy has no committed version yet (no_version). Commit a version in the dashboard.");
       } else {
-        setError("Could not start Reading Buddy right now. Try Page Talk instead.");
+        setError("Reading Buddy could not connect right now (upstream). Try Page Talk.");
       }
       if (agent) {
         try {
@@ -294,10 +302,10 @@ export function ReadingBuddyCard({
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-3">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <div
                 aria-hidden="true"
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--neel-soft)] text-[var(--neel-text)] transition-transform duration-100"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--neel-soft)] text-[var(--neel-text)] transition-transform duration-100"
                 style={{
                   transform: `scale(${1 + audioLevel * 0.28})`,
                   boxShadow:
@@ -308,7 +316,7 @@ export function ReadingBuddyCard({
               >
                 <MicIcon className="h-4 w-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs font-semibold text-[var(--ink-primary)]" aria-live="polite">
                   {stateLabel}
                 </p>
@@ -318,19 +326,20 @@ export function ReadingBuddyCard({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
               <button
                 type="button"
+                disabled={!isActive}
                 onClick={toggleMute}
                 aria-pressed={muted}
-                className="btn-sutra-secondary min-h-[36px] cursor-pointer rounded-full px-3 text-xs font-medium"
+                className="btn-sutra-secondary min-h-[36px] flex-1 cursor-pointer rounded-full px-3 text-xs font-medium disabled:opacity-50 sm:flex-initial"
               >
                 {muted ? "Unmute" : "Mute"}
               </button>
               <button
                 type="button"
                 onClick={() => void stopCall(true)}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full bg-[#b81514] px-3.5 text-xs font-medium text-white"
+                className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#b81514] px-3.5 text-xs font-medium text-white sm:flex-initial"
               >
                 <PhoneOffIcon className="h-3.5 w-3.5" />
                 <span>End</span>

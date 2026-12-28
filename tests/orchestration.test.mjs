@@ -2776,4 +2776,27 @@ test("WF1: voice-clone card HMAC rejects changed text, expired token, wrong lang
   );
 });
 
+// ---------------------------------------------------------------------------
+// 40. Phase WF2 Regression Tests (Voice Agents reason classification & refund)
+// ---------------------------------------------------------------------------
+
+import { classifyVoiceAgentFailureReason } from "../lib/voice-agent.ts";
+import { consumeNamedDailyCap, refundNamedDailyCap } from "../lib/security.ts";
+
+test("WF2: classifies Voice Agents upstream failures and refunds counters on failure", async () => {
+  assert.equal(classifyVoiceAgentFailureReason(401, "invalid key"), "auth");
+  assert.equal(classifyVoiceAgentFailureReason(404, "app not found"), "not_found");
+  assert.equal(classifyVoiceAgentFailureReason(404, "no committed version"), "no_version");
+  assert.equal(classifyVoiceAgentFailureReason(429, "slow down"), "rate_limited");
+  assert.equal(classifyVoiceAgentFailureReason(500, "internal error"), "upstream");
+
+  const ns = "wf2_test_" + Date.now();
+  const r1 = await consumeNamedDailyCap({ namespace: ns, scopeKey: "ip1", cap: 2, scope: "ip" });
+  assert.equal(r1.allowed, true);
+  assert.equal(r1.count, 1);
+  await refundNamedDailyCap({ namespace: ns, scopeKey: "ip1" });
+  const r2 = await consumeNamedDailyCap({ namespace: ns, scopeKey: "ip1", cap: 2, scope: "ip" });
+  assert.equal(r2.count, 1);
+});
+
 

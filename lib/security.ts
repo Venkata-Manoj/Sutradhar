@@ -362,6 +362,33 @@ export async function consumeNamedDailyCap(params: {
 }
 
 /**
+ * Refunds a previously incremented named daily counter when an upstream call fails,
+ * so broken connections do not burn the user's daily quota.
+ */
+export async function refundNamedDailyCap(params: {
+  namespace: string;
+  scopeKey: string;
+  now?: Date;
+}): Promise<void> {
+  const dayKey = getIstDateKey(params.now ?? new Date());
+  const safeNs = params.namespace.replace(/[^a-z0-9_-]/gi, "").slice(0, 32) || "feat";
+  const safeKey = params.scopeKey.slice(0, 64) || "global";
+  const redisKey = `sutradhar:named:${safeNs}:${dayKey}:${safeKey}`;
+  const memKey = `${safeNs}:${dayKey}:${safeKey}`;
+
+  if (getUpstashConfig()) {
+    const res = await upstashPipeline([["DECR", redisKey]]);
+    if (res && typeof res[0] === "number") {
+      if (res[0] < 0) await upstashPipeline([["SET", redisKey, 0]]);
+      return;
+    }
+  }
+
+  const cur = perIpDailyFallbackCounts.get(memKey) ?? 0;
+  perIpDailyFallbackCounts.set(memKey, Math.max(0, cur - 1));
+}
+
+/**
  * Strict same-origin guard:
  * For POST/PUT/DELETE/PATCH, requires an Origin header matching the request host
  * or NEXT_PUBLIC_SITE_URL / NEXT_PUBLIC_APP_URL.

@@ -4,15 +4,17 @@ Paste the instructions below into a new Voice Agent app on the [Sarvam Voice Age
 
 - `SARVAM_VA_ORG_ID`
 - `SARVAM_VA_WORKSPACE_ID`
-- `SARVAM_VA_APP_ID`
-- `SARVAM_VA_API_KEY` (optional if your main `SARVAM_API_KEY` has Voice Agents access)
+- `SARVAM_VA_APP_ID` (**must be the agent's real ID**, not its display name)
+- `SARVAM_VA_API_KEY` (the **Voice Agents workspace API key** from dashboard **Settings > API key**; this can differ from your `api.sarvam.ai` `SARVAM_API_KEY`, though the server falls back to `SARVAM_API_KEY` if unset)
+- `SARVAM_VA_APP_VERSION` (optional numeric version if the app has no default committed pointer)
 - `VOICE_AGENT_DAILY_CAP` (optional, default `25`)
 
 ## Recommended Settings
 
 - Interaction type: **Call (Web SDK)**
 - Supported languages: English, Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Odia, Punjabi
-- Max call duration: 3 minutes (enforced by the Sutradhar client as well)
+- **Max call duration: set to `180` seconds in the dashboard** (the client countdown is a UI safeguard only; server-side enforcement must also be set to 180 s in the dashboard)
+- **Commit a version** in the dashboard before testing from the app (uncommitted drafts fail with `no_version`).
 - Variables to declare in the dashboard:
   - `page_title`
   - `page_text`
