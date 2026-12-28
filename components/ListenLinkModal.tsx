@@ -1,0 +1,267 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import QRCode from "qrcode";
+import { buildListenPath, MAX_LISTEN_TEXT_CHARS, sanitizeListenText } from "@/lib/listen-mode";
+import { CloseIcon } from "./Icons";
+
+export function ListenLinkModal({
+  open,
+  sourceId,
+  title,
+  initialText,
+  languageId,
+  readingLevel,
+  isSample = false,
+  onClose,
+}: {
+  open: boolean;
+  sourceId: string;
+  title: string;
+  initialText: string;
+  languageId: string;
+  readingLevel: string;
+  isSample?: boolean;
+  onClose: () => void;
+}) {
+  const [mounted, setMounted] = useState(false);
+  const [text, setText] = useState(initialText.slice(0, MAX_LISTEN_TEXT_CHARS));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [listenUrl, setListenUrl] = useState<string | null>(null);
+  const [svgMarkup, setSvgMarkup] = useState("");
+  const [copied, setCopied] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+    setText(sanitizeListenText(initialText));
+    setError(null);
+    setListenUrl(null);
+    setSvgMarkup("");
+    setCopied(false);
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 40);
+
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (evt.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (evt.shiftKey && document.activeElement === first) {
+          evt.preventDefault();
+          last.focus();
+        } else if (!evt.shiftKey && document.activeElement === last) {
+          evt.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+      prevFocusRef.current?.focus?.();
+    };
+  }, [open, initialText, onClose]);
+
+  async function handleGenerate() {
+    const cleaned = sanitizeListenText(text);
+    if (!cleaned) {
+      setError("Add readable text before making a listening link.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      // Save checked text to server (samples also save edits, or resolve from cache offline)
+      const res = await fetch("/api/listen-source", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceId,
+          title,
+          text: cleaned,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; sourceId?: string; error?: string };
+      if (!res.ok) {
+        if (isSample && !navigator.onLine) {
+          // Offline samples still build a link using the built-in cache
+        } else {
+          throw new Error(data.error || "Could not save listening link.");
+        }
+      }
+      const path = buildListenPath({
+        sourceId: data.sourceId || sourceId,
+        languageId,
+        level: readingLevel,
+      });
+      const fullUrl =
+        typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+      setListenUrl(fullUrl);
+      QRCode.toString(fullUrl, {
+        type: "svg",
+        width: 200,
+        margin: 2,
+        color: { dark: "#141414", light: "#ffffff" },
+      })
+        .then(setSvgMarkup)
+        .catch(() => setSvgMarkup(""));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save listening link.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleCopy() {
+    if (!listenUrl) return;
+    try {
+      await navigator.clipboard.writeText(listenUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  if (!open || !mounted) return null;
+
+  const modal = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="listen-link-title"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="max-h-[92dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-[16px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-5 shadow-xl"
+      >
+        <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
+          <div>
+            <h2 id="listen-link-title" className="text-base font-semibold text-[var(--ink-primary)]">
+              Make a listening link
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Read this once. Fix anything the scan got wrong, so the reader hears the right words.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close listening link modal"
+            className="inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-full p-1 text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </div>
+
+        {!listenUrl ? (
+          <div className="space-y-3">
+            <label htmlFor="listen-check-text" className="block text-xs font-medium text-[var(--ink-primary)]">
+              Checked page text ({text.length} / {MAX_LISTEN_TEXT_CHARS} chars)
+            </label>
+            <textarea
+              ref={textareaRef}
+              id="listen-check-text"
+              rows={7}
+              maxLength={MAX_LISTEN_TEXT_CHARS}
+              value={text}
+              onChange={(e) => setText(e.target.value.slice(0, MAX_LISTEN_TEXT_CHARS))}
+              className="w-full resize-y rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-canvas)] p-3 text-sm leading-relaxed text-[var(--ink-primary)] focus:border-[var(--sarvam-blue)] focus:outline-none"
+            />
+            {error && (
+              <p role="alert" className="text-xs text-[var(--error-text)]">
+                {error}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-[var(--ink-muted)]">
+                Works for 7 days. Max 6,000 characters.
+              </span>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void handleGenerate()}
+                className="btn-sutra-primary min-h-[44px] cursor-pointer rounded-full px-5 text-xs font-semibold disabled:opacity-55"
+              >
+                {saving ? "Saving…" : "Save and make link"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="rounded-[12px] border border-[var(--neel-border)] bg-[var(--neel-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--neel-text)]">
+              Works for 7 days. Open this link on the reader&apos;s phone — no login needed.
+            </div>
+            {svgMarkup && (
+              <div className="flex justify-center">
+                <div
+                  role="img"
+                  aria-label="QR code for listening link"
+                  className="rounded-[12px] border border-[var(--border-hairline)] bg-white p-2"
+                  dangerouslySetInnerHTML={{ __html: svgMarkup }}
+                />
+              </div>
+            )}
+            <input
+              type="text"
+              readOnly
+              value={listenUrl}
+              aria-label="Listening link URL"
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 font-mono-data text-xs text-[var(--ink-primary)]"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopy()}
+                className="btn-sutra-primary min-h-[44px] flex-1 cursor-pointer rounded-full px-4 text-xs font-semibold"
+              >
+                {copied ? "Copied" : "Copy link"}
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`Listen to "${title}" in Sutradhar (works for 7 days): ${listenUrl}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-sutra-secondary inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 text-xs font-semibold text-[var(--leaf-text)]"
+              >
+                WhatsApp
+              </a>
+              <a
+                href={listenUrl}
+                className="btn-sutra-secondary inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-medium"
+              >
+                Open
+              </a>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return createPortal(modal, document.body);
+}

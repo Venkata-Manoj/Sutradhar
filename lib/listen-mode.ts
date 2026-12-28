@@ -1,0 +1,426 @@
+import { getUiStrings } from "./ui-strings.ts";
+
+export const MAX_LISTEN_TEXT_CHARS = 6_000;
+export const LISTEN_SAVE_PER_IP_DAILY_CAP = 20;
+export const LISTEN_TTL_SEC = 7 * 24 * 60 * 60; // 7 days
+
+export type ListenShortcutAction =
+  | "toggle_play"
+  | "ask"
+  | "quiz"
+  | "repeat"
+  | "stop";
+
+/**
+ * Strips HTML tags, scripts/styles, zero-width chars, and unsafe control characters
+ * while preserving readable line breaks. Caps at 6,000 characters.
+ */
+export function sanitizeListenText(raw: string): string {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, MAX_LISTEN_TEXT_CHARS);
+}
+
+/**
+ * Accepts SHA-256 / hex hashes (16-64 hex chars) or curated sample IDs (`sample_sample-*`).
+ */
+export function isValidListenSourceId(id?: string | null): id is string {
+  if (typeof id !== "string") return false;
+  const t = id.trim();
+  return (
+    /^[a-f0-9]{16,64}$/i.test(t) ||
+    /^sample_sample-[a-z0-9-]+$/i.test(t)
+  );
+}
+
+export function normalizeListenLevel(level?: string | null): "easy" | "standard" | "deep" {
+  if (level === "easy" || level === "deep") return level;
+  return "standard";
+}
+
+export function buildListenPath(params: {
+  sourceId: string;
+  languageId: string;
+  level: string;
+}): string {
+  const sp = new URLSearchParams({
+    s: params.sourceId.trim(),
+    lang: params.languageId.trim() || "en-IN",
+    lv: normalizeListenLevel(params.level),
+  });
+  return `/listen?${sp.toString()}`;
+}
+
+export function parseListenSearchParams(
+  input: URLSearchParams | Record<string, string | string[] | undefined>
+): { sourceId: string | null; languageId: string; level: "easy" | "standard" | "deep" } {
+  const get = (key: string): string | undefined => {
+    if (input instanceof URLSearchParams) return input.get(key) ?? undefined;
+    const val = input[key];
+    return Array.isArray(val) ? val[0] : val;
+  };
+  const rawSource = get("s")?.trim();
+  const sourceId = isValidListenSourceId(rawSource) ? rawSource : null;
+  const languageId = get("lang")?.trim() || "en-IN";
+  const level = normalizeListenLevel(get("lv"));
+  return { sourceId, languageId, level };
+}
+
+export function mapListenShortcutKey(
+  key: string,
+  targetTagName?: string | null
+): ListenShortcutAction | null {
+  const tag = (targetTagName || "").toUpperCase();
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return null;
+  if (key === " " || key === "Spacebar") return "toggle_play";
+  if (key === "a" || key === "A") return "ask";
+  if (key === "q" || key === "Q") return "quiz";
+  if (key === "r" || key === "R") return "repeat";
+  if (key === "Escape") return "stop";
+  return null;
+}
+
+export function capListenAnswerSentences(text: string, maxSentences = 3): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  const parts = clean
+    .split(/(?<=[.!?।॥])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length <= maxSentences) return clean;
+  return parts.slice(0, maxSentences).join(" ");
+}
+
+export interface ListenStrings {
+  guideIntro: string;
+  photoDisclaimer: string;
+  expired: string;
+  askEnd: string;
+  notOnPage: string;
+  optionWord: string;
+  rightPrefix: string;
+  wrongPrefix: string;
+  scorePrefix: string;
+  noSpeech: string;
+}
+
+const DEFAULT_STRINGS: ListenStrings = {
+  guideIntro: "Tap the top of the screen to listen, the middle to ask, the bottom for a quiz.",
+  photoDisclaimer: "This text was read from a photo. If something sounds wrong, ask your helper.",
+  expired: "This listening link has expired. Ask your helper to make a new one.",
+  askEnd: "Ask another, or tap Play to keep listening.",
+  notOnPage: "The page doesn't say this.",
+  optionWord: "Option",
+  rightPrefix: "Right!",
+  wrongPrefix: "Not quite. The right answer is:",
+  scorePrefix: "Your score is",
+  noSpeech: "I did not hear a question. Tap Ask to try again.",
+};
+
+const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
+  "hi-IN": {
+    guideIntro: "सुनने के लिए ऊपर, सवाल पूछने के लिए बीच में, और क्विज़ के लिए नीचे टैप करें।",
+    photoDisclaimer: "यह पाठ एक फ़ोटो से पढ़ा गया है। अगर कुछ गलत लगे तो अपने सहायक से पूछें।",
+    expired: "यह सुनने का लिंक समाप्त हो गया है। कृपया नया लिंक बनवाएं।",
+    askEnd: "एक और सवाल पूछें, या सुनना जारी रखने के लिए प्ले दबाएं।",
+    optionWord: "विकल्प",
+    rightPrefix: "सही जवाब!",
+    wrongPrefix: "सही जवाब है:",
+    scorePrefix: "आपका स्कोर है",
+    noSpeech: "कोई आवाज़ नहीं सुनी गई। दोबारा कोशिश करने के लिए पूछें दबाएं।",
+  },
+  hinglish: {
+    guideIntro: "Sunne ke liye upar, sawal ke liye beech mein, aur quiz ke liye neeche tap karein.",
+    photoDisclaimer: "Yeh text photo se padha gaya hai. Agar kuch galat lage to apne helper se poochein.",
+    expired: "Yeh listening link expire ho gaya hai. Helper se naya link maangein.",
+    askEnd: "Ek aur sawal poochein, ya Play daba kar aage sunein.",
+    optionWord: "Option",
+    rightPrefix: "Sahi jawab!",
+    wrongPrefix: "Sahi jawab hai:",
+    scorePrefix: "Aapka score hai",
+  },
+  "te-IN": {
+    guideIntro: "వినడానికి పైన, ప్రశ్న అడగడానికి మధ్యలో, క్విజ్ కోసం కింద నొక్కండి.",
+    photoDisclaimer: "ఈ పాఠం ఫోటో నుండి చదవబడింది. ఏదైనా తప్పుగా అనిపిస్తే మీ సహాయకుడిని అడగండి.",
+    expired: "ఈ వినే లింక్ గడువు ముగిసింది. కొత్త లింక్ కోసం మీ సహాయకుడిని అడగండి.",
+    askEnd: "మరో ప్రశ్న అడగండి, లేదా వినడం కొనసాగించడానికి ప్లే నొక్కండి.",
+    optionWord: "ఎంపిక",
+    rightPrefix: "సరైన సమాధానం!",
+    wrongPrefix: "సరైన సమాధానం:",
+    scorePrefix: "మీ స్కోరు",
+    noSpeech: "మీ మాట వినిపించలేదు. మళ్ళీ ప్రయత్నించడానికి అడగండి నొక్కండి.",
+  },
+  "ta-IN": {
+    guideIntro: "கேட்க மேலே, கேள்வி கேட்க நடுவில், வினாடிவினாவிற்கு கீழே தட்டவும்.",
+    photoDisclaimer: "இந்த உரை புகைப்படத்திலிருந்து படிக்கப்பட்டது. தவறாகத் தோன்றினால் உங்கள் உதவியாளரிடம் கேளுங்கள்.",
+    expired: "இந்த கேட்கும் இணைப்பு காலாவதியாகிவிட்டது. புதிய இணைப்பைக் கேளுங்கள்.",
+    askEnd: "மற்றொரு கேள்வி கேளுங்கள், அல்லது தொடர்ந்து கேட்க பிளே தட்டவும்.",
+    optionWord: "விருப்பம்",
+    rightPrefix: "சரியான பதில்!",
+    wrongPrefix: "சரியான பதில்:",
+    scorePrefix: "உங்கள் மதிப்பெண்",
+  },
+  "kn-IN": {
+    guideIntro: "ಕೇಳಲು ಮೇಲೆ, ಪ್ರಶ್ನೆ ಕೇಳಲು ಮಧ್ಯದಲ್ಲಿ, ಕ್ವಿಜ್‌ಗಾಗಿ ಕೆಳಗೆ ಒತ್ತಿ.",
+    photoDisclaimer: "ಈ ಪಠ್ಯವನ್ನು ಫೋಟೋದಿಂದ ಓದಲಾಗಿದೆ. ತಪ್ಪಾಗಿದ್ದರೆ ನಿಮ್ಮ ಸಹಾಯಕರನ್ನು ಕೇಳಿ.",
+    expired: "ಈ ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಹೊಸ ಲಿಂಕ್ ಕೇಳಿ.",
+    askEnd: "ಮತ್ತೊಂದು ಪ್ರಶ್ನೆ ಕೇಳಿ, ಅಥವಾ ಮುಂದುವರಿಸಲು ಪ್ಲೇ ಒತ್ತಿ.",
+    optionWord: "ಆಯ್ಕೆ",
+    rightPrefix: "ಸರಿಯಾದ ಉತ್ತರ!",
+    wrongPrefix: "ಸರಿಯಾದ ಉತ್ತರ:",
+    scorePrefix: "ನಿಮ್ಮ ಅಂಕ",
+  },
+  "ml-IN": {
+    guideIntro: "കേൾക്കാൻ മുകളിലും, ചോദ്യം ചോദിക്കാൻ നടുവിലും, ക്വിസിന് താഴെയും തൊടുക.",
+    photoDisclaimer: "ഈ പാഠം ഫോട്ടോയിൽ നിന്ന് വായിച്ചതാണ്. തെറ്റുണ്ടെങ്കിൽ സഹായിയോട് ചോദിക്കുക.",
+    expired: "ഈ ലിങ്കിന്റെ കാലാവധി കഴിഞ്ഞു. പുതിയ ലിങ്ക് ആവശ്യപ്പെടുക.",
+    askEnd: "മറ്റൊരു ചോദ്യം ചോദിക്കൂ, അല്ലെങ്കിൽ തുടരാൻ പ്ലേ തൊടുക.",
+    optionWord: "തിരഞ്ഞെടുപ്പ്",
+    rightPrefix: "ശരിയുത്തരം!",
+    wrongPrefix: "ശരിയുത്തരം:",
+    scorePrefix: "നിങ്ങളുടെ സ്കോർ",
+  },
+  "bn-IN": {
+    guideIntro: "শুনতে উপরে, প্রশ্ন করতে মাঝে, আর কুইজের জন্য নিচে ট্যাপ করুন।",
+    photoDisclaimer: "এই লেখাটি ছবি থেকে পড়া হয়েছে। ভুল মনে হলে আপনার সাহায্যকারীকে জিজ্ঞাসা করুন।",
+    expired: "এই লিঙ্কটির মেয়াদ শেষ হয়ে গেছে। নতুন লিঙ্ক নিন।",
+    askEnd: "আরেকটি প্রশ্ন করুন, অথবা শুনতে প্লে ট্যাপ করুন।",
+    optionWord: "বিকল্প",
+    rightPrefix: "সঠিক উত্তর!",
+    wrongPrefix: "সঠিক উত্তর হলো:",
+    scorePrefix: "আপনার স্কোর",
+  },
+  "mr-IN": {
+    guideIntro: "ऐकण्यासाठी वर, प्रश्न विचारण्यासाठी मध्ये आणि क्विझसाठी खाली टॅप करा.",
+    photoDisclaimer: "हा मजकूर फोटोवरून वाचला आहे. काही चुकीचे वाटल्यास आपल्या मदतनीसाला विचारा.",
+    expired: "हा लिंक कालबाह्य झाला आहे. नवीन लिंक मागवा.",
+    askEnd: "आणखी प्रश्न विचारा, किंवा ऐकत राहण्यासाठी प्ले दाबा.",
+    optionWord: "पर्याय",
+    rightPrefix: "बरोबर उत्तर!",
+    wrongPrefix: "बरोबर उत्तर आहे:",
+    scorePrefix: "तुमचा गुण",
+  },
+  "gu-IN": {
+    guideIntro: "સાંભળવા ઉપર, પ્રશ્ન પૂછવા વચ્ચે, અને ક્વિઝ માટે નીચે ટેપ કરો.",
+    photoDisclaimer: "આ લખાણ ફોટામાંથી વાંચવામાં આવ્યું છે. ભૂલ લાગે તો તમારા મદદગારને પૂછો.",
+    expired: "આ લિંકની મુદત પૂરી થઈ ગઈ છે. નવી લિંક બનાવો.",
+    askEnd: "બીજો પ્રશ્ન પૂછો, અથવા સાંભળવા પ્લે દબાવો.",
+    optionWord: "વિકલ્પ",
+    rightPrefix: "સાચો જવાબ!",
+    wrongPrefix: "સાચો જવાબ છે:",
+    scorePrefix: "તમારો સ્કોર",
+  },
+  "pa-IN": {
+    guideIntro: "ਸੁਣਨ ਲਈ ਉੱਪਰ, ਸਵਾਲ ਲਈ ਵਿਚਕਾਰ, ਅਤੇ ਕੁਇਜ਼ ਲਈ ਹੇਠਾਂ ਟੈਪ ਕਰੋ।",
+    photoDisclaimer: "ਇਹ ਲਿਖਤ ਫੋਟੋ ਤੋਂ ਪੜ੍ਹੀ ਗਈ ਹੈ। ਗਲਤ ਲੱਗੇ ਤਾਂ ਆਪਣੇ ਮਦਦਗਾਰ ਨੂੰ ਪੁੱਛੋ।",
+    expired: "ਇਸ ਲਿੰਕ ਦੀ ਮਿਆਦ ਪੁੱਗ ਗਈ ਹੈ। ਨਵਾਂ ਲਿੰਕ ਲਓ।",
+    askEnd: "ਹੋਰ ਸਵਾਲ ਪੁੱਛੋ, ਜਾਂ ਸੁਣਨ ਲਈ ਪਲੇ ਦਬਾਓ।",
+    optionWord: "ਵਿਕਲਪ",
+    rightPrefix: "ਸਹੀ ਜਵਾਬ!",
+    wrongPrefix: "ਸਹੀ ਜਵਾਬ ਹੈ:",
+    scorePrefix: "ਤੁਹਾਡਾ ਸਕੋਰ",
+  },
+  "od-IN": {
+    guideIntro: "ଶୁଣିବାକୁ ଉପରେ, ପ୍ରଶ୍ନ ପଚାରିବାକୁ ମଝିରେ, ଏବଂ କ୍ୱିଜ୍ ପାଇଁ ତଳେ ଟ୍ୟାପ୍ କରନ୍ତୁ।",
+    photoDisclaimer: "ଏହି ଲେଖା ଫଟୋରୁ ପଢ଼ାଯାଇଛି। ଭୁଲ ଲାଗିଲେ ସହାୟକଙ୍କୁ ପଚାରନ୍ତୁ।",
+    expired: "ଏହି ଲିଙ୍କର ସମୟ ସରିଯାଇଛି। ନୂଆ ଲିଙ୍କ ନିଅନ୍ତୁ।",
+    askEnd: "ଆଉ ଏକ ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ, କିମ୍ବା ପ୍ଲେ ଦବାନ୍ତୁ।",
+    optionWord: "ବିକଳ୍ପ",
+    rightPrefix: "ସଠିକ୍ ଉତ୍ତର!",
+    wrongPrefix: "ସଠିକ୍ ଉତ୍ତର:",
+    scorePrefix: "ଆପଣଙ୍କ ସ୍କୋର୍",
+  },
+};
+
+export function getListenStrings(languageId: string): ListenStrings {
+  const override = LISTEN_STRINGS_BY_LANG[languageId] || {};
+  return {
+    ...DEFAULT_STRINGS,
+    ...override,
+    notOnPage: getUiStrings(languageId).offPagePrefix,
+  };
+}
+
+// Digit & number word aliases for voice quiz answers across all 13 language modes
+const OPTION_NUMBER_WORDS: Record<number, string[]> = {
+  0: [
+    "1", "one", "first", "1st", "option 1", "option one", "ek", "pehla", "एक", "पहला", "१",
+    "ఒకటి", "మొదటి", "ఒకటో", "౧", "okati", "modati",
+    "ஒன்று", "முதல்", "௧",
+    "ಒಂದು", "ಮೊದಲ", "೧",
+    "ഒന്ന്", "ഒന്നാമത്തെ", "൧",
+    "এক", "প্রথম", "১",
+    "पहिले", "पहिला",
+    "એક", "પહેલો", "પહેલું", "૧",
+    "ਇੱਕ", "ਪਹਿਲਾ", "੧",
+    "ଏକ", "ପ୍ରଥମ", "୧",
+  ],
+  1: [
+    "2", "two", "second", "2nd", "option 2", "option two", "do", "dusra", "doosra", "दो", "दूसरा", "२",
+    "రెండు", "రెండవ", "రెండో", "౨", "rendu", "rendava",
+    "இரண்டு", "இரண்டாவது", "௨",
+    "ಎರಡು", "ಎರಡನೇ", "೨",
+    "രണ്ട്", "രണ്ടാമത്തെ", "൨",
+    "দুই", "দ্বিতীয়", "২",
+    "दोन", "दुसरा", "दुसरे",
+    "બે", "બીજો", "બીજું", "૨",
+    "ਦੋ", "ਦੂਜਾ", "੨",
+    "ଦୁଇ", "ଦ୍ୱିତୀୟ", "୨",
+  ],
+  2: [
+    "3", "three", "third", "3rd", "option 3", "option three", "teen", "teesra", "तीन", "तीसरा", "३",
+    "మూడు", "మూడవ", "మూడో", "౩", "moodu", "moodava",
+    "மூன்று", "மூன்றாவது", "௩",
+    "ಮೂರು", "ಮೂರನೇ", "೩",
+    "മൂന്ന്", "മൂന്നാമത്തെ", "൩",
+    "তিন", "তৃতীয়", "৩",
+    "तिसरा", "तिसरे",
+    "ત્રણ", "ત્રીજો", "ત્રીજું", "૩",
+    "ਤਿੰਨ", "ਤੀਜਾ", "੩",
+    "ତିନି", "ତୃତୀୟ", "୩",
+  ],
+  3: [
+    "4", "four", "fourth", "4th", "option 4", "option four", "char", "chautha", "चार", "चौथा", "४",
+    "నాలుగు", "నాలుగవ", "నాలుగో", "౪", "naalugu",
+    "நான்கு", "நான்காவது", "௪",
+    "ನಾಲ್ಕು", "ನಾಲ್ಕನೇ", "೪",
+    "നാല്", "നാലാമത്തെ", "൪",
+    "চার", "চতুর্থ", "৪",
+    "चौथा", "चौथे",
+    "ચાર", "ચોથો", "ચોથું", "૪",
+    "ਚਾਰ", "ਚੌਥਾ", "੪",
+    "ଚାରି", "ଚତୁର୍ଥ", "୪",
+  ],
+};
+
+function normalizeMatchText(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Matches a spoken quiz answer to an option index by:
+ * 1. Option number / ordinal word across all 13 language modes (en, hi, te, ta, kn, ml, bn, mr, gu, pa, od, hinglish, tenglish)
+ * 2. Exact or substring normalized match against option text
+ * 3. Token overlap fuzzy match (>= 0.5 overlap)
+ */
+export function matchVoiceQuizOption(
+  transcript: string,
+  options: string[]
+): number | null {
+  const norm = normalizeMatchText(transcript);
+  if (!norm || options.length === 0) return null;
+  const tokens = norm.split(" ").filter(Boolean);
+
+  // 1. Check option numbers / spoken ordinals
+  for (let idx = 0; idx < Math.min(options.length, 4); idx++) {
+    const words = OPTION_NUMBER_WORDS[idx] || [];
+    for (const w of words) {
+      const nw = normalizeMatchText(w);
+      if (!nw) continue;
+      if (nw.includes(" ")) {
+        if (norm.includes(nw)) return idx;
+      } else if (norm === nw || tokens.includes(nw)) {
+        return idx;
+      }
+    }
+  }
+
+  // 2. Exact / substring match against option text
+  for (let idx = 0; idx < options.length; idx++) {
+    const optNorm = normalizeMatchText(options[idx]);
+    if (!optNorm) continue;
+    if (norm === optNorm || norm.includes(optNorm) || (norm.length >= 3 && optNorm.includes(norm))) {
+      return idx;
+    }
+  }
+
+  // 3. Token-overlap fuzzy match
+  const tSet = new Set(tokens.filter((t) => t.length >= 2));
+  let bestIdx = -1;
+  let bestScore = 0;
+  for (let idx = 0; idx < options.length; idx++) {
+    const optTokens = normalizeMatchText(options[idx])
+      .split(" ")
+      .filter((t) => t.length >= 2);
+    if (optTokens.length === 0) continue;
+    let hits = 0;
+    for (const ot of optTokens) {
+      if (tSet.has(ot)) hits += 1;
+    }
+    const score = hits / Math.max(1, optTokens.length);
+    if (score >= 0.5 && score > bestScore) {
+      bestScore = score;
+      bestIdx = idx;
+    }
+  }
+  return bestIdx >= 0 ? bestIdx : null;
+}
+
+export function playListenCue(kind: "mic_open" | "mic_close" | "thinking_tick"): void {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    const now = ctx.currentTime;
+
+    if (kind === "mic_open") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.12);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    } else if (kind === "mic_close") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(580, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.12);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    } else {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, now);
+      gain.gain.setValueAtTime(0.025, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    }
+
+    window.setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 300);
+  } catch {
+    // ignore WebAudio restrictions
+  }
+}
+
+export function vibrateListenCue(pattern: number | number[]): void {
+  if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    // ignore unsupported environments
+  }
+}

@@ -22,6 +22,7 @@ import {
 import type { QuizQuestionItem } from "./BookQuizCard";
 import { FullPageDropOverlay } from "./FullPageDropOverlay";
 import { ChangePageModal } from "./ChangePageModal";
+import { ListenLinkModal } from "./ListenLinkModal";
 import { MessageList, type MessageItem } from "./MessageList";
 import type { PreparedChapterPage } from "./PdfChapterPicker";
 import { TalkModeButton } from "./TalkModeButton";
@@ -500,6 +501,7 @@ export function OmniComposer() {
   const [pdfPickerOpen, setPdfPickerOpen] = useState(false);
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [changePageOpen, setChangePageOpen] = useState(false);
+  const [listenLinkOpen, setListenLinkOpen] = useState(false);
   const [pastingSource, setPastingSource] = useState(false);
   const [chapterProgress, setChapterProgress] = useState<string | null>(null);
   const [chapterMeta, setChapterMeta] = useState<{
@@ -5008,6 +5010,15 @@ export function OmniComposer() {
                     >
                       QR code
                     </button>
+                    {visualContext?.ocrText?.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => setListenLinkOpen(true)}
+                        className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full border-[var(--neel-border)] bg-[var(--neel-soft)] px-4 text-xs font-semibold text-[var(--neel-text)]"
+                      >
+                        Make a listening link
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -5479,6 +5490,17 @@ export function OmniComposer() {
           {toastMsg}
         </div>
       )}
+
+      <ListenLinkModal
+        open={listenLinkOpen}
+        sourceId={visualContext?.imageHash || ""}
+        title={visualContext?.fileName || "Reading page"}
+        initialText={visualContext?.ocrText || ""}
+        languageId={outputLanguageId}
+        readingLevel={userSettings.kidMode ? "easy" : readingLevel}
+        isSample={Boolean(activeSampleId)}
+        onClose={() => setListenLinkOpen(false)}
+      />
 
       <ChangePageModal
         open={changePageOpen}
