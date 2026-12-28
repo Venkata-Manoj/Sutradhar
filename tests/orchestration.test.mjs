@@ -2110,7 +2110,7 @@ test("T4: verifies Phase S UI contracts in ReadingReceiptCard, TeachBackCard, Om
   const { readFileSync } = await import("node:fs");
   const receiptSrc = readFileSync("components/ReadingReceiptCard.tsx", "utf8");
   const teachBackSrc = readFileSync("components/TeachBackCard.tsx", "utf8");
-  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8").replace(/\r\n/g, "\n");
   const msgSrc = readFileSync("components/MessageList.tsx", "utf8");
 
   // 1. Translate this line hidden for same-language English, rendered below original
@@ -2874,6 +2874,69 @@ test("WF4: shelf search preserves rank order, hides below threshold, embeds 1000
   const ordered2 = orderMatchesByRank(shelf, (s) => s.id, ranked2);
   assert.equal(ordered2[0].item.title, "The Lion & the Rabbit");
   assert.equal(ordered2[0].label, "Best match");
+});
+
+// ---------------------------------------------------------------------------
+// 43. Phase UX Regression Tests (tabs, ?dev=1, language dropdown, plain copy)
+// ---------------------------------------------------------------------------
+
+import {
+  computeCurrentGuideStep,
+  getPlainVoiceLabel,
+  isDevModeEnabledFromSearch,
+  LANGUAGE_STORAGE_KEY,
+  STUDIO_TABS,
+  toStudentFriendlyError,
+} from "../lib/ux-flow.ts";
+
+test("UX: 5 tabs, stepper progression, ?dev=1 flag, plain labels, language storage, and hero/family wiring", async () => {
+  assert.deepEqual(
+    STUDIO_TABS.map((t) => t.id),
+    ["read", "ask", "practice", "shelf", "share"]
+  );
+  assert.equal(
+    computeCurrentGuideStep({ hasSource: false, hasQuizOrPractice: false, hasReceiptOrShare: false }),
+    1
+  );
+  assert.equal(
+    computeCurrentGuideStep({ hasSource: true, hasQuizOrPractice: false, hasReceiptOrShare: false }),
+    2
+  );
+  assert.equal(
+    computeCurrentGuideStep({ hasSource: true, hasQuizOrPractice: true, hasReceiptOrShare: false }),
+    3
+  );
+  assert.equal(
+    computeCurrentGuideStep({ hasSource: true, hasQuizOrPractice: true, hasReceiptOrShare: true }),
+    4
+  );
+
+  // ?dev=1 enables dev panel while default is off
+  assert.equal(isDevModeEnabledFromSearch("", false), false);
+  assert.equal(isDevModeEnabledFromSearch("?dev=1", false), true);
+  assert.equal(isDevModeEnabledFromSearch("", true), true);
+
+  // Plain student voice labels keep Indian names as subtitles
+  assert.equal(getPlainVoiceLabel("expert_guide").title, "Teacher (detailed)");
+  assert.equal(getPlainVoiceLabel("simple_explainer").title, "Friend (simple)");
+  assert.equal(getPlainVoiceLabel("storyteller").title, "Storyteller");
+
+  // Student-friendly error copy hides technical codes
+  assert.equal(
+    toStudentFriendlyError("Reading Buddy key was rejected (auth)."),
+    "Reading Buddy is not available right now. Try Listen or Quiz me."
+  );
+
+  // Verify source contracts for language persistence, HeroLauncher, and For family wiring
+  const { readFileSync } = await import("node:fs");
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8").replace(/\r\n/g, "\n");
+  assert.ok(composerSrc.includes("LANGUAGE_STORAGE_KEY"));
+  assert.ok(composerSrc.includes('setActiveTab("share");\n                        setFamilyCardOpen(true);'));
+
+  const heroSrc = readFileSync("components/HeroLauncher.tsx", "utf8");
+  assert.ok(heroSrc.includes("sample-premchand"));
+  assert.ok(heroSrc.includes("omni:load-sample"));
+  assert.ok(heroSrc.includes("scrollToAnswer: true"));
 });
 
 

@@ -2113,6 +2113,7 @@ export function OmniComposer() {
 
     if (nextStep === 0) {
       selectGuideMode("book");
+      setActiveTab("read");
       setQuizInitialSelected(undefined);
       // Prefetch static Page Talk bundle immediately so tour step 3 opens instantly (0 credits)
       if (!prefetchedPageTalkRef.current) {
@@ -2137,6 +2138,7 @@ export function OmniComposer() {
 
     if (nextStep === 1) {
       setTourStep(1);
+      setActiveTab("read");
       setWhatIReadOpenKey((k) => k + 1);
       const reducedMotion = Boolean(
         typeof window !== "undefined" &&
@@ -2165,6 +2167,7 @@ export function OmniComposer() {
 
     if (nextStep === 2) {
       setTourStep(2);
+      setActiveTab("read");
       setReadAlongState(null);
       setPageTalkOpen(true);
       setPageTalkError(null);
@@ -2197,6 +2200,7 @@ export function OmniComposer() {
 
     if (nextStep === 3) {
       setTourStep(3);
+      setActiveTab("practice");
       setQuizError(null);
       setQuizLoading(false);
       setActiveQuizHash(`sample_${idgah.id}`);
@@ -2208,6 +2212,7 @@ export function OmniComposer() {
 
     if (nextStep === 4) {
       setTourStep(4);
+      setActiveTab("share");
       const receipt = buildReadingReceipt({
         questions: IDGAH_TOUR_QUIZ,
         selected: IDGAH_TOUR_PRESELECTED,
@@ -2226,6 +2231,7 @@ export function OmniComposer() {
 
     if (nextStep === 5) {
       setTourStep(5);
+      setActiveTab("shelf");
       setSavedWords((prev) => {
         if (prev.length >= 4) return prev;
         let next = [...prev];
