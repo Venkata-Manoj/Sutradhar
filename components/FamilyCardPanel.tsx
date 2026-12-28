@@ -518,7 +518,7 @@ export function FamilyCardPanel({
   return (
     <section
       aria-label="For family"
-      className="paper-card space-y-3 rounded-[16px] border border-[var(--leaf-border)] bg-[var(--surface-panel)] p-4 sm:p-5"
+      className="paper-card max-w-full space-y-3 overflow-hidden rounded-[16px] border border-[var(--leaf-border)] bg-[var(--surface-panel)] p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -540,12 +540,12 @@ export function FamilyCardPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <label className="inline-flex items-center gap-1.5">
-          <span className="text-[var(--ink-secondary)]">Family language:</span>
+        <label className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5">
+          <span className="shrink-0 text-[var(--ink-secondary)]">Family language:</span>
           <select
             value={familyLangId}
             onChange={(e) => setFamilyLangId(e.target.value)}
-            className="cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-1 text-xs font-medium"
+            className="max-w-full min-w-0 cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-1 text-xs font-medium"
           >
             {OUTPUT_LANGUAGES.map((l) => (
               <option key={l.id} value={l.id}>
@@ -561,7 +561,7 @@ export function FamilyCardPanel({
             onChange={(e) => setChildName(e.target.value.slice(0, 24))}
             placeholder="First name (stays local)"
             aria-label="First name (stays in your browser)"
-            className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-1 text-xs"
+            className="w-full min-w-0 max-w-full rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-1 text-xs sm:w-auto"
           />
         )}
         <button
@@ -651,12 +651,12 @@ export function FamilyCardPanel({
             )}
           </div>
 
-          <div className="space-y-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3">
+          <div className="space-y-2 overflow-hidden break-words rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-[var(--ink-primary)]">
                 Read it in a family voice
               </p>
-              <span className="text-[10px] font-medium text-[var(--ink-muted)]">
+              <span className="max-w-full break-words text-[10px] font-medium text-[var(--ink-muted)]">
                 {VOICE_CLONE_PRODUCT_LABEL}
               </span>
             </div>
@@ -665,9 +665,9 @@ export function FamilyCardPanel({
                 type="checkbox"
                 checked={cloneConsent}
                 onChange={(e) => setCloneConsent(e.target.checked)}
-                className="mt-0.5 accent-[#4250d5]"
+                className="mt-0.5 shrink-0 accent-[#4250d5]"
               />
-              <span>{VOICE_CLONE_CONSENT_LABEL}</span>
+              <span className="min-w-0 break-words">{VOICE_CLONE_CONSENT_LABEL}</span>
             </label>
             <p className="text-[11px] text-[var(--ink-muted)]">
               Record 10 to 15 seconds (&ldquo;Hi, I&apos;m Amma, reading with you&rdquo;). Kept in memory only; never saved on any server.
@@ -678,18 +678,18 @@ export function FamilyCardPanel({
                   type="button"
                   disabled={!cloneConsent || cloneLoading || disabledOffline}
                   onClick={() => void startCloneRecording()}
-                  className="btn-sutra-secondary inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium disabled:opacity-50"
+                  className="btn-sutra-secondary inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium disabled:opacity-50 sm:min-h-[34px] sm:w-auto"
                 >
-                  <MicIcon className="h-3.5 w-3.5" />
+                  <MicIcon className="h-3.5 w-3.5 shrink-0" />
                   <span>{disabledOffline ? "Needs internet" : "Record 10–15s clip"}</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={stopCloneRecording}
-                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full bg-[#b81514] px-3 text-xs font-medium text-white"
+                  className="inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#b81514] px-3 text-xs font-medium text-white sm:min-h-[34px] sm:w-auto"
                 >
-                  <StopIcon className="h-3.5 w-3.5" />
+                  <StopIcon className="h-3.5 w-3.5 shrink-0" />
                   <span className="font-mono-data">
                     Stop ({cloneSeconds.toFixed(1)}s / 15s)
                   </span>
@@ -702,14 +702,14 @@ export function FamilyCardPanel({
                     type="button"
                     disabled={cloneLoading || disabledOffline}
                     onClick={() => void synthesizeInFamilyVoice()}
-                    className="btn-sutra-primary min-h-[34px] cursor-pointer rounded-full px-3.5 text-xs font-medium disabled:opacity-55"
+                    className="btn-sutra-primary min-h-[38px] w-full cursor-pointer rounded-full px-3.5 text-xs font-medium disabled:opacity-55 sm:min-h-[34px] sm:w-auto"
                   >
                     {cloneLoading ? "Reading in your voice…" : `Read card (${cloneClipDurationSec}s clip)`}
                   </button>
                   <button
                     type="button"
                     onClick={clearVoiceClipMemory}
-                    className="cursor-pointer rounded-full border border-[var(--error-border)] px-3 py-1.5 text-[11px] font-medium text-[var(--error-text)]"
+                    className="min-h-[36px] w-full cursor-pointer rounded-full border border-[var(--error-border)] px-3 py-1.5 text-[11px] font-medium text-[var(--error-text)] sm:min-h-[32px] sm:w-auto"
                   >
                     Delete my voice clip
                   </button>

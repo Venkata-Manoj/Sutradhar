@@ -261,7 +261,7 @@ export function ReadingBuddyCard({
   return (
     <section
       aria-label="Reading Buddy voice call"
-      className="paper-card animate-stage-enter space-y-3 rounded-[16px] border border-[var(--neel-border)] bg-[var(--neel-soft)]/35 p-4 sm:p-5"
+      className="paper-card animate-stage-enter max-w-full space-y-3 overflow-hidden break-words rounded-[16px] border border-[var(--neel-border)] bg-[var(--neel-soft)]/35 p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -348,7 +348,7 @@ export function ReadingBuddyCard({
           </div>
 
           {transcripts.length > 0 && (
-            <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-2.5 text-xs">
+            <div className="max-h-40 space-y-1.5 overflow-x-hidden overflow-y-auto break-words rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-2.5 text-xs">
               {transcripts.map((t) => (
                 <p key={t.id} className="leading-relaxed text-[var(--ink-primary)]">
                   <span className="font-semibold text-[var(--neel-text)]">
