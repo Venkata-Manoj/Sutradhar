@@ -3029,4 +3029,13 @@ test("UXF7: plain tooltips, quiz Try again reset returns Check answers, and toas
   assert.ok(quizSrc.includes("setSubmitted(false)"));
 });
 
+test("UXF8: service worker caches only HTTP 200 responses and guards cache.put against 206 rejections", async () => {
+  const { readFileSync } = await import("node:fs");
+  const swSrc = readFileSync("public/sw.js", "utf8");
+  assert.ok(swSrc.includes('CACHE_NAME = "sutradhar-v3"'));
+  assert.ok(!swSrc.includes("res.ok"));
+  assert.ok(swSrc.includes("res.status === 200"));
+  assert.ok(swSrc.includes(".catch(() => {})"));
+});
+
 

@@ -1,7 +1,7 @@
 // Sutradhar Service Worker (W5/UX8): offline support for app shell + 3 book samples.
 // Explicitly NEVER caches /api/ calls or non-GET requests for live sources.
 // Navigation uses network-first with cached shell fallback so empty responses are never served.
-const CACHE_NAME = "sutradhar-v2";
+const CACHE_NAME = "sutradhar-v3";
 
 const PRECACHE_URLS = [
   "/",
@@ -65,8 +65,8 @@ self.addEventListener("fetch", (event) => {
       caches.open(CACHE_NAME).then(async (cache) => {
         try {
           const networkRes = await fetch(request);
-          if (networkRes && networkRes.ok && networkRes.status !== 204) {
-            cache.put(request, networkRes.clone());
+          if (networkRes && networkRes.status === 200) {
+            cache.put(request, networkRes.clone()).catch(() => {});
             return networkRes;
           }
         } catch {
@@ -92,7 +92,9 @@ self.addEventListener("fetch", (event) => {
         const cached = await cache.match(request);
         const networkFetch = fetch(request)
           .then((res) => {
-            if (res && res.ok) cache.put(request, res.clone());
+            if (res && res.status === 200) {
+              cache.put(request, res.clone()).catch(() => {});
+            }
             return res;
           })
           .catch(() => cached);
@@ -113,7 +115,9 @@ self.addEventListener("fetch", (event) => {
         const cached = await cache.match(request);
         const networkFetch = fetch(request)
           .then((res) => {
-            if (res && res.ok) cache.put(request, res.clone());
+            if (res && res.status === 200) {
+              cache.put(request, res.clone()).catch(() => {});
+            }
             return res;
           })
           .catch(() => cached || Response.error());
