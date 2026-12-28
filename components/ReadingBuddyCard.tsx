@@ -201,19 +201,12 @@ export function ReadingBuddyCard({
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       const reasonMatch = msg.match(/"reason"\s*:\s*"([a-z_]+)"/i);
-      const reason = reasonMatch?.[1] || "";
+      const reason = reasonMatch?.[1] || "upstream";
+      console.warn("[reading-buddy] call failed:", reason, msg);
       if (reason === "rate_limited" || /429|resting/i.test(msg)) {
         setLimitHit(true);
-        setError("Reading Buddy is resting today (rate_limited). Try Page Talk.");
-      } else if (reason === "auth") {
-        setError("Reading Buddy key was rejected (auth). Check the Voice Agents workspace API key.");
-      } else if (reason === "not_found") {
-        setError("Reading Buddy agent ID was not found (not_found). Verify org, workspace, and app IDs.");
-      } else if (reason === "no_version") {
-        setError("Reading Buddy has no committed version yet (no_version). Commit a version in the dashboard.");
-      } else {
-        setError("Reading Buddy could not connect right now (upstream). Try Page Talk.");
       }
+      setError("Reading Buddy is not available right now. Try Listen or Quiz me.");
       if (agent) {
         try {
           await agent.stop();

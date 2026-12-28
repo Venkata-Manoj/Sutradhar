@@ -121,7 +121,7 @@ export function ReadingReceiptCard({
   challengeQuestions?: QuizQuestionItem[];
   onClose: () => void;
 }) {
-  const [challengeOpen, setChallengeOpen] = useState(false);
+  const [challengeOpen, setChallengeOpen] = useState(true);
   const [challengeName, setChallengeName] = useState("");
   const [challengeUrl, setChallengeUrl] = useState<string | null>(null);
   const [challengeNote, setChallengeNote] = useState<string | null>(null);

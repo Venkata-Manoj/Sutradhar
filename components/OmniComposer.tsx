@@ -132,6 +132,7 @@ import {
   isDevModeEnabledFromSearch,
   LANGUAGE_STORAGE_KEY,
   STUDIO_TABS,
+  toStudentFriendlyError,
   type StudioTab,
 } from "@/lib/ux-flow";
 import {
@@ -4425,8 +4426,16 @@ export function OmniComposer() {
                         ?.readAloudHistory?.length ?? 0) > 0)) && (
                     <button
                       type="button"
-                      onClick={() => setFamilyCardOpen((v) => !v)}
-                      className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2 text-xs font-semibold text-[var(--leaf-text)]"
+                      onClick={() => {
+                        setActiveTab("share");
+                        setFamilyCardOpen(true);
+                        window.setTimeout(() => {
+                          document
+                            .querySelector('[aria-label="For family"]')
+                            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }, 80);
+                      }}
+                      className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2 text-xs font-semibold text-[var(--leaf-text)]"
                     >
                       For family
                     </button>
@@ -4842,7 +4851,7 @@ export function OmniComposer() {
                   role="alert"
                   className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--error-border)] bg-[var(--error-soft)] px-4 py-2.5 text-xs text-[var(--error-text)] sm:text-sm"
                 >
-                  <span className="min-w-0 flex-1">{error}</span>
+                  <span className="min-w-0 flex-1">{showDevTools ? error : toStudentFriendlyError(error)}</span>
                   <div className="flex shrink-0 items-center gap-1.5">
                     {canRetry && (
                       <button

@@ -1,6 +1,7 @@
-// Sutradhar Service Worker (W5): offline support for app shell + 3 book samples.
+// Sutradhar Service Worker (W5/UX8): offline support for app shell + 3 book samples.
 // Explicitly NEVER caches /api/ calls or non-GET requests for live sources.
-const CACHE_NAME = "sutradhar-v1";
+// Navigation uses network-first with cached shell fallback so empty responses are never served.
+const CACHE_NAME = "sutradhar-v2";
 
 const PRECACHE_URLS = [
   "/",
@@ -58,6 +59,32 @@ self.addEventListener("fetch", (event) => {
   // Never cache live API responses
   if (url.pathname.startsWith("/api/")) return;
 
+  // Navigation requests: network-first, fall back to cached route, then cached shell "/"
+  if (request.mode === "navigate") {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        try {
+          const networkRes = await fetch(request);
+          if (networkRes && networkRes.ok && networkRes.status !== 204) {
+            cache.put(request, networkRes.clone());
+            return networkRes;
+          }
+        } catch {
+          // network unavailable — fall back below
+        }
+        const cachedRoute = await cache.match(request);
+        if (cachedRoute) return cachedRoute;
+        const cachedShell = await cache.match("/");
+        if (cachedShell) return cachedShell;
+        return new Response(
+          "<!doctype html><html><body style='font-family:sans-serif;padding:24px'><h1>Sutradhar is offline</h1><p>Reconnect briefly to load the app shell, then saved stories work offline.</p></body></html>",
+          { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+        );
+      })
+    );
+    return;
+  }
+
   // Pre-cached sample JSON, Page Talk scripts, and sample MP3 audio: cache-first + refresh
   if (url.pathname.startsWith("/cache/")) {
     event.respondWith(
@@ -75,9 +102,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // App shell, pages, and static assets: stale-while-revalidate
+  // Static assets: stale-while-revalidate
   if (
-    request.mode === "navigate" ||
     url.pathname.startsWith("/_next/static/") ||
     url.pathname === "/manifest.webmanifest" ||
     url.pathname.startsWith("/icons/")
@@ -90,13 +116,7 @@ self.addEventListener("fetch", (event) => {
             if (res && res.ok) cache.put(request, res.clone());
             return res;
           })
-          .catch(async () => {
-            if (cached) return cached;
-            if (request.mode === "navigate") {
-              return (await cache.match("/")) || Response.error();
-            }
-            return Response.error();
-          });
+          .catch(() => cached || Response.error());
         return cached || networkFetch;
       })
     );
