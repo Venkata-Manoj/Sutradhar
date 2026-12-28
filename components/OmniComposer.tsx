@@ -4261,6 +4261,7 @@ export function OmniComposer() {
                     practicedWords={practicedWords}
                     wpmTrend={wpmTrend}
                     kidMode={userSettings.kidMode}
+                    disabledOffline={!isOnline}
                     onUnauthorized={() => setNeedsUnlock(true)}
                     onClose={() => setFamilyCardOpen(false)}
                   />

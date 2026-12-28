@@ -2557,4 +2557,54 @@ test("W1: voice-agent proxy strictly allow-lists only the signed-URL path and se
   assert.equal(vars.kid_mode, "true");
 });
 
+// ---------------------------------------------------------------------------
+// 36. Phase W2 Regression Tests (Voice cloning validation checks)
+// ---------------------------------------------------------------------------
+
+import {
+  resolveVoiceCloneLanguageCode,
+  validateVoiceCloneInput,
+} from "../lib/voice-clone.ts";
+
+test("W2: voice-clone rejects missing consent, short/long/silent clips, and maps Odia to od-IN", () => {
+  const valid10s = makePcmWav(10.0, 0.25);
+  assert.equal(resolveVoiceCloneLanguageCode("or-IN"), "od-IN");
+  assert.equal(resolveVoiceCloneLanguageCode("od-IN"), "od-IN");
+  assert.equal(resolveVoiceCloneLanguageCode("te-IN"), "te-IN");
+
+  // Missing consent
+  assert.equal(
+    validateVoiceCloneInput({ consent: false, text: "Hello", bytes: valid10s }).ok,
+    false
+  );
+  // Too short (< 8 s)
+  assert.equal(
+    validateVoiceCloneInput({ consent: true, text: "Hello", bytes: makePcmWav(5.0, 0.25) }).ok,
+    false
+  );
+  // Too long (> 15 s)
+  assert.equal(
+    validateVoiceCloneInput({ consent: true, text: "Hello", bytes: makePcmWav(16.5, 0.25) }).ok,
+    false
+  );
+  // Silent 10 s WAV
+  const silentRes = validateVoiceCloneInput({
+    consent: true,
+    text: "Hello",
+    bytes: makePcmWav(10.0, 0),
+  });
+  assert.equal(silentRes.ok, false);
+  assert.equal(silentRes.noSpeech, true);
+  // Text too long (> 400 chars)
+  assert.equal(
+    validateVoiceCloneInput({ consent: true, text: "x".repeat(401), bytes: valid10s }).ok,
+    false
+  );
+  // Valid 10 s WAV with consent
+  assert.equal(
+    validateVoiceCloneInput({ consent: true, text: "Read this warmly.", bytes: valid10s }).ok,
+    true
+  );
+});
+
 

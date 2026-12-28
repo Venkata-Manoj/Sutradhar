@@ -9,7 +9,15 @@ import {
 } from "@/lib/family-card";
 import { getOutputLanguage, OUTPUT_LANGUAGES } from "@/lib/languages";
 import { wrapTextWithEllipsis } from "@/lib/share-card";
-import { PlayIcon, VolumeIcon } from "./Icons";
+import {
+  encodeMonoPcm16Wav,
+  validateVoiceCloneInput,
+  VOICE_CLONE_CONSENT_LABEL,
+  VOICE_CLONE_MAX_DURATION_SEC,
+  VOICE_CLONE_MAX_TEXT_CHARS,
+  VOICE_CLONE_PRODUCT_LABEL,
+} from "@/lib/voice-clone";
+import { MicIcon, PlayIcon, StopIcon, VolumeIcon } from "./Icons";
 
 export function FamilyCardPanel({
   title,
@@ -20,6 +28,7 @@ export function FamilyCardPanel({
   practicedWords = [],
   wpmTrend = [],
   kidMode = false,
+  disabledOffline = false,
   onUnauthorized,
   onClose,
 }: {
@@ -31,6 +40,7 @@ export function FamilyCardPanel({
   practicedWords?: string[];
   wpmTrend?: number[];
   kidMode?: boolean;
+  disabledOffline?: boolean;
   onUnauthorized?: () => void;
   onClose: () => void;
 }) {
@@ -41,8 +51,21 @@ export function FamilyCardPanel({
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [cloneConsent, setCloneConsent] = useState(false);
+  const [cloneRecording, setCloneRecording] = useState(false);
+  const [cloneSeconds, setCloneSeconds] = useState(0);
+  const [cloneClipBytes, setCloneClipBytes] = useState<Uint8Array | null>(null);
+  const [cloneClipDurationSec, setCloneClipDurationSec] = useState(0);
+  const [cloneLoading, setCloneLoading] = useState(false);
+  const [cloneAudioLabel, setCloneAudioLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const cloneCtxRef = useRef<AudioContext | null>(null);
+  const cloneStreamRef = useRef<MediaStream | null>(null);
+  const cloneProcRef = useRef<ScriptProcessorNode | null>(null);
+  const cloneChunksRef = useRef<Float32Array[]>([]);
+  const cloneTimerRef = useRef<number | null>(null);
+  const cloneStartedAtRef = useRef<number>(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -56,9 +79,176 @@ export function FamilyCardPanel({
     return () => {
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       audioRef.current?.pause();
+      if (cloneTimerRef.current !== null) window.clearInterval(cloneTimerRef.current);
+      cloneProcRef.current?.disconnect();
+      cloneStreamRef.current?.getTracks().forEach((t) => t.stop());
+      void cloneCtxRef.current?.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function clearVoiceClipMemory() {
+    if (cloneTimerRef.current !== null) {
+      window.clearInterval(cloneTimerRef.current);
+      cloneTimerRef.current = null;
+    }
+    cloneProcRef.current?.disconnect();
+    cloneProcRef.current = null;
+    cloneStreamRef.current?.getTracks().forEach((t) => t.stop());
+    cloneStreamRef.current = null;
+    if (cloneCtxRef.current) {
+      void cloneCtxRef.current.close();
+      cloneCtxRef.current = null;
+    }
+    cloneChunksRef.current = [];
+    setCloneRecording(false);
+    setCloneSeconds(0);
+    setCloneClipBytes(null);
+    setCloneClipDurationSec(0);
+    if (cloneAudioLabel) {
+      audioRef.current?.pause();
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      setAudioUrl(null);
+      setAudioBlob(null);
+      setCloneAudioLabel(null);
+    }
+    setStatusMsg("Voice clip cleared from memory.");
+  }
+
+  function stopCloneRecording() {
+    if (cloneTimerRef.current !== null) {
+      window.clearInterval(cloneTimerRef.current);
+      cloneTimerRef.current = null;
+    }
+    const sampleRate = cloneCtxRef.current?.sampleRate || 44100;
+    const chunks = [...cloneChunksRef.current];
+    cloneChunksRef.current = [];
+    cloneProcRef.current?.disconnect();
+    cloneProcRef.current = null;
+    cloneStreamRef.current?.getTracks().forEach((t) => t.stop());
+    cloneStreamRef.current = null;
+    if (cloneCtxRef.current) {
+      void cloneCtxRef.current.close();
+      cloneCtxRef.current = null;
+    }
+    setCloneRecording(false);
+    if (chunks.length === 0) {
+      setError("Didn't catch your voice. Record 10 to 15 seconds.");
+      return;
+    }
+    const wavBytes = encodeMonoPcm16Wav(chunks, sampleRate, 16000);
+    const check = validateVoiceCloneInput({
+      consent: cloneConsent,
+      text: (content?.summary || "Hello").slice(0, VOICE_CLONE_MAX_TEXT_CHARS),
+      bytes: wavBytes,
+    });
+    if (!check.ok) {
+      setCloneClipBytes(null);
+      setCloneClipDurationSec(0);
+      setError(check.error || "Please record 8 to 15 seconds clearly.");
+      return;
+    }
+    setError(null);
+    setCloneClipBytes(wavBytes);
+    setCloneClipDurationSec(Math.round((check.durationSec || 0) * 10) / 10);
+    setStatusMsg(`Clip ready (${(check.durationSec || 0).toFixed(1)}s, memory only).`);
+  }
+
+  async function startCloneRecording() {
+    if (disabledOffline) {
+      setError("Needs internet to use voice cloning.");
+      return;
+    }
+    if (!cloneConsent) {
+      setError("Tick the consent box first.");
+      return;
+    }
+    setError(null);
+    setStatusMsg(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new AudioContext();
+      const src = ctx.createMediaStreamSource(stream);
+      const proc = ctx.createScriptProcessor(4096, 1, 1);
+      cloneChunksRef.current = [];
+      proc.onaudioprocess = (evt) => {
+        const input = evt.inputBuffer.getChannelData(0);
+        cloneChunksRef.current.push(new Float32Array(input));
+      };
+      src.connect(proc);
+      proc.connect(ctx.destination);
+      cloneStreamRef.current = stream;
+      cloneCtxRef.current = ctx;
+      cloneProcRef.current = proc;
+      cloneStartedAtRef.current = Date.now();
+      setCloneRecording(true);
+      setCloneSeconds(0);
+      cloneTimerRef.current = window.setInterval(() => {
+        const elapsed = (Date.now() - cloneStartedAtRef.current) / 1000;
+        setCloneSeconds(Math.min(VOICE_CLONE_MAX_DURATION_SEC, elapsed));
+        if (elapsed >= VOICE_CLONE_MAX_DURATION_SEC) {
+          stopCloneRecording();
+        }
+      }, 150);
+    } catch {
+      setError("Microphone access was denied.");
+    }
+  }
+
+  async function synthesizeInFamilyVoice() {
+    if (!content || !cloneClipBytes || !cloneConsent) return;
+    if (disabledOffline) {
+      setError("Needs internet to use voice cloning.");
+      return;
+    }
+    setError(null);
+    setCloneLoading(true);
+    try {
+      const langOpt = getOutputLanguage(familyLangId);
+      const form = new FormData();
+      form.append("consent", "true");
+      form.append("text", content.summary.slice(0, VOICE_CLONE_MAX_TEXT_CHARS));
+      form.append("languageCode", langOpt.ttsLanguageCode);
+      form.append(
+        "ref_audio",
+        new Blob([cloneClipBytes.buffer.slice(cloneClipBytes.byteOffset, cloneClipBytes.byteOffset + cloneClipBytes.byteLength) as ArrayBuffer], {
+          type: "audio/wav",
+        }),
+        "family-clip.wav"
+      );
+      const res = await fetch("/api/voice-clone", { method: "POST", body: form });
+      if (res.status === 401) {
+        onUnauthorized?.();
+        throw new Error("Enter the demo passcode first.");
+      }
+      const data = (await res.json()) as {
+        audioBase64?: string;
+        mimeType?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.audioBase64) {
+        throw new Error(data.error || "Could not read in your voice.");
+      }
+      const rawBin = atob(data.audioBase64);
+      const outBytes = new Uint8Array(rawBin.length);
+      for (let i = 0; i < rawBin.length; i++) outBytes[i] = rawBin.charCodeAt(i);
+      const blob = new Blob([outBytes], { type: data.mimeType || "audio/wav" });
+      const url = URL.createObjectURL(blob);
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      setAudioBlob(blob);
+      setAudioUrl(url);
+      setCloneAudioLabel(VOICE_CLONE_PRODUCT_LABEL);
+      const audio = audioRef.current ?? new Audio();
+      audioRef.current = audio;
+      audio.src = url;
+      void audio.play().catch(() => {});
+      setStatusMsg(`Playing in your voice (${VOICE_CLONE_PRODUCT_LABEL}).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Voice cloning failed.");
+    } finally {
+      setCloneLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!content) return;
@@ -260,7 +450,12 @@ export function FamilyCardPanel({
       if (pngBlob) files.push(new File([pngBlob], "sutradhar-family-card.png", { type: "image/png" }));
     }
     if (audioBlob) {
-      files.push(new File([audioBlob], "sutradhar-family-note.mp3", { type: "audio/mpeg" }));
+      const ext = audioBlob.type.includes("wav") ? "wav" : "mp3";
+      files.push(
+        new File([audioBlob], `sutradhar-family-note.${ext}`, {
+          type: audioBlob.type || "audio/mpeg",
+        })
+      );
     }
 
     if (typeof navigator !== "undefined" && files.length > 0 && navigator.canShare?.({ files })) {
@@ -314,7 +509,10 @@ export function FamilyCardPanel({
         </div>
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => {
+            clearVoiceClipMemory();
+            onClose();
+          }}
           className="cursor-pointer rounded-full border border-[var(--border-hairline)] px-3 py-1 text-[11px] text-[var(--ink-secondary)]"
         >
           Close
@@ -421,13 +619,88 @@ export function FamilyCardPanel({
             {audioUrl && (
               <a
                 href={audioUrl}
-                download="sutradhar-family-note.mp3"
+                download={
+                  audioBlob?.type.includes("wav")
+                    ? "sutradhar-family-note.wav"
+                    : "sutradhar-family-note.mp3"
+                }
                 className="cursor-pointer rounded-full border border-[var(--border-hairline)] px-3 py-1.5 text-[11px] font-medium text-[var(--ink-secondary)]"
               >
-                Download MP3
+                {audioBlob?.type.includes("wav") ? "Download WAV" : "Download MP3"}
               </a>
             )}
           </div>
+
+          <div className="space-y-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                Read it in a family voice
+              </p>
+              <span className="text-[10px] font-medium text-[var(--ink-muted)]">
+                {VOICE_CLONE_PRODUCT_LABEL}
+              </span>
+            </div>
+            <label className="flex cursor-pointer items-start gap-2 text-[11px] text-[var(--ink-secondary)]">
+              <input
+                type="checkbox"
+                checked={cloneConsent}
+                onChange={(e) => setCloneConsent(e.target.checked)}
+                className="mt-0.5 accent-[#4250d5]"
+              />
+              <span>{VOICE_CLONE_CONSENT_LABEL}</span>
+            </label>
+            <p className="text-[11px] text-[var(--ink-muted)]">
+              Record 10 to 15 seconds (&ldquo;Hi, I&apos;m Amma, reading with you&rdquo;). Kept in memory only; never saved on any server.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {!cloneRecording ? (
+                <button
+                  type="button"
+                  disabled={!cloneConsent || cloneLoading || disabledOffline}
+                  onClick={() => void startCloneRecording()}
+                  className="btn-sutra-secondary inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium disabled:opacity-50"
+                >
+                  <MicIcon className="h-3.5 w-3.5" />
+                  <span>{disabledOffline ? "Needs internet" : "Record 10–15s clip"}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={stopCloneRecording}
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full bg-[#b81514] px-3 text-xs font-medium text-white"
+                >
+                  <StopIcon className="h-3.5 w-3.5" />
+                  <span className="font-mono-data">
+                    Stop ({cloneSeconds.toFixed(1)}s / 15s)
+                  </span>
+                </button>
+              )}
+
+              {cloneClipBytes && !cloneRecording && (
+                <>
+                  <button
+                    type="button"
+                    disabled={cloneLoading || disabledOffline}
+                    onClick={() => void synthesizeInFamilyVoice()}
+                    className="btn-sutra-primary min-h-[34px] cursor-pointer rounded-full px-3.5 text-xs font-medium disabled:opacity-55"
+                  >
+                    {cloneLoading ? "Reading in your voice…" : `Read card (${cloneClipDurationSec}s clip)`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearVoiceClipMemory}
+                    className="cursor-pointer rounded-full border border-[var(--error-border)] px-3 py-1.5 text-[11px] font-medium text-[var(--error-text)]"
+                  >
+                    Delete my voice clip
+                  </button>
+                </>
+              )}
+            </div>
+            {cloneAudioLabel && (
+              <p className="text-[10px] text-[var(--leaf-text)]">{cloneAudioLabel}</p>
+            )}
+          </div>
+
           {statusMsg && <p className="text-[11px] text-[var(--leaf-text)]">{statusMsg}</p>}
         </div>
       )}
