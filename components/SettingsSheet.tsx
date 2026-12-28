@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import type { UserSettings } from "@/lib/settings";
 import { CloseIcon } from "./Icons";
 
@@ -14,6 +15,43 @@ export function SettingsSheet({
   onChange: (patch: Partial<UserSettings>) => void;
   onClose: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+    window.setTimeout(() => {
+      dialogRef.current?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
+    }, 20);
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (evt.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (evt.shiftKey && document.activeElement === first) {
+          evt.preventDefault();
+          last.focus();
+        } else if (!evt.shiftKey && document.activeElement === last) {
+          evt.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      prevFocusRef.current?.focus?.();
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
@@ -26,10 +64,13 @@ export function SettingsSheet({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-[16px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-5">
+      <div
+        ref={dialogRef}
+        className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-[16px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-5"
+      >
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3">
           <div>
-            <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Reading settings</h3>
+            <h2 className="text-sm font-semibold text-[var(--ink-primary)]">Reading settings</h2>
             <p className="text-[11px] text-[var(--ink-muted)]">
               Saved locally in this browser and applied right away.
             </p>

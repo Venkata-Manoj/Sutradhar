@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SAMPLE_INPUTS, type SampleInput } from "@/lib/sample-inputs";
 import { CameraIcon, CloseIcon, FileDocIcon, UploadIcon } from "./Icons";
@@ -23,6 +23,8 @@ export function ChangePageModal({
   onPaste: () => void;
 }) {
   const [mounted, setMounted] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -30,15 +32,38 @@ export function ChangePageModal({
 
   useEffect(() => {
     if (!open) return;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    window.setTimeout(() => {
+      dialogRef.current?.querySelector<HTMLElement>("button, [href]")?.focus({ preventScroll: true });
+    }, 20);
     const onKeyDown = (evt: KeyboardEvent) => {
-      if (evt.key === "Escape") onClose();
+      if (evt.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (evt.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], summary, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (evt.shiftKey && document.activeElement === first) {
+          evt.preventDefault();
+          last.focus();
+        } else if (!evt.shiftKey && document.activeElement === last) {
+          evt.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
+      prevFocusRef.current?.focus?.();
     };
   }, [open, onClose]);
 
@@ -57,7 +82,10 @@ export function ChangePageModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-[16px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-5 shadow-xl">
+      <div
+        ref={dialogRef}
+        className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-[16px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-5 shadow-xl"
+      >
         <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
           <div>
             <h2 className="text-base font-semibold text-[var(--ink-primary)]">

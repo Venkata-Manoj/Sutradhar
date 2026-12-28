@@ -94,6 +94,12 @@ export default function HomePage() {
       >
         Skip to guide
       </a>
+      <a
+        href="/listen?s=sample_sample-premchand&lang=en-IN&lv=easy"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-16 focus:z-50 focus:rounded-full focus:bg-[#141414] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[#fcfcfc]"
+      >
+        Skip to Listen mode — plain voice reading page for blind and low-vision readers
+      </a>
 
       <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--surface-canvas)]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-8">
