@@ -38,6 +38,7 @@ Snap a book page, upload a PDF chapter, or paste notes and hear it explained by 
 
 ## New Updates
 
+- **Dictate silence guard, Reading Buddy, family voice cloning, Challenge a friend, Word bank game, and offline samples:** Added WAV RMS/duration and tiny WebM/OGG silence guards to `/api/dictate` (shared with `/api/stt`) so silent clips return `{ noSpeech: true }` with no Sarvam call and Teach it back shows `"Didn't catch that. Try again."`. Added **Reading Buddy** live voice quiz calls (`@sarvam/voice-agents-sdk/browser`) through an allow-listed signed-URL proxy (`/api/voice-agent/[...path]`), hidden when env vars are missing, capped at 2/IP/day and `VOICE_AGENT_DAILY_CAP` (default `25`), with 3:00 countdown, live transcript, mute/end, and Reading Trail summary (no audio stored). Added consent-gated, memory-only **Read it in a family voice** (`POST /voices/clone`, Content Studio voice library, 8–15 s mono 16 kHz WAV, 3/IP/day, delete button, auto-clear on close). Added zero-server **Challenge a friend** links (`/c#<data>`, `CompressionStream` + base64url + `zod`, 2,000-char cap dropping page lines if needed, side-by-side scores, Web Share/copy/WhatsApp). Added the offline **Word bank game** (0 credits, 5 Idgah starter words when under 4 saved, review-box sync, CSS-only confetti). Upgraded `public/sw.js` (`sutradhar-v1`) to precache the app shell and 3 book samples (JSON, Page Talk, 9 MP3s) with stale-while-revalidate for static pages, an `"Offline, samples still work"` pill, offline disabling of live actions, and zero-credit offline quiz fallback for Idgah. Extended the 60 second judge tour with Challenge a friend and Word bank game (0 credits; skips live Voice Agents and voice cloning).
 - **Retell button, Page Talk, Page says, and Family card:** Added `Retell in <Language>` on the last answer (cached samples cost 0 credits; live sources use 1 call without re-running OCR), renamed the transliteration toggle to `<Source> sounds in <Target> letters` (off by default), merged the duplicate translation checkbox into **Bridge**, replaced the static test count with a build-time count from `tests/orchestration.test.mjs`, and added `app/global-error.tsx`. Built **Page Talk** (`/api/page-talk`) with Acharya and Mitra discussing the page in 6 to 8 turns with validated `lineRef`s, dual-voice Bulbul read-along, 9 precached book scripts (`en`/`hi`/`te`), and a closing `Quiz` turn. Added the **`Page says`** badge (`/api/page-says`) with server-side normalized substring verification (dropping fake quotes and hiding unrelated quotes on off-page answers) plus localized UI strings and off-page prefixes for all 13 modes. Added the stateless **For family** card (`/api/family-card`) with a separate family language (default Hindi), page-specific dinner question, parent POV in Kid mode, accessible text under the PNG, 30s Bulbul audio, and PNG+MP3 Web Share with WhatsApp fallback. Fixed 4s auto-hiding toasts above the Install app pill, duplicate sample click scrolling, and `page-says` session hash validation.
 
 ### Dec 27, 2026
@@ -95,6 +96,8 @@ Snap a book page, upload a PDF chapter, or paste notes and hear it explained by 
 | **Saaras** | `POST /speech-to-text` (`saaras:v4`) | Hands-free Talk mode STT and verbatim Read-aloud coach transcription | [app/api/stt/route.ts](app/api/stt/route.ts), [components/ReadAloudCoachCard.tsx](components/ReadAloudCoachCard.tsx) |
 | **Mayura** | `POST /translate` (`mayura:v1`) | Batched Bridge translation and cached "Translate this line" quotes | [app/api/translate/route.ts](app/api/translate/route.ts), [components/WhatIReadPanel.tsx](components/WhatIReadPanel.tsx), [components/ReadingReceiptCard.tsx](components/ReadingReceiptCard.tsx) |
 | **Transliterate API** | `POST /transliterate` | English-to-Indic and Indic-to-English phonetic script hints in Bridge mode | [app/api/transliterate/route.ts](app/api/transliterate/route.ts), [lib/bridge.ts](lib/bridge.ts) |
+| **Voice Agents (Web SDK)** | `@sarvam/voice-agents-sdk/browser` + signed-URL proxy | Optional 3-minute Reading Buddy live oral quiz call (hidden unless configured) | [app/api/voice-agent/[...path]/route.ts](app/api/voice-agent/%5B...path%5D/route.ts), [components/ReadingBuddyCard.tsx](components/ReadingBuddyCard.tsx), [lib/voice-agent.ts](lib/voice-agent.ts) |
+| **Voice cloning (Content Studio voice library)** | `POST /voices/clone` | One-shot, consent-gated, memory-only family voice reading for the family card | [app/api/voice-clone/route.ts](app/api/voice-clone/route.ts), [lib/voice-clone.ts](lib/voice-clone.ts), [components/FamilyCardPanel.tsx](components/FamilyCardPanel.tsx) |
 
 ---
 
@@ -108,6 +111,16 @@ npm run dev
 ```
 
 Open `http://localhost:3000`.
+
+### Optional Reading Buddy (Sarvam Voice Agents)
+
+See [docs/reading-buddy-agent.md](docs/reading-buddy-agent.md) for the dashboard prompt and variable list. Set these optional env vars to show the `"Talk to Reading Buddy"` button:
+
+- `SARVAM_VA_ORG_ID`
+- `SARVAM_VA_WORKSPACE_ID`
+- `SARVAM_VA_APP_ID`
+- `SARVAM_VA_API_KEY` (optional; falls back to `SARVAM_API_KEY`)
+- `VOICE_AGENT_DAILY_CAP` (default `25`; per-IP cap is `2/day`)
 
 ### Rate Limits & Global Daily Cap
 

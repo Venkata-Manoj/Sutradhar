@@ -2125,6 +2125,25 @@ export function OmniComposer() {
       return;
     }
 
+    if (nextStep === 5) {
+      setTourStep(5);
+      setSavedWords((prev) => {
+        if (prev.length >= 4) return prev;
+        let next = [...prev];
+        for (const sw of IDGAH_STARTER_WORDS) {
+          next = upsertSavedWord(next, sw);
+        }
+        try {
+          window.localStorage.setItem(SAVED_WORDS_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage quota errors
+        }
+        return next;
+      });
+      showToast("5 Idgah starter words ready in My words — tap Play!");
+      return;
+    }
+
     exitJudgeTour();
   }
 

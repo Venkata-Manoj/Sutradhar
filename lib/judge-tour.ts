@@ -49,5 +49,6 @@ export const JUDGE_TOUR_STEPS = [
   "Read-along on 2 sentences",
   "Opened Page Talk (Acharya & Mitra)",
   "3-question quiz pre-picked — tap Check answers",
-  "Reading receipt & For family ready",
+  "Reading receipt, Challenge a friend & For family ready",
+  "Offline Word bank game loaded with 5 Idgah starter words (0 credits)",
 ];

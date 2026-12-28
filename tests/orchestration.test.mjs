@@ -2429,7 +2429,7 @@ test("V2: extracts page keyterms for Dictate, maps Odia to or-IN, and ranks cosi
 test("V3: judge tour quiz uses Idgah with 3 pre-picked answers scoring 3/3 locally at 0 credits", () => {
   assert.equal(IDGAH_TOUR_QUIZ.length, 3);
   assert.equal(IDGAH_TOUR_REMEMBER_POINTS.length, 3);
-  assert.equal(JUDGE_TOUR_STEPS.length, 5);
+  assert.equal(JUDGE_TOUR_STEPS.length, 6);
   const receipt = buildReadingReceipt({
     questions: IDGAH_TOUR_QUIZ,
     selected: IDGAH_TOUR_PRESELECTED,
