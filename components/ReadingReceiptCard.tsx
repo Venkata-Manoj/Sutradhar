@@ -125,46 +125,64 @@ export function ReadingReceiptCard({
   const [challengeName, setChallengeName] = useState("");
   const [challengeUrl, setChallengeUrl] = useState<string | null>(null);
   const [challengeNote, setChallengeNote] = useState<string | null>(null);
+  const [challengeError, setChallengeError] = useState<string | null>(null);
+  const [buildingChallenge, setBuildingChallenge] = useState(false);
 
   async function buildChallengeLink() {
     setChallengeNote(null);
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://sutradhar-alpha.vercel.app";
-    const qs = challengeQuestions.slice(0, 3).map((q) => ({
-      q: q.question,
-      opts: q.options,
-      ci: q.correctIndex,
-      line: q.sourceLine,
-    }));
-    const res = await encodeChallengeUrl(
-      {
-        v: 1,
-        title: sourceTitle,
-        lang: outputLanguageId,
-        qs,
-        name: challengeName.trim().slice(0, 20) || undefined,
-        score: Math.min(receipt.score, qs.length),
-      },
-      origin
-    );
-    if ("error" in res) {
-      setChallengeNote(res.error);
-      return;
-    }
-    setChallengeUrl(res.url);
-    if (res.droppedLines) {
-      setChallengeNote("Link ready (page lines dropped to keep the link short).");
-    }
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({
-          title: "Can you beat my score?",
-          text: `I scored ${receipt.score}/${qs.length} on ${sourceTitle}. Try my Sutradhar reading challenge:`,
-          url: res.url,
-        });
-      } catch {
-        // user closed share sheet; copy/WhatsApp remain visible
+    setChallengeError(null);
+    setBuildingChallenge(true);
+    try {
+      const origin =
+        typeof window !== "undefined" ? window.location.origin : "https://sutradhar-alpha.vercel.app";
+      const qs = challengeQuestions.slice(0, 3).map((q) => ({
+        q: q.question,
+        opts: q.options,
+        ci: q.correctIndex,
+        ...(q.sourceLine ? { line: q.sourceLine } : {}),
+      }));
+      if (qs.length === 0) {
+        setChallengeError("Finish a quiz first to create a challenge link.");
+        return;
       }
+      const res = await encodeChallengeUrl(
+        {
+          v: 1,
+          title: sourceTitle,
+          lang: outputLanguageId,
+          qs,
+          name: challengeName.trim().slice(0, 20) || undefined,
+          score: Math.min(receipt.score, qs.length),
+        },
+        origin
+      );
+      if ("error" in res) {
+        setChallengeError(res.error);
+        return;
+      }
+      setChallengeUrl(res.url);
+      setChallengeNote(
+        res.droppedLines
+          ? "Link ready (page lines dropped to keep it short). Copy or share below."
+          : "Challenge link ready. Copy or share below."
+      );
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        try {
+          await navigator.share({
+            title: "Can you beat my score?",
+            text: `I scored ${receipt.score}/${qs.length} on ${sourceTitle}. Try my Sutradhar reading challenge:`,
+            url: res.url,
+          });
+        } catch (shareErr) {
+          // Non-fatal: link box with Copy and WhatsApp stays visible
+          console.warn("[challenge] share skipped or failed:", shareErr);
+        }
+      }
+    } catch (err) {
+      console.error("[challenge] buildChallengeLink failed:", err);
+      setChallengeError("Could not create the challenge link. Please try again.");
+    } finally {
+      setBuildingChallenge(false);
     }
   }
 
@@ -381,33 +399,49 @@ export function ReadingReceiptCard({
               />
               <button
                 type="button"
+                disabled={buildingChallenge}
                 onClick={() => void buildChallengeLink()}
-                className="btn-sutra-primary min-h-[34px] cursor-pointer rounded-full px-4 text-xs font-medium"
+                className="btn-sutra-primary min-h-[34px] cursor-pointer rounded-full px-4 text-xs font-medium disabled:opacity-55"
               >
-                Create challenge link
+                {buildingChallenge ? "Creating…" : "Create challenge link"}
               </button>
             </div>
             {challengeUrl && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(challengeUrl);
-                    setChallengeNote("Challenge link copied.");
-                  }}
-                  className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
-                >
-                  Copy link
-                </button>
-                <a
-                  href={`https://wa.me/?text=${encodeURIComponent(`Can you beat my ${receipt.score}/${Math.min(3, challengeQuestions.length)} score on ${sourceTitle}? ${challengeUrl}`)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[32px] items-center rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-3 text-[11px] font-medium text-[var(--leaf-text)]"
-                >
-                  WhatsApp
-                </a>
+              <div className="space-y-2 pt-1">
+                <input
+                  type="text"
+                  readOnly
+                  value={challengeUrl}
+                  aria-label="Shareable challenge link"
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1.5 font-mono-data text-[11px] text-[var(--ink-primary)]"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(challengeUrl);
+                      setChallengeNote("Challenge link copied.");
+                    }}
+                    className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
+                  >
+                    Copy link
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(`Can you beat my ${receipt.score}/${Math.min(3, challengeQuestions.length)} score on ${sourceTitle}? ${challengeUrl}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[32px] items-center rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-3 text-[11px] font-medium text-[var(--leaf-text)]"
+                  >
+                    WhatsApp
+                  </a>
+                </div>
               </div>
+            )}
+            {challengeError && (
+              <p role="alert" className="text-[11px] text-[var(--error-text)]">
+                {challengeError}
+              </p>
             )}
             {challengeNote && <p className="text-[11px] text-[var(--leaf-text)]">{challengeNote}</p>}
           </div>

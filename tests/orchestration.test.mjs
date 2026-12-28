@@ -2799,4 +2799,35 @@ test("WF2: classifies Voice Agents upstream failures and refunds counters on fai
   assert.equal(r2.count, 1);
 });
 
+// ---------------------------------------------------------------------------
+// 41. Phase WF3 Regression Tests (Exact UI Idgah challenge link encode/decode)
+// ---------------------------------------------------------------------------
+
+test("WF3: cached Idgah quiz builds a valid shareable challenge link without deadlocking", async () => {
+  const res = await encodeChallengeUrl(
+    {
+      v: 1,
+      title: "Idgah",
+      lang: "en-IN",
+      score: 3,
+      qs: IDGAH_TOUR_QUIZ.map((q) => ({
+        q: q.question,
+        opts: q.options,
+        ci: q.correctIndex,
+        line: q.sourceLine,
+      })),
+    },
+    "https://sutradhar-alpha.vercel.app"
+  );
+  assert.ok("url" in res, "expected challenge URL");
+  assert.ok(res.url.startsWith("https://sutradhar-alpha.vercel.app/c#"));
+  assert.ok(res.url.length <= MAX_CHALLENGE_URL_LENGTH);
+
+  const decoded = await decodeChallengeHash(res.url.slice(res.url.indexOf("#")));
+  assert.equal(decoded.ok, true);
+  assert.equal(decoded.data.qs.length, 3);
+  assert.equal(decoded.data.score, 3);
+  assert.equal(decoded.data.title, "Idgah");
+});
+
 

@@ -65,9 +65,10 @@ async function compressUtf8(text: string): Promise<{ token: string; compressed: 
     try {
       const cs = new CompressionStream("deflate-raw");
       const writer = cs.writable.getWriter();
-      await writer.write(raw);
-      await writer.close();
-      const buf = await new Response(cs.readable).arrayBuffer();
+      const [buf] = await Promise.all([
+        new Response(cs.readable).arrayBuffer(),
+        writer.write(raw).then(() => writer.close()),
+      ]);
       const out = new Uint8Array(buf);
       if (out.byteLength < raw.byteLength) {
         return { token: `z.${bytesToBase64Url(out)}`, compressed: true };
@@ -94,9 +95,11 @@ async function decompressToken(token: string): Promise<string> {
     const bytes = base64UrlToBytes(token.slice(2));
     const ds = new DecompressionStream("deflate-raw");
     const writer = ds.writable.getWriter();
-    await writer.write(new Uint8Array(bytes));
-    await writer.close();
-    const buf = await new Response(ds.readable).arrayBuffer();
+    const readPromise = new Response(ds.readable).arrayBuffer();
+    readPromise.catch(() => {});
+    const writePromise = writer.write(new Uint8Array(bytes)).then(() => writer.close());
+    writePromise.catch(() => {});
+    const [buf] = await Promise.all([readPromise, writePromise]);
     return new TextDecoder().decode(buf);
   }
   throw new Error("Unsupported challenge link format.");
@@ -106,10 +109,19 @@ export async function encodeChallengeUrl(
   payload: ChallengePayload,
   origin = DEFAULT_CHALLENGE_ORIGIN
 ): Promise<{ url: string; droppedLines: boolean } | { error: string }> {
+  const safeQs = (payload.qs || []).slice(0, 3).map((q) => ({
+    q: String(q.q || "").trim().slice(0, 260),
+    opts: (q.opts || []).slice(0, 5).map((o) => String(o || "").trim().slice(0, 160)),
+    ci: q.ci,
+    ...(q.line ? { line: String(q.line).trim().slice(0, 260) } : {}),
+  }));
   const validated = ChallengePayloadSchema.safeParse({
     ...payload,
+    title: String(payload.title || "Reading").trim().slice(0, 90),
+    lang: String(payload.lang || "en-IN").trim().slice(0, 20),
     name: payload.name?.trim().slice(0, 20) || undefined,
-    qs: payload.qs.slice(0, 3),
+    qs: safeQs,
+    score: Math.min(Math.max(0, payload.score), safeQs.length),
   });
   if (!validated.success) {
     return { error: "Could not build challenge link from this quiz." };
