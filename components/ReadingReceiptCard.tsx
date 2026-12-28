@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { encodeChallengeUrl } from "@/lib/challenge";
 import type { ReadingReceiptSummary } from "@/lib/reading-receipt";
+import type { QuizQuestionItem } from "./BookQuizCard";
 import { VolumeIcon } from "./Icons";
 
 function isLikelyEnglishLine(text: string): boolean {
@@ -104,6 +106,7 @@ export function ReadingReceiptCard({
   onListenRemember,
   onRetryMissed,
   onShareCard,
+  challengeQuestions = [],
   onClose,
 }: {
   receipt: ReadingReceiptSummary;
@@ -115,8 +118,56 @@ export function ReadingReceiptCard({
   onListenRemember: (points: string[]) => void;
   onRetryMissed?: (focusLines: string[]) => void;
   onShareCard?: () => void;
+  challengeQuestions?: QuizQuestionItem[];
   onClose: () => void;
 }) {
+  const [challengeOpen, setChallengeOpen] = useState(false);
+  const [challengeName, setChallengeName] = useState("");
+  const [challengeUrl, setChallengeUrl] = useState<string | null>(null);
+  const [challengeNote, setChallengeNote] = useState<string | null>(null);
+
+  async function buildChallengeLink() {
+    setChallengeNote(null);
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "https://sutradhar-alpha.vercel.app";
+    const qs = challengeQuestions.slice(0, 3).map((q) => ({
+      q: q.question,
+      opts: q.options,
+      ci: q.correctIndex,
+      line: q.sourceLine,
+    }));
+    const res = await encodeChallengeUrl(
+      {
+        v: 1,
+        title: sourceTitle,
+        lang: outputLanguageId,
+        qs,
+        name: challengeName.trim().slice(0, 20) || undefined,
+        score: Math.min(receipt.score, qs.length),
+      },
+      origin
+    );
+    if ("error" in res) {
+      setChallengeNote(res.error);
+      return;
+    }
+    setChallengeUrl(res.url);
+    if (res.droppedLines) {
+      setChallengeNote("Link ready (page lines dropped to keep the link short).");
+    }
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "Can you beat my score?",
+          text: `I scored ${receipt.score}/${qs.length} on ${sourceTitle}. Try my Sutradhar reading challenge:`,
+          url: res.url,
+        });
+      } catch {
+        // user closed share sheet; copy/WhatsApp remain visible
+      }
+    }
+  }
+
   const allMissedLines = [
     ...receipt.missed.map((m) => m.pageLine),
     ...receipt.mixedUp.map((m) => m.correctLine),
@@ -291,16 +342,77 @@ export function ReadingReceiptCard({
         )}
       </div>
 
-      {/* Retry what I missed */}
-      {onRetryMissed && allMissedLines.length > 0 && (
-        <button
-          type="button"
-          onClick={() => onRetryMissed(allMissedLines)}
-          className="btn-sutra-primary min-h-[40px] cursor-pointer rounded-full px-5 text-xs font-medium"
-        >
-          Retry what I missed (2 questions)
-        </button>
-      )}
+      {/* Retry what I missed & Challenge a friend (0 credits) */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {onRetryMissed && allMissedLines.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onRetryMissed(allMissedLines)}
+              className="btn-sutra-primary min-h-[40px] cursor-pointer rounded-full px-5 text-xs font-medium"
+            >
+              Retry what I missed (2 questions)
+            </button>
+          )}
+          {challengeQuestions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setChallengeOpen((v) => !v)}
+              className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full border-[var(--neel-border)] bg-[var(--neel-soft)] px-4 text-xs font-semibold text-[var(--neel-text)]"
+            >
+              Challenge a friend
+            </button>
+          )}
+        </div>
+
+        {challengeOpen && (
+          <div className="space-y-2 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3 text-xs">
+            <p className="text-[11px] text-[var(--ink-secondary)]">
+              Builds a shareable link with no server storage (0 credits). Friendly challenge, not an exam.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={challengeName}
+                onChange={(e) => setChallengeName(e.target.value.slice(0, 20))}
+                placeholder="Your first name (optional)"
+                aria-label="Your first name (optional)"
+                className="min-w-[160px] flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1.5 text-xs text-[var(--ink-primary)]"
+              />
+              <button
+                type="button"
+                onClick={() => void buildChallengeLink()}
+                className="btn-sutra-primary min-h-[34px] cursor-pointer rounded-full px-4 text-xs font-medium"
+              >
+                Create challenge link
+              </button>
+            </div>
+            {challengeUrl && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(challengeUrl);
+                    setChallengeNote("Challenge link copied.");
+                  }}
+                  className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
+                >
+                  Copy link
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Can you beat my ${receipt.score}/${Math.min(3, challengeQuestions.length)} score on ${sourceTitle}? ${challengeUrl}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[32px] items-center rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-3 text-[11px] font-medium text-[var(--leaf-text)]"
+                >
+                  WhatsApp
+                </a>
+              </div>
+            )}
+            {challengeNote && <p className="text-[11px] text-[var(--leaf-text)]">{challengeNote}</p>}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

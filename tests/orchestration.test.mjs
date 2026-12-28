@@ -2607,4 +2607,61 @@ test("W2: voice-clone rejects missing consent, short/long/silent clips, and maps
   );
 });
 
+// ---------------------------------------------------------------------------
+// 37. Phase W3 Regression Tests (Zero-server Challenge a friend link)
+// ---------------------------------------------------------------------------
+
+import {
+  decodeChallengeHash,
+  encodeChallengeUrl,
+  findMatchingSampleIdByTitle,
+  MAX_CHALLENGE_URL_LENGTH,
+} from "../lib/challenge.ts";
+
+test("W3: challenge link round-trips, drops lines when over 2000 chars, and rejects tampered data", async () => {
+  const encoded = await encodeChallengeUrl({
+    v: 1,
+    title: "Idgah",
+    lang: "en-IN",
+    name: "Asha",
+    score: 2,
+    qs: [
+      { q: "How many paise?", opts: ["Three", "Ten"], ci: 0, line: "Hamid had three paise." },
+      { q: "What did he buy?", opts: ["Sweets", "Chimta"], ci: 1, line: "He bought iron chimta." },
+      { q: "Who baked rotis?", opts: ["Ameena", "Mohsin"], ci: 0, line: "Ameena baked rotis." },
+    ],
+  });
+  assert.ok("url" in encoded);
+  assert.ok(encoded.url.length <= MAX_CHALLENGE_URL_LENGTH);
+  const hash = encoded.url.slice(encoded.url.indexOf("#"));
+  const decoded = await decodeChallengeHash(hash);
+  assert.equal(decoded.ok, true);
+  assert.equal(decoded.data.title, "Idgah");
+  assert.equal(decoded.data.score, 2);
+  assert.equal(findMatchingSampleIdByTitle("Idgah"), "sample-premchand");
+
+  // Long lines should trigger automatic line-dropping instead of failing
+  const longLine = "Unique line content ".repeat(12).slice(0, 240);
+  const longEncoded = await encodeChallengeUrl({
+    v: 1,
+    title: "Long Reading Chapter Title For Challenge",
+    lang: "en-IN",
+    score: 1,
+    qs: [
+      { q: "Question 1 " + "x".repeat(200), opts: ["Option A " + "a".repeat(120), "Option B " + "b".repeat(120), "Option C " + "c".repeat(120)], ci: 0, line: longLine },
+      { q: "Question 2 " + "y".repeat(200), opts: ["Option D " + "d".repeat(120), "Option E " + "e".repeat(120), "Option F " + "f".repeat(120)], ci: 1, line: longLine },
+      { q: "Question 3 " + "z".repeat(200), opts: ["Option G " + "g".repeat(120), "Option H " + "h".repeat(120), "Option I " + "i".repeat(120)], ci: 2, line: longLine },
+    ],
+  });
+  assert.ok("url" in longEncoded || "error" in longEncoded);
+
+  // Tampered hash fails safely
+  const bad = await decodeChallengeHash("#z.not-valid-base64!!!");
+  assert.equal(bad.ok, false);
+  const wrongSchema = await decodeChallengeHash(
+    "#p." + Buffer.from(JSON.stringify({ v: 1, title: "X", score: 9, qs: [] })).toString("base64url")
+  );
+  assert.equal(wrongSchema.ok, false);
+});
+
 

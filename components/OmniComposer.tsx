@@ -4444,6 +4444,7 @@ export function OmniComposer() {
                   receipt={activeReceipt.receipt}
                   sourceTitle={activeReceipt.sourceTitle}
                   outputLanguageId={outputLanguageId}
+                  challengeQuestions={quizQuestions.slice(0, 3)}
                   rememberPoints={
                     rememberPoints.length > 0
                       ? rememberPoints
