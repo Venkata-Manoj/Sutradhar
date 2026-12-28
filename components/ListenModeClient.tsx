@@ -4,16 +4,33 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getOutputLanguage } from "@/lib/languages";
 import {
+  capListenAnswerSentences,
   getListenStrings,
   mapListenShortcutKey,
   parseListenSearchParams,
 } from "@/lib/listen-mode";
 import { splitReadAlongSentences } from "@/lib/read-along";
 import { SAMPLE_INPUTS } from "@/lib/sample-inputs";
+import {
+  computeRmsLevel,
+  MAX_TALK_DURATION_MS,
+  MIN_SPEECH_DURATION_MS,
+  SILENCE_RMS_THRESHOLD,
+  SILENCE_TIMEOUT_MS,
+} from "@/lib/talk-mode";
 
 const POS_KEY_PREFIX = "sutradhar_listen_pos_";
 
-type ListenPhase = "loading" | "expired" | "ready" | "playing" | "paused" | "synthesizing";
+type ListenPhase =
+  | "loading"
+  | "expired"
+  | "ready"
+  | "playing"
+  | "paused"
+  | "synthesizing"
+  | "listening"
+  | "transcribing"
+  | "thinking";
 
 export function ListenModeClient() {
   const searchParams = useSearchParams();
@@ -32,7 +49,6 @@ export function ListenModeClient() {
 
   const [phase, setPhase] = useState<ListenPhase>("loading");
   const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
   const [sentences, setSentences] = useState<string[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [statusMsg, setStatusMsg] = useState("Loading listening page…");
@@ -44,6 +60,19 @@ export function ListenModeClient() {
   const currentIdxRef = useRef(0);
   const phaseRef = useRef<ListenPhase>("loading");
   const sentencesRef = useRef<string[]>([]);
+
+  // Mic / silence detection refs (shared constants with Talk mode)
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef(0);
+  const maxTimerRef = useRef(0);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const cancelledRecRef = useRef(false);
+  const heardSpeechRef = useRef(false);
+  const speechMsRef = useRef(0);
+  const lastFrameMsRef = useRef(0);
+  const recordIntentRef = useRef<"ask" | null>(null);
 
   useEffect(() => {
     currentIdxRef.current = currentIdx;
@@ -64,6 +93,26 @@ export function ListenModeClient() {
       audioRef.current.removeAttribute("src");
       audioRef.current.load();
     }
+  }, []);
+
+  const cleanupMic = useCallback(() => {
+    if (rafRef.current) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    if (maxTimerRef.current) {
+      window.clearTimeout(maxTimerRef.current);
+      maxTimerRef.current = 0;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+    recorderRef.current = null;
   }, []);
 
   const announce = useCallback((msg: string) => {
@@ -91,9 +140,7 @@ export function ListenModeClient() {
         signal: controller.signal,
       });
       if (mySeq !== playingSeqRef.current) return false;
-      if (!res.ok) {
-        throw new Error("Voice could not be played right now.");
-      }
+      if (!res.ok) throw new Error("Voice could not be played right now.");
       const blob = await res.blob();
       if (mySeq !== playingSeqRef.current) return false;
       const url = URL.createObjectURL(blob);
@@ -130,6 +177,30 @@ export function ListenModeClient() {
     [langOpt.ttsLanguageCode]
   );
 
+  const speakLines = useCallback(
+    async (lines: string[]) => {
+      stopAudio();
+      const mySeq = playingSeqRef.current;
+      try {
+        for (const line of lines) {
+          if (mySeq !== playingSeqRef.current) return;
+          if (!line.trim()) continue;
+          setPhase("synthesizing");
+          const ok = await speakOne(line, mySeq);
+          if (!ok || mySeq !== playingSeqRef.current) return;
+        }
+        if (mySeq === playingSeqRef.current) {
+          setPhase("ready");
+        }
+      } catch (err) {
+        if (mySeq !== playingSeqRef.current) return;
+        setPhase("paused");
+        announce(err instanceof Error ? err.message : "Could not play audio.");
+      }
+    },
+    [announce, speakOne, stopAudio]
+  );
+
   const persistPos = useCallback(
     (idx: number) => {
       if (!parsed.sourceId) return;
@@ -146,6 +217,9 @@ export function ListenModeClient() {
     async (startIdx: number) => {
       const list = sentencesRef.current;
       if (list.length === 0) return;
+      cancelledRecRef.current = true;
+      recorderRef.current?.stop();
+      cleanupMic();
       stopAudio();
       const mySeq = playingSeqRef.current;
       const safeStart = Math.max(0, Math.min(startIdx, list.length - 1));
@@ -171,12 +245,11 @@ export function ListenModeClient() {
         }
       } catch (err) {
         if (mySeq !== playingSeqRef.current) return;
-        const msg = err instanceof Error ? err.message : "Could not play audio.";
         setPhase("paused");
-        announce(msg);
+        announce(err instanceof Error ? err.message : "Could not play audio.");
       }
     },
-    [announce, persistPos, speakOne, stopAudio]
+    [announce, cleanupMic, persistPos, speakOne, stopAudio]
   );
 
   const handleTogglePlay = useCallback(() => {
@@ -196,12 +269,210 @@ export function ListenModeClient() {
   }, [playFromIndex]);
 
   const handleStop = useCallback(() => {
+    cancelledRecRef.current = true;
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    }
+    cleanupMic();
     stopAudio();
     if (phaseRef.current !== "expired" && phaseRef.current !== "loading") {
       setPhase("paused");
     }
     announce("Stopped");
-  }, [announce, stopAudio]);
+  }, [announce, cleanupMic, stopAudio]);
+
+  const answerVoiceQuestion = useCallback(
+    async (question: string) => {
+      if (!parsed.sourceId) return;
+      setPhase("thinking");
+      announce("Thinking");
+      try {
+        const isSample = parsed.sourceId.startsWith("sample_");
+        const sampleId = isSample ? parsed.sourceId.slice("sample_".length) : undefined;
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userMessage: question,
+            guideMode: "book",
+            sampleId,
+            activeSourceHash: isSample ? undefined : parsed.sourceId,
+            outputLanguageId: parsed.languageId,
+            readingLevel: parsed.level,
+            overridePersonaId: "simple_explainer",
+            personaLocked: true,
+            languageLocked: true,
+          }),
+        });
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(errBody.error || "Could not answer right now.");
+        }
+        const raw = await res.text();
+        let replyText = "";
+        for (const chunk of raw.split("\n\n")) {
+          if (chunk.includes("event: done")) {
+            const dataLine = chunk
+              .split(/\r?\n/)
+              .find((l) => l.startsWith("data:"));
+            if (dataLine) {
+              try {
+                const payload = JSON.parse(dataLine.slice(5).trim()) as { replyText?: string };
+                if (payload.replyText) replyText = payload.replyText;
+              } catch {
+                // ignore malformed SSE frame
+              }
+            }
+          }
+        }
+        const shortReply = capListenAnswerSentences(replyText, 3);
+        if (!shortReply) {
+          throw new Error("Could not build an answer from the page.");
+        }
+        announce(`Answer ready. ${shortReply}`);
+        await speakLines([shortReply, strings.askEnd]);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Could not answer right now.";
+        announce(msg);
+        await speakLines([msg, strings.askEnd]);
+      }
+    },
+    [announce, parsed.languageId, parsed.level, parsed.sourceId, speakLines, strings.askEnd]
+  );
+
+  const handleStopAndTranscribe = useCallback(
+    async (blob: Blob) => {
+      if (!heardSpeechRef.current || speechMsRef.current < MIN_SPEECH_DURATION_MS) {
+        setPhase("ready");
+        announce(strings.noSpeech);
+        await speakLines([strings.noSpeech]);
+        return;
+      }
+      setPhase("transcribing");
+      announce("Listening stopped. Understanding your question.");
+      try {
+        const form = new FormData();
+        form.append("audio", blob, "question.webm");
+        form.append("languageCode", langOpt.ttsLanguageCode);
+        const sttRes = await fetch("/api/stt", { method: "POST", body: form });
+        const sttData = (await sttRes.json()) as {
+          transcript?: string;
+          noSpeech?: boolean;
+          error?: string;
+        };
+        if (!sttRes.ok) {
+          throw new Error(sttData.error || "Could not understand audio.");
+        }
+        const transcript = (sttData.transcript || "").trim();
+        if (sttData.noSpeech || !transcript) {
+          setPhase("ready");
+          announce(strings.noSpeech);
+          await speakLines([strings.noSpeech]);
+          return;
+        }
+        if (recordIntentRef.current === "ask") {
+          await answerVoiceQuestion(transcript);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Could not understand audio.";
+        setPhase("ready");
+        announce(msg);
+        await speakLines([msg]);
+      }
+    },
+    [announce, answerVoiceQuestion, langOpt.ttsLanguageCode, speakLines, strings.noSpeech]
+  );
+
+  const startVoiceAsk = useCallback(async () => {
+    if (phaseRef.current === "expired" || phaseRef.current === "loading") return;
+    if (phaseRef.current === "listening") {
+      recorderRef.current?.stop();
+      return;
+    }
+    stopAudio();
+    cancelledRecRef.current = false;
+    heardSpeechRef.current = false;
+    speechMsRef.current = 0;
+    chunksRef.current = [];
+    recordIntentRef.current = "ask";
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : "";
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+      recorderRef.current = recorder;
+
+      recorder.ondataavailable = (evt) => {
+        if (evt.data.size > 0) chunksRef.current.push(evt.data);
+      };
+      recorder.onstop = () => {
+        const wasCancelled = cancelledRecRef.current;
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        cleanupMic();
+        if (!wasCancelled) {
+          void handleStopAndTranscribe(blob);
+        }
+      };
+
+      // Silence detector using Talk mode RMS threshold and 1.5s timeout
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        audioCtxRef.current = ctx;
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+        const samples = new Float32Array(analyser.fftSize);
+        let silenceStart = 0;
+        lastFrameMsRef.current = performance.now();
+
+        const loop = () => {
+          if (phaseRef.current !== "listening") return;
+          const now = performance.now();
+          const dt = now - lastFrameMsRef.current;
+          lastFrameMsRef.current = now;
+          analyser.getFloatTimeDomainData(samples);
+          const rms = computeRmsLevel(samples);
+          if (rms >= SILENCE_RMS_THRESHOLD) {
+            heardSpeechRef.current = true;
+            speechMsRef.current += dt;
+            silenceStart = 0;
+          } else if (heardSpeechRef.current) {
+            if (!silenceStart) silenceStart = now;
+            if (now - silenceStart >= SILENCE_TIMEOUT_MS) {
+              recorderRef.current?.stop();
+              return;
+            }
+          }
+          rafRef.current = window.requestAnimationFrame(loop);
+        };
+        rafRef.current = window.requestAnimationFrame(loop);
+      }
+
+      recorder.start();
+      setPhase("listening");
+      announce("Listening. Speak your question, or tap Ask again to stop.");
+      maxTimerRef.current = window.setTimeout(() => {
+        if (recorderRef.current && recorderRef.current.state !== "inactive") {
+          recorderRef.current.stop();
+        }
+      }, MAX_TALK_DURATION_MS);
+    } catch {
+      cleanupMic();
+      setPhase("ready");
+      const msg = "Microphone is off. Allow it in your browser and try again.";
+      announce(msg);
+      await speakLines([msg]);
+    }
+  }, [announce, cleanupMic, handleStopAndTranscribe, speakLines, stopAudio]);
 
   // Load source text (offline-ready for curated book samples)
   useEffect(() => {
@@ -217,14 +488,12 @@ export function ListenModeClient() {
 
     const load = async () => {
       try {
-        // Offline / instant sample fallback if server fetch fails
         const trySampleFallback = () => {
           if (!sourceId.startsWith("sample_")) return false;
           const rawId = sourceId.slice("sample_".length);
           const match = SAMPLE_INPUTS.find((s) => s.id === rawId);
           if (!match) return false;
           setTitle(match.title);
-          setText(match.text);
           const sents = splitReadAlongSentences(match.text);
           setSentences(sents);
           const saved = Number(window.localStorage.getItem(`${POS_KEY_PREFIX}${sourceId}`) || "0");
@@ -257,11 +526,10 @@ export function ListenModeClient() {
           return;
         }
         setTitle(data.title || "Reading page");
-        setText(data.text);
         const sents = splitReadAlongSentences(data.text);
         setSentences(sents);
         try {
-          const saved = Number(window.localStorage.getItem(`${POS_KEY_PREFIX}${parsed.sourceId}`) || "0");
+          const saved = Number(window.localStorage.getItem(`${POS_KEY_PREFIX}${sourceId}`) || "0");
           setCurrentIdx(Number.isFinite(saved) && saved >= 0 && saved < sents.length ? saved : 0);
         } catch {
           setCurrentIdx(0);
@@ -270,12 +538,11 @@ export function ListenModeClient() {
         announce(`${data.title || "Reading page"}. ${strings.guideIntro}`);
       } catch {
         if (!active) return;
-        if (parsed.sourceId?.startsWith("sample_")) {
-          const rawId = parsed.sourceId.slice("sample_".length);
+        if (sourceId.startsWith("sample_")) {
+          const rawId = sourceId.slice("sample_".length);
           const match = SAMPLE_INPUTS.find((s) => s.id === rawId);
           if (match) {
             setTitle(match.title);
-            setText(match.text);
             setSentences(splitReadAlongSentences(match.text));
             setPhase("ready");
             announce(`${match.title}. ${strings.guideIntro}`);
@@ -289,9 +556,10 @@ export function ListenModeClient() {
     void load();
     return () => {
       active = false;
+      cleanupMic();
       stopAudio();
     };
-  }, [parsed.sourceId, strings.expired, strings.guideIntro, announce, stopAudio]);
+  }, [announce, cleanupMic, parsed.sourceId, stopAudio, strings.expired, strings.guideIntro]);
 
   // Speak one short intro on open (or expired message); respects browser autoplay policies
   useEffect(() => {
@@ -308,7 +576,7 @@ export function ListenModeClient() {
     }
   }, [introSpoken, phase, speakOne, strings.expired, strings.guideIntro, strings.photoDisclaimer, title]);
 
-  // Keyboard shortcuts: Space = Play/Pause, R = Repeat, Esc = Stop (A/Q wired in L3/L4)
+  // Keyboard shortcuts: Space = Play/Pause, A = Ask, R = Repeat, Esc = Stop
   useEffect(() => {
     const onKeyDown = (evt: KeyboardEvent) => {
       const target = evt.target as HTMLElement | null;
@@ -317,6 +585,9 @@ export function ListenModeClient() {
       if (action === "toggle_play") {
         evt.preventDefault();
         handleTogglePlay();
+      } else if (action === "ask") {
+        evt.preventDefault();
+        void startVoiceAsk();
       } else if (action === "repeat") {
         evt.preventDefault();
         handleRepeat();
@@ -327,7 +598,7 @@ export function ListenModeClient() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleRepeat, handleStop, handleTogglePlay]);
+  }, [handleRepeat, handleStop, handleTogglePlay, startVoiceAsk]);
 
   if (phase === "expired") {
     return (
@@ -343,6 +614,7 @@ export function ListenModeClient() {
   }
 
   const isReading = phase === "playing" || phase === "synthesizing";
+  const isListening = phase === "listening";
 
   return (
     <main className="flex min-h-dvh flex-col bg-black text-white">
@@ -384,15 +656,18 @@ export function ListenModeClient() {
 
         <button
           type="button"
-          disabled
-          aria-label="Ask a question by voice"
-          className="flex min-h-[120px] w-full flex-col items-center justify-center rounded-2xl border-4 border-white bg-emerald-800 px-6 py-8 text-center text-white opacity-95 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+          onClick={() => void startVoiceAsk()}
+          aria-pressed={isListening}
+          aria-label={isListening ? "Stop recording your question" : "Ask a question by voice"}
+          className={`flex min-h-[120px] w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-4 border-white px-6 py-8 text-center text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${
+            isListening ? "bg-red-800" : "bg-emerald-800"
+          }`}
         >
           <span className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Ask a question
+            {isListening ? "Listening…" : phase === "thinking" ? "Thinking…" : "Ask a question"}
           </span>
           <span className="mt-2 text-lg font-medium text-emerald-100">
-            {text ? "Voice question ready in next step" : "Loading page"}
+            {isListening ? "Tap again to stop" : "Tap and speak"}
           </span>
         </button>
 

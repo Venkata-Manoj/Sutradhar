@@ -3,6 +3,7 @@ import { normalizeReadingLevel } from "@/lib/reading-level";
 import { resolveHiddenTaskInstruction } from "@/lib/pdf-chapter";
 import { buildPersonaSystemPrompt, getPersonaConfig } from "@/config/personas";
 import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
+import { loadListenSourceAsync } from "@/lib/listen-store";
 import { SAMPLE_INPUTS_BY_ID } from "@/lib/sample-inputs";
 import { applySampleNameMap } from "@/lib/sample-names";
 import { getUiStrings } from "@/lib/ui-strings";
@@ -91,10 +92,23 @@ export async function POST(request: Request) {
       setVisualContext(session.sessionId, sampleCtx);
     }
   } else if (!session.activeVisualContext && body?.activeSourceHash) {
-    // Safety net: recover OCR from global SHA-256 cache if session missed across instances
-    const recovered = await loadGlobalOcrCacheAsync(body.activeSourceHash);
-    if (recovered) {
-      setVisualContext(session.sessionId, recovered);
+    // Prefer helper-checked Listen mode text (7-day TTL) or global OCR cache
+    const listenSaved = await loadListenSourceAsync(body.activeSourceHash);
+    if (listenSaved?.text?.trim()) {
+      const checkedCtx = structureVisionOutput({
+        imageHash: listenSaved.sourceId,
+        fileName: listenSaved.title,
+        sourceType: "text",
+        rawOcrText: listenSaved.text,
+        latencyMs: 0,
+        visionStatus: "text_only",
+      });
+      setVisualContext(session.sessionId, checkedCtx);
+    } else {
+      const recovered = await loadGlobalOcrCacheAsync(body.activeSourceHash);
+      if (recovered) {
+        setVisualContext(session.sessionId, recovered);
+      }
     }
   }
 
