@@ -1264,12 +1264,12 @@ export function OmniComposer() {
     audioControllerRef.current?.cancel("cancelled");
     clearFile();
     setError(null);
-    setWarning(
+    setWarning(null);
+    setNotice(
       hadOpenQuiz
         ? `New page loaded. Your quiz for ${prevTitle} is saved in My shelf.`
         : null
     );
-    setNotice(null);
     setTtsError(null);
     setCanRetry(false);
     setActiveReceipt(null);
@@ -4905,14 +4905,14 @@ export function OmniComposer() {
               {notice && (
                 <div
                   role="status"
-                  className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2.5 text-xs text-[var(--leaf-text)]"
+                  className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--neel-border)] bg-[var(--neel-soft)] px-4 py-2.5 text-xs text-[var(--neel-text)]"
                 >
                   <span>{notice}</span>
                   <button
                     type="button"
                     aria-label="Dismiss message"
                     onClick={() => setNotice(null)}
-                    className="cursor-pointer rounded-full p-0.5 text-[var(--leaf-text)] hover:bg-[var(--surface-panel)]/50"
+                    className="cursor-pointer rounded-full p-0.5 text-[var(--neel-text)] hover:bg-[var(--surface-panel)]/50"
                   >
                     <CloseIcon className="h-3.5 w-3.5" />
                   </button>
