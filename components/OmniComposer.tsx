@@ -462,6 +462,7 @@ export function OmniComposer() {
   const [devFlagFromUrl, setDevFlagFromUrl] = useState(false);
   const [readingBuddyOpen, setReadingBuddyOpen] = useState(false);
   const [readingBuddyRunId, setReadingBuddyRunId] = useState(0);
+  const [voiceAgentStatus, setVoiceAgentStatus] = useState<"idle" | "connecting" | "active" | "error">("idle");
   const [readingBuddyConfig, setReadingBuddyConfig] =
     useState<ReadingBuddyStatusConfig | null>(null);
   const [isOnline, setIsOnline] = useState(true);
@@ -4667,6 +4668,7 @@ export function OmniComposer() {
                   kidMode={userSettings.kidMode}
                   disabledOffline={!isOnline}
                   showDevTools={showDevTools}
+                  onStatusChange={setVoiceAgentStatus}
                   onStartQuiz={() => {
                     setReadingBuddyOpen(false);
                     void handleStartQuiz(chapterMeta ? { questionCount: 5 } : undefined);
@@ -5531,6 +5533,7 @@ export function OmniComposer() {
           ttsStatus={ttsStatus}
           sttLatencyMs={sttLatencyMs}
           translateLatencyMs={translateLatencyMs}
+          voiceAgentStatus={voiceAgentStatus}
           evaluation={lastEval}
         />
       )}

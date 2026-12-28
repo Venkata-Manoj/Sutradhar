@@ -27,6 +27,7 @@ export interface TracePanelProps {
   ttsStatus: string;
   sttLatencyMs?: number | null;
   translateLatencyMs?: number | null;
+  voiceAgentStatus?: "idle" | "connecting" | "active" | "error";
   evaluation: EvaluationResult | null;
 }
 
@@ -56,6 +57,7 @@ export function TracePanel({
   ttsStatus,
   sttLatencyMs,
   translateLatencyMs,
+  voiceAgentStatus = "idle",
   evaluation,
 }: TracePanelProps) {
   const [open, setOpen] = useState(false);
@@ -210,6 +212,11 @@ export function TracePanel({
               <span className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2 py-0.5 text-[var(--ink-primary)]">
                 Mayura (mayura:v1 · {typeof translateLatencyMs === "number" ? `${translateLatencyMs}ms` : "standby"})
               </span>
+              {voiceAgentStatus !== "idle" && (
+                <span className="rounded-full border border-[var(--neel-border)] bg-[var(--neel-soft)] px-2 py-0.5 text-[var(--neel-text)]">
+                  Voice Agents (Reading Buddy · {voiceAgentStatus})
+                </span>
+              )}
             </div>
           </div>
 

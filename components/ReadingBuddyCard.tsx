@@ -49,6 +49,7 @@ export function ReadingBuddyCard({
   kidMode,
   disabledOffline = false,
   showDevTools = false,
+  onStatusChange,
   onStartQuiz,
   onOpenPageTalk,
   onCallEnded,
@@ -62,6 +63,7 @@ export function ReadingBuddyCard({
   kidMode: boolean;
   disabledOffline?: boolean;
   showDevTools?: boolean;
+  onStatusChange?: (status: "idle" | "connecting" | "active" | "error") => void;
   onStartQuiz?: () => void;
   onOpenPageTalk: () => void;
   onCallEnded: (summary: { questionsAnswered: number; durationSec: number }) => void;
@@ -87,6 +89,7 @@ export function ReadingBuddyCard({
   const startedAtRef = useRef<number>(0);
   const userTurnsRef = useRef<number>(0);
   const endedReportedRef = useRef(false);
+  const stepRef = useRef<"idle" | "signed_url" | "mic" | "worklet" | "websocket">("idle");
 
   function pushDevLog(line: string) {
     console.warn("[reading-buddy]", line);
@@ -116,10 +119,12 @@ export function ReadingBuddyCard({
       }
     }
     connectedRef.current = false;
+    stepRef.current = "idle";
     setMicPrompting(false);
     setCallState(AgentState.IDLE);
     setAudioLevel(0);
     setMuted(false);
+    onStatusChange?.("idle");
 
     if (reportResult && startedAtRef.current > 0 && !endedReportedRef.current) {
       endedReportedRef.current = true;
@@ -176,12 +181,17 @@ export function ReadingBuddyCard({
     }
     pushDevLog(`start mic_permission=${micState}`);
     if (micState === "denied") {
+      stepRef.current = "mic";
+      pushDevLog(`step=mic name=PermissionDenied msg=Microphone permission denied mic=${micState}`);
+      onStatusChange?.("error");
       setMicPrompting(false);
       setStarting(false);
       setError("Microphone is off. Allow it in your browser and try again.");
       return;
     }
 
+    stepRef.current = "signed_url";
+    onStatusChange?.("connecting");
     let agent: ConversationAgent | null = null;
     try {
       const langName = mapLanguageIdToVoiceAgentName(
@@ -214,7 +224,7 @@ export function ReadingBuddyCard({
           agent_variables: variables,
         },
         stateCallback: (next) => {
-          pushDevLog(`state=${next} mic=${micState}`);
+          pushDevLog(`step=${stepRef.current} state=${next} mic=${micState}`);
           setCallState(next);
           if (
             next === AgentState.CONNECTED ||
@@ -224,9 +234,12 @@ export function ReadingBuddyCard({
             connectedRef.current = true;
             setMicPrompting(false);
             clearConnectTimeout();
+            onStatusChange?.("active");
           } else if (next === AgentState.ERROR) {
             clearConnectTimeout();
             setMicPrompting(false);
+            onStatusChange?.("error");
+            pushDevLog(`step=${stepRef.current} name=AgentStateError msg=SDK entered error state mic=${micState}`);
             setError(
               micState === "denied"
                 ? "Microphone is off. Allow it in your browser and try again."
@@ -237,6 +250,13 @@ export function ReadingBuddyCard({
         },
         telemetryCallback: (evt) => {
           const props = (evt.properties || {}) as Record<string, unknown>;
+          if (evt.name === "signed_url_requested" || evt.name === "signed_url_failed") {
+            stepRef.current = "signed_url";
+          } else if (evt.name === "signed_url_received") {
+            stepRef.current = "mic";
+          } else if (evt.name === "ws_connecting" || evt.name === "ws_connected" || evt.name === "ws_error" || evt.name === "ws_disconnected") {
+            stepRef.current = "websocket";
+          }
           if (
             evt.name === "ws_disconnected" ||
             evt.name === "ws_error" ||
@@ -247,11 +267,12 @@ export function ReadingBuddyCard({
             const closeCode = props.code !== undefined ? ` ws_code=${String(props.code)}` : "";
             const reason = props.reason !== undefined ? ` reason=${String(props.reason)}` : "";
             pushDevLog(
-              `telemetry=${evt.name}${closeCode}${reason} mic=${micState} props=${JSON.stringify(props)}`
+              `step=${stepRef.current} telemetry=${evt.name}${closeCode}${reason} mic=${micState} props=${JSON.stringify(props)}`
             );
             if (evt.name === "ws_disconnected" && !connectedRef.current) {
               clearConnectTimeout();
               setMicPrompting(false);
+              onStatusChange?.("error");
               setError(
                 micState === "denied"
                   ? "Microphone is off. Allow it in your browser and try again."
@@ -308,9 +329,23 @@ export function ReadingBuddyCard({
       setMicPrompting(false);
       const errName = err instanceof Error ? err.name : typeof err;
       const msg = err instanceof Error ? err.message : String(err);
+      const inferredStep = /worklet|addModule|AudioWorklet/i.test(msg)
+        ? "worklet"
+        : errName === "NotAllowedError" ||
+            errName === "PermissionDeniedError" ||
+            errName === "NotFoundError" ||
+            errName === "NotReadableError" ||
+            errName === "OverconstrainedError" ||
+            /permission|denied|microphone|getUserMedia/i.test(msg)
+          ? "mic"
+          : /signed|url|401|403|404|502|auth|no_version/i.test(msg)
+            ? "signed_url"
+            : stepRef.current;
+      stepRef.current = inferredStep;
       const reasonMatch = msg.match(/"reason"\s*:\s*"([a-z_]+)"/i);
       const reason = reasonMatch?.[1] || "upstream";
-      pushDevLog(`error=${reason} name=${errName} msg=${msg} mic=${micState}`);
+      onStatusChange?.("error");
+      pushDevLog(`step=${inferredStep} error=${reason} name=${errName} msg=${msg} mic=${micState}`);
       if (
         errName === "NotAllowedError" ||
         errName === "PermissionDeniedError" ||
