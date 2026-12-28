@@ -400,7 +400,7 @@ export function WhatIReadPanel({
                     onChange={(e) => void toggleBridge(e.target.checked)}
                     className="h-4 w-4 accent-[var(--sarvam-blue)]"
                   />
-                  <span>Bridge ({langOption.label} via Mayura)</span>
+                  <span>Two languages side by side ({langOption.label})</span>
                 </label>
                 {bridgeMode && canTransliterate && (
                   <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">

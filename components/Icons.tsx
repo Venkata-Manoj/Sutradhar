@@ -165,14 +165,6 @@ export function ArrowRightIcon(props: IconProps) {
   );
 }
 
-export function ArrowDownIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" {...base} {...props}>
-      <path d="M12 5v14m-6-6 6 6 6-6" />
-    </svg>
-  );
-}
-
 export function EyeScanIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" {...base} {...props}>

@@ -452,6 +452,7 @@ export function OmniComposer() {
     ((sample: SampleInput, opts?: { autoAsk?: boolean; overridePersona?: PersonaId; overrideLang?: string; fromDeepLink?: boolean }) => void) | null
   >(null);
   const pickActionRef = useRef<((action: "camera" | "upload" | "paste") => void) | null>(null);
+  const dropFileRef = useRef<((file: File) => void) | null>(null);
   const prefetchedPageTalkRef = useRef<Record<string, PageTalkTurn[]> | null>(null);
   const [teachBackOpen, setTeachBackOpen] = useState(false);
   const [readAloudOpen, setReadAloudOpen] = useState(false);
@@ -578,7 +579,11 @@ export function OmniComposer() {
       // Ignore storage restrictions
     }
 
-    const onOpenReview = () => setReviewOpen(true);
+    const onOpenReview = () => {
+      setActiveTab("practice");
+      setReviewOpen(true);
+      document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
     window.addEventListener("sutradhar:open-review", onOpenReview);
 
     // Track first user interaction to satisfy browser autoplay rules
@@ -885,6 +890,14 @@ export function OmniComposer() {
       if (custom.detail?.action) pickActionRef.current?.(custom.detail.action);
     };
     window.addEventListener("sutradhar:pick-action", onPickAction);
+    const onDropFile = (evt: Event) => {
+      const custom = evt as CustomEvent<{ file?: File }>;
+      if (custom.detail?.file) {
+        setActiveTab("read");
+        dropFileRef.current?.(custom.detail.file);
+      }
+    };
+    window.addEventListener("sutradhar:drop-file", onDropFile);
     const onStartJudgeTour = () => startJudgeTourRef.current?.();
     window.addEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
 
@@ -905,6 +918,7 @@ export function OmniComposer() {
     return () => {
       window.removeEventListener("omni:load-sample", onLoadSample);
       window.removeEventListener("sutradhar:pick-action", onPickAction);
+      window.removeEventListener("sutradhar:drop-file", onDropFile);
       window.removeEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
       window.removeEventListener("sutradhar:open-review", onOpenReview);
       window.removeEventListener("online", syncOnline);
@@ -1198,6 +1212,7 @@ export function OmniComposer() {
     setLastEval(null);
     setTtsFirstAudioMs(null);
     setActiveSampleId(sample.id);
+    setActiveTab("read");
     setSourceResetKey(`sample_${sample.id}_${Date.now()}`);
     pendingSampleResetRef.current = true;
     setQuestion(sample.defaultQuery);
@@ -1925,6 +1940,7 @@ export function OmniComposer() {
 
   async function handleStartPageTalk() {
     if (!visualContext?.ocrText?.trim()) return;
+    setActiveTab("read");
     setPageTalkOpen(true);
     setPageTalkError(null);
 
@@ -2261,6 +2277,9 @@ export function OmniComposer() {
     else if (action === "upload") fileInputRef.current?.click();
     else if (action === "paste") setPasteModalOpen(true);
   };
+  dropFileRef.current = (file) => {
+    void handleFileSelected(file);
+  };
   const activePersonaMeta = PERSONAS_BY_ID[selectedPersona];
   const isBusy = stage !== "idle";
   const selectedLangOption = getOutputLanguage(outputLanguageId);
@@ -2509,6 +2528,7 @@ export function OmniComposer() {
   }) {
     const targetHash = options?.hash ?? visualContext?.imageHash ?? null;
     const targetLang = options?.languageId ?? outputLanguageId;
+    setActiveTab("practice");
     lastQuizOptionsRef.current = options;
     lastQuizWasRetryRef.current = Boolean(options?.focusLines?.length);
     setQuizRunId((id) => id + 1);
@@ -5250,6 +5270,7 @@ export function OmniComposer() {
             });
           }}
           onOpenReview={() => {
+            setActiveTab("practice");
             setReviewOpen(true);
             document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
