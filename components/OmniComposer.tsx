@@ -4294,8 +4294,10 @@ export function OmniComposer() {
               </div>
             )}
 
-            {/* Output Thread / Empty State Stage */}
+            {/* Output Thread / Empty State Stage (tab-isolated with CSS hidden so state persists) */}
             <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+              {/* READ TAB: answer thread, Read-only actions, Page Talk */}
+              <div data-tab-panel="read" className={activeTab === "read" ? "space-y-4" : "hidden"}>
               {messages.length === 0 && !streamingText && !isBusy ? (
                 <div className="flex h-full min-h-[240px] flex-col items-start justify-center space-y-4 rounded-[12px] border border-dashed border-[var(--border-hairline)] bg-[var(--surface-canvas)]/55 p-6">
                   <div className="max-w-[46ch] space-y-1.5">
@@ -4459,42 +4461,9 @@ export function OmniComposer() {
                 );
               })()}
 
-              {/* Book Page & PDF Chapter actions whenever OCR text is loaded */}
+              {/* Read-specific actions (Page Talk & Chapter controls) */}
               {guideMode === "book" && visualContext?.ocrText?.trim() && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleStartQuiz(
-                        chapterMeta ? { questionCount: 5 } : undefined
-                      )
-                    }
-                    disabled={quizLoading}
-                    className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
-                  >
-                    {quizLoading
-                      ? "Building questions…"
-                      : chapterMeta
-                        ? "Quiz me on this chapter"
-                        : "Quiz me on this page"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setTeachBackOpen((v) => !v)}
-                    className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
-                  >
-                    Explain it in your words
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setReadAloudOpen((v) => !v)}
-                    className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
-                  >
-                    Practice reading aloud
-                  </button>
-
                   <button
                     type="button"
                     disabled={pageTalkLoading}
@@ -4503,43 +4472,6 @@ export function OmniComposer() {
                   >
                     {pageTalkLoading ? "Loading…" : "Listen to two friends talk about this page"}
                   </button>
-
-                  {readingBuddyConfig?.configured && (
-                    <button
-                      type="button"
-                      disabled={!isOnline}
-                      onClick={() => setReadingBuddyOpen((v) => !v)}
-                      title={
-                        !isOnline
-                          ? "Needs internet"
-                          : "Start a 3-minute voice quiz with Sarvam Voice Agents"
-                      }
-                      className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full border-[var(--neel-border)] bg-[var(--neel-soft)] px-4 py-2 text-xs font-semibold text-[var(--neel-text)] disabled:opacity-55"
-                    >
-                      {!isOnline ? "Reading Buddy (Needs internet)" : "Talk to Reading Buddy"}
-                    </button>
-                  )}
-
-                  {(activeReceipt ||
-                    (visualContext &&
-                      (readingTrail.find((e) => e.imageHash === visualContext.imageHash)
-                        ?.readAloudHistory?.length ?? 0) > 0)) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab("share");
-                        setFamilyCardOpen(true);
-                        window.setTimeout(() => {
-                          document
-                            .querySelector('[aria-label="For family"]')
-                            ?.scrollIntoView({ behavior: "smooth", block: "center" });
-                        }, 80);
-                      }}
-                      className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2 text-xs font-semibold text-[var(--leaf-text)]"
-                    >
-                      For family
-                    </button>
-                  )}
 
                   {chapterMeta && (
                     <>
@@ -4587,76 +4519,6 @@ export function OmniComposer() {
                   )}
                 </div>
               )}
-
-              {readingBuddyOpen && readingBuddyConfig?.configured && visualContext?.ocrText?.trim() && (
-                <ReadingBuddyCard
-                  config={readingBuddyConfig}
-                  pageTitle={visualContext.fileName || "Book page"}
-                  pageText={visualContext.ocrText}
-                  questions={
-                    quizQuestions.length > 0
-                      ? quizQuestions.slice(0, 3)
-                      : activeSampleId === "sample-premchand"
-                        ? IDGAH_TOUR_QUIZ
-                        : []
-                  }
-                  languageId={outputLanguageId}
-                  kidMode={userSettings.kidMode}
-                  disabledOffline={!isOnline}
-                  onOpenPageTalk={() => {
-                    setReadingBuddyOpen(false);
-                    void handleStartPageTalk();
-                  }}
-                  onCallEnded={({ questionsAnswered, durationSec }) => {
-                    setReadingTrail((prev) => {
-                      const next = recordReadingBuddyInTrail(prev, {
-                        imageHash: visualContext.imageHash,
-                        titleGuess: visualContext.fileName || "Book page",
-                        ocrText: visualContext.ocrText,
-                        languageId: outputLanguageId,
-                        questionsAnswered,
-                        durationSec,
-                      });
-                      try {
-                        window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
-                      } catch {
-                        // ignore storage quota errors
-                      }
-                      return next;
-                    });
-                    showToast(`Reading Buddy done (${questionsAnswered} answered, ${durationSec}s)`);
-                  }}
-                  onClose={() => setReadingBuddyOpen(false)}
-                />
-              )}
-
-              {familyCardOpen && visualContext?.ocrText?.trim() && (() => {
-                const entry = readingTrail.find((e) => e.imageHash === visualContext.imageHash);
-                const wpmTrend = (entry?.readAloudHistory ?? []).map((h) => h.wpm);
-                const practicedWords = savedWords
-                  .filter((w) => w.sourceHash === visualContext.imageHash)
-                  .map((w) => w.word);
-                const scoreLabel = activeReceipt
-                  ? `Quiz ${activeReceipt.receipt.score}/${activeReceipt.receipt.total}`
-                  : entry?.quizScore
-                    ? `Quiz ${entry.quizScore.score}/${entry.quizScore.total}`
-                    : undefined;
-                return (
-                  <FamilyCardPanel
-                    title={visualContext.fileName || "Book page"}
-                    sourceHash={visualContext.imageHash}
-                    sampleId={activeSampleId}
-                    sessionId={sessionIdRef.current}
-                    quizScoreLabel={scoreLabel}
-                    practicedWords={practicedWords}
-                    wpmTrend={wpmTrend}
-                    kidMode={userSettings.kidMode}
-                    disabledOffline={!isOnline}
-                    onUnauthorized={() => setNeedsUnlock(true)}
-                    onClose={() => setFamilyCardOpen(false)}
-                  />
-                );
-              })()}
 
               {pageTalkOpen && visualContext?.ocrText?.trim() && (
                 <PageTalkCard
@@ -4715,6 +4577,184 @@ export function OmniComposer() {
                   }}
                 />
               )}
+              </div>
+
+              {/* ASK TAB: past Q&A summary for the active page (composer & compare sit right below) */}
+              <div data-tab-panel="ask" className={activeTab === "ask" ? "space-y-3" : "hidden"}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+                    Ask about {visualContext?.fileName || "this page"}
+                  </h3>
+                  <span className="text-[11px] text-[var(--ink-muted)]">
+                    Type, tap Talk, or compare all 3 styles
+                  </span>
+                </div>
+                {(() => {
+                  const activeSourceId = visualContext?.imageHash;
+                  const pageQa = activeSourceId
+                    ? messages.filter(
+                        (m) =>
+                          m.role !== "divider" &&
+                          (!m.sourceId || m.sourceId === activeSourceId)
+                      )
+                    : messages.filter((m) => m.role !== "divider");
+                  if (pageQa.length === 0) {
+                    return (
+                      <p className="rounded-[12px] border border-dashed border-[var(--border-hairline)] bg-[var(--surface-canvas)]/60 p-4 text-xs text-[var(--ink-secondary)]">
+                        No questions yet for this page. Ask below or tap Talk to speak out loud.
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="max-h-[260px] space-y-2 overflow-y-auto rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-canvas)]/55 p-3">
+                      {pageQa.map((m) => (
+                        <div
+                          key={m.id}
+                          className={`rounded-[10px] px-3 py-2 text-xs leading-relaxed ${
+                            m.role === "user"
+                              ? "ml-6 bg-[var(--surface-subtle)] text-[var(--ink-primary)]"
+                              : "mr-4 border border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-primary)]"
+                          }`}
+                        >
+                          <span className="font-semibold text-[var(--neel-text)]">
+                            {m.role === "user" ? "You: " : `${m.personaLabel}: `}
+                          </span>
+                          <span className="whitespace-pre-wrap">{m.text}</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* PRACTICE TAB: Quiz, Explain it in your words, Practice reading aloud, Reading Buddy, Word game */}
+              <div data-tab-panel="practice" className={activeTab === "practice" ? "space-y-4" : "hidden"}>
+              {guideMode === "book" && visualContext?.ocrText?.trim() && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleStartQuiz(
+                        chapterMeta ? { questionCount: 5 } : undefined
+                      )
+                    }
+                    disabled={quizLoading}
+                    className="btn-sutra-primary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-55"
+                  >
+                    {quizLoading
+                      ? "Building questions…"
+                      : chapterMeta
+                        ? "Quiz me on this chapter"
+                        : "Quiz me on this page"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTeachBackOpen((v) => !v)}
+                    className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
+                  >
+                    Explain it in your words
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setReadAloudOpen((v) => !v)}
+                    className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
+                  >
+                    Practice reading aloud
+                  </button>
+
+                  {readingBuddyConfig?.configured && (
+                    <button
+                      type="button"
+                      disabled={!isOnline}
+                      onClick={() => setReadingBuddyOpen((v) => !v)}
+                      title={
+                        !isOnline
+                          ? "Needs internet"
+                          : "Start a 3-minute voice quiz"
+                      }
+                      className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full border-[var(--neel-border)] bg-[var(--neel-soft)] px-4 py-2 text-xs font-semibold text-[var(--neel-text)] disabled:opacity-55"
+                    >
+                      {!isOnline ? "Reading Buddy (Needs internet)" : "Talk to Reading Buddy"}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("shelf")}
+                    className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-xs font-semibold"
+                  >
+                    Word game
+                  </button>
+
+                  {(activeReceipt ||
+                    (visualContext &&
+                      (readingTrail.find((e) => e.imageHash === visualContext.imageHash)
+                        ?.readAloudHistory?.length ?? 0) > 0)) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("share");
+                        setFamilyCardOpen(true);
+                        window.setTimeout(() => {
+                          document
+                            .querySelector('[aria-label="For family"]')
+                            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }, 80);
+                      }}
+                      className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-4 py-2 text-xs font-semibold text-[var(--leaf-text)]"
+                    >
+                      For family
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {readingBuddyOpen && readingBuddyConfig?.configured && visualContext?.ocrText?.trim() && (
+                <ReadingBuddyCard
+                  config={readingBuddyConfig}
+                  pageTitle={visualContext.fileName || "Book page"}
+                  pageText={visualContext.ocrText}
+                  questions={
+                    quizQuestions.length > 0
+                      ? quizQuestions.slice(0, 3)
+                      : activeSampleId === "sample-premchand"
+                        ? IDGAH_TOUR_QUIZ
+                        : []
+                  }
+                  languageId={outputLanguageId}
+                  kidMode={userSettings.kidMode}
+                  disabledOffline={!isOnline}
+                  onOpenPageTalk={() => {
+                    setReadingBuddyOpen(false);
+                    setActiveTab("read");
+                    void handleStartPageTalk();
+                  }}
+                  onCallEnded={({ questionsAnswered, durationSec }) => {
+                    setReadingTrail((prev) => {
+                      const next = recordReadingBuddyInTrail(prev, {
+                        imageHash: visualContext.imageHash,
+                        titleGuess: visualContext.fileName || "Book page",
+                        ocrText: visualContext.ocrText,
+                        languageId: outputLanguageId,
+                        questionsAnswered,
+                        durationSec,
+                      });
+                      try {
+                        window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+                      } catch {
+                        // ignore storage quota errors
+                      }
+                      return next;
+                    });
+                    showToast(`Reading Buddy done (${questionsAnswered} answered, ${durationSec}s)`);
+                  }}
+                  onClose={() => setReadingBuddyOpen(false)}
+                />
+              )}
+
+              {/* FamilyCardPanel moved to Share tab below */}
 
               {readAloudOpen && visualContext?.ocrText?.trim() && (
                 <ReadAloudCoachCard
@@ -4888,6 +4928,7 @@ export function OmniComposer() {
                   onClose={() => setActiveReceipt(null)}
                 />
               )}
+              </div>
 
               {failedChapterPages.length > 0 && (
                 <div className="space-y-1.5 rounded-[10px] border border-[var(--error-border)] bg-[var(--error-soft)] px-4 py-2.5 text-xs text-[var(--error-text)]">
@@ -4975,9 +5016,8 @@ export function OmniComposer() {
               )}
             </div>
 
-            {/* Persistent Share tab quick actions (keeps state across switches) */}
-            {activeTab === "share" && (
-              <div className="space-y-3 border-t border-[var(--border-hairline)] bg-[var(--surface-panel)] p-4 sm:px-6">
+            {/* Persistent Share tab quick actions + Family card (keeps state across switches) */}
+            <div data-tab-panel="share" className={activeTab === "share" ? "space-y-4 border-t border-[var(--border-hairline)] bg-[var(--surface-panel)] p-4 sm:px-6" : "hidden"}>
                 <p className="text-xs font-semibold text-[var(--ink-primary)]">
                   Save &amp; share
                 </p>
@@ -5005,8 +5045,35 @@ export function OmniComposer() {
                     </button>
                   </div>
                 )}
-              </div>
-            )}
+
+                {familyCardOpen && visualContext?.ocrText?.trim() && (() => {
+                  const entry = readingTrail.find((e) => e.imageHash === visualContext.imageHash);
+                  const wpmTrend = (entry?.readAloudHistory ?? []).map((h) => h.wpm);
+                  const practicedWords = savedWords
+                    .filter((w) => w.sourceHash === visualContext.imageHash)
+                    .map((w) => w.word);
+                  const scoreLabel = activeReceipt
+                    ? `Quiz ${activeReceipt.receipt.score}/${activeReceipt.receipt.total}`
+                    : entry?.quizScore
+                      ? `Quiz ${entry.quizScore.score}/${entry.quizScore.total}`
+                      : undefined;
+                  return (
+                    <FamilyCardPanel
+                      title={visualContext.fileName || "Book page"}
+                      sourceHash={visualContext.imageHash}
+                      sampleId={activeSampleId}
+                      sessionId={sessionIdRef.current}
+                      quizScoreLabel={scoreLabel}
+                      practicedWords={practicedWords}
+                      wpmTrend={wpmTrend}
+                      kidMode={userSettings.kidMode}
+                      disabledOffline={!isOnline}
+                      onUnauthorized={() => setNeedsUnlock(true)}
+                      onClose={() => setFamilyCardOpen(false)}
+                    />
+                  );
+                })()}
+            </div>
 
             {/* Empty tab hints for Practice & My shelf */}
             {activeTab === "practice" && !visualContext?.ocrText?.trim() && !reviewOpen && (
@@ -5023,8 +5090,8 @@ export function OmniComposer() {
                 </div>
               )}
 
-            {/* Composer & Hands-Free Talk Action Bar */}
-            <div className={`space-y-3 border-t border-[var(--border-hairline)] bg-[var(--surface-canvas)]/60 p-4 sm:px-6 ${activeTab === "shelf" || activeTab === "share" ? "hidden" : ""}`}>
+            {/* Composer & Hands-Free Talk Action Bar (Ask tab only, kept mounted) */}
+            <div className={`space-y-3 border-t border-[var(--border-hairline)] bg-[var(--surface-canvas)]/60 p-4 sm:px-6 ${activeTab === "ask" ? "" : "hidden"}`}>
               <TalkModeButton
                 isThinking={stage === "ingesting" || stage === "generating"}
                 isSpeaking={ttsStatus === "playing" || ttsStatus === "synthesizing"}
@@ -5150,8 +5217,8 @@ export function OmniComposer() {
               </form>
             </div>
 
-            {/* Slim Ghungroo Audio Dock */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-rail)]/75 px-4 py-2.5 text-xs sm:px-6">
+            {/* Slim Ghungroo Audio Dock (visible on Read tab or whenever audio is active) */}
+            <div className={`flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-rail)]/75 px-4 py-2.5 text-xs sm:px-6 ${activeTab === "read" || ttsStatus === "playing" || ttsStatus === "synthesizing" || ttsStatus === "paused" ? "" : "hidden"}`}>
               <div className="flex flex-wrap items-center gap-2.5">
                 <AudioWaveform
                   active={ttsStatus === "playing"}
@@ -5266,9 +5333,9 @@ export function OmniComposer() {
         </div>
       </div>
 
-      {/* Side-by-side "Compare all 3" view (stacked on mobile) */}
+      {/* Side-by-side "Compare all 3" view (Ask tab only, stacked on mobile) */}
       {compareResults.length > 0 && (
-        <section className="paper-card space-y-3 rounded-[16px] border border-[var(--border-hairline)] p-4 sm:p-5">
+        <section className={`paper-card space-y-3 rounded-[16px] border border-[var(--border-hairline)] p-4 sm:p-5 ${activeTab === "ask" ? "" : "hidden"}`}>
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
               Compare all 3 voices ({selectedLangOption.label})

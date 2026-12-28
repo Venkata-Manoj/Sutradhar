@@ -2962,4 +2962,14 @@ test("UXF1: hero sample clicks queue before hydration, await samples.json, and w
   }
 });
 
+test("UXF2: Read, Ask, Practice, and Share tabs isolate their own panels with CSS hidden", async () => {
+  const { readFileSync } = await import("node:fs");
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composerSrc.includes('data-tab-panel="read" className={activeTab === "read"'));
+  assert.ok(composerSrc.includes('data-tab-panel="ask" className={activeTab === "ask"'));
+  assert.ok(composerSrc.includes('data-tab-panel="practice" className={activeTab === "practice"'));
+  assert.ok(composerSrc.includes('data-tab-panel="share" className={activeTab === "share"'));
+  assert.ok(composerSrc.includes('activeTab === "ask" ? "" : "hidden"'));
+});
+
 
