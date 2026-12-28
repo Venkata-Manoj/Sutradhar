@@ -124,6 +124,7 @@ import {
   buildReadingReceipt,
   type ReadingReceiptSummary,
 } from "@/lib/reading-receipt";
+import { StudioTabBar } from "./StudioTabBar";
 import {
   computeCurrentGuideStep,
   FIRST_VISIT_TIPS_KEY,
@@ -454,6 +455,7 @@ export function OmniComposer() {
   const [teachBackOpen, setTeachBackOpen] = useState(false);
   const [readAloudOpen, setReadAloudOpen] = useState(false);
   const [familyCardOpen, setFamilyCardOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<StudioTab>("read");
   const [readingBuddyOpen, setReadingBuddyOpen] = useState(false);
   const [readingBuddyConfig, setReadingBuddyConfig] =
     useState<ReadingBuddyStatusConfig | null>(null);
@@ -3376,8 +3378,8 @@ export function OmniComposer() {
     <div
       className={`space-y-5 ${
         ttsStatus === "synthesizing" || ttsStatus === "playing" || ttsStatus === "paused"
-          ? "pb-24 md:pb-0"
-          : ""
+          ? "pb-36 md:pb-0"
+          : "pb-20 md:pb-0"
       }`}
     >
       <audio ref={audioRef} playsInline className="hidden" />
@@ -3464,6 +3466,7 @@ export function OmniComposer() {
             <button
               type="button"
               onClick={() => {
+                setActiveTab("read");
                 const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
                 if (lastAssistant) handleSpeakMessage(lastAssistant);
                 else handleReadPageAloud(0);
@@ -3475,8 +3478,11 @@ export function OmniComposer() {
             <button
               type="button"
               onClick={() => {
-                textareaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-                textareaRef.current?.focus({ preventScroll: true });
+                setActiveTab("ask");
+                window.setTimeout(() => {
+                  textareaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  textareaRef.current?.focus({ preventScroll: true });
+                }, 60);
               }}
               className="btn-sutra-secondary min-h-[44px] flex-1 cursor-pointer rounded-full px-4 text-xs font-semibold sm:flex-initial"
             >
@@ -3484,7 +3490,10 @@ export function OmniComposer() {
             </button>
             <button
               type="button"
-              onClick={() => void handleStartQuiz(chapterMeta ? { questionCount: 5 } : undefined)}
+              onClick={() => {
+                setActiveTab("practice");
+                void handleStartQuiz(chapterMeta ? { questionCount: 5 } : undefined);
+              }}
               className="btn-sutra-secondary min-h-[44px] flex-1 cursor-pointer rounded-full px-4 text-xs font-semibold sm:flex-initial"
             >
               Quiz me
@@ -3629,6 +3638,14 @@ export function OmniComposer() {
             </div>
           </div>
         )}
+
+        {/* Persistent 5-tab bar (top on desktop, bottom on mobile) */}
+        <StudioTabBar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          practiceReady={Boolean(visualContext?.ocrText?.trim()) && (quizQuestions.length > 0 || teachBackOpen || readAloudOpen)}
+          shareReady={Boolean(activeReceipt) || familyCardOpen}
+        />
 
         {/* 2-Pane Sarvam Playground Split */}
         <div className="grid lg:grid-cols-12">
@@ -4795,8 +4812,56 @@ export function OmniComposer() {
               )}
             </div>
 
+            {/* Persistent Share tab quick actions (keeps state across switches) */}
+            {activeTab === "share" && (
+              <div className="space-y-3 border-t border-[var(--border-hairline)] bg-[var(--surface-panel)] p-4 sm:px-6">
+                <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                  Save &amp; share
+                </p>
+                {!visualContext?.ocrText?.trim() && !activeReceipt ? (
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    Pick a page and take a quiz to unlock your score card, challenge link, and family card.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFamilyCardOpen(true);
+                      }}
+                      className="btn-sutra-primary min-h-[44px] cursor-pointer rounded-full px-4 text-xs font-semibold"
+                    >
+                      Family card
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQrModalOpen(true)}
+                      className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 text-xs font-semibold"
+                    >
+                      QR code
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Empty tab hints for Practice & My shelf */}
+            {activeTab === "practice" && !visualContext?.ocrText?.trim() && !reviewOpen && (
+              <div className="border-t border-[var(--border-hairline)] bg-[var(--surface-panel)] p-4 text-xs text-[var(--ink-secondary)] sm:px-6">
+                Pick a page first to unlock the quiz, Explain it in your words, and Practice reading aloud.
+              </div>
+            )}
+            {activeTab === "shelf" &&
+              readingTrail.length === 0 &&
+              reviewDeck.length === 0 &&
+              savedWords.length === 0 && (
+                <div className="border-t border-[var(--border-hairline)] bg-[var(--surface-panel)] p-4 text-xs text-[var(--ink-secondary)] sm:px-6">
+                  Your saved pages, quiz scores, words, and revise-later cards will appear here after you try a story.
+                </div>
+              )}
+
             {/* Composer & Hands-Free Talk Action Bar */}
-            <div className="space-y-3 border-t border-[var(--border-hairline)] bg-[var(--surface-canvas)]/60 p-4 sm:px-6">
+            <div className={`space-y-3 border-t border-[var(--border-hairline)] bg-[var(--surface-canvas)]/60 p-4 sm:px-6 ${activeTab === "shelf" || activeTab === "share" ? "hidden" : ""}`}>
               <TalkModeButton
                 isThinking={stage === "ingesting" || stage === "generating"}
                 isSpeaking={ttsStatus === "playing" || ttsStatus === "synthesizing"}
@@ -5098,8 +5163,9 @@ export function OmniComposer() {
         </section>
       )}
 
-      {/* Reading Trail (always visible when entries or deck exist, localStorage only) */}
+      {/* Reading Trail (kept mounted; highlighted on My shelf tab) */}
       {(readingTrail.length > 0 || reviewDeck.length > 0 || savedWords.length > 0) && (
+        <div className={activeTab === "shelf" ? "block" : "hidden"}>
         <ReadingTrail
           entries={readingTrail}
           reviewDays={reviewDays}
@@ -5151,10 +5217,12 @@ export function OmniComposer() {
           }}
           onClearTrail={handleClearTrail}
         />
+        </div>
       )}
 
-      {/* Collapsible "What I read" Panel with Mayura Translation & Source Highlight */}
+      {/* Collapsible "What I read" Panel (kept mounted; visible on Read tab) */}
       {Boolean(visualContext?.ocrText) && (
+        <div className={activeTab === "read" ? "block" : "hidden"}>
         <WhatIReadPanel
           visualContext={visualContext}
           sampleId={activeSampleId}
@@ -5185,6 +5253,7 @@ export function OmniComposer() {
           }
           onUnauthorized={() => setNeedsUnlock(true)}
         />
+        </div>
       )}
 
       {wordPopover && (
@@ -5290,7 +5359,7 @@ export function OmniComposer() {
         <div
           role="region"
           aria-label="Audio playback controls"
-          className="fixed inset-x-3 bottom-3 z-40 flex items-center justify-between gap-3 rounded-full border bg-[var(--surface-panel)]/95 px-4 py-2.5 shadow-sm backdrop-blur-sm md:hidden"
+          className="fixed inset-x-3 bottom-16 z-40 flex items-center justify-between gap-3 rounded-full border bg-[var(--surface-panel)]/95 px-4 py-2.5 shadow-sm backdrop-blur-sm md:hidden"
           style={{
             borderColor: activeTheme.accentBorder,
             paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))",
