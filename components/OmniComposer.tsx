@@ -23,7 +23,6 @@ import {
 import type { QuizQuestionItem } from "./BookQuizCard";
 import { FullPageDropOverlay } from "./FullPageDropOverlay";
 import { MessageList, type MessageItem } from "./MessageList";
-import { BookshelfCards } from "./BookshelfCards";
 import type { PreparedChapterPage } from "./PdfChapterPicker";
 import { TalkModeButton } from "./TalkModeButton";
 
@@ -3864,16 +3863,17 @@ export function OmniComposer() {
                 )}
               </div>
 
-              {/* Bookshelf & cached sample starters */}
+              {/* Single "Change page" button scrolls back to the hero story/upload picker */}
               <div className="pt-1">
-                <BookshelfCards
-                  samples={SAMPLE_INPUTS}
-                  activeSampleId={activeSampleId}
-                  onSelect={(s) => {
-                    if (s.kind === "book") selectGuideMode("book");
-                    applySample(s);
+                <button
+                  type="button"
+                  onClick={() => {
+                    document.getElementById("top")?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}
-                />
+                  className="btn-sutra-secondary min-h-[40px] w-full cursor-pointer rounded-full px-4 text-xs font-medium"
+                >
+                  Change page
+                </button>
               </div>
             </div>
 
@@ -4951,7 +4951,7 @@ export function OmniComposer() {
                         ? "Recording… Stop"
                         : sttStatus === "transcribing"
                           ? "Transcribing…"
-                          : "Voice input"}
+                          : "Talk"}
                     </span>
                   </button>
                 </div>
