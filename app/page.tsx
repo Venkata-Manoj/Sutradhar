@@ -3,8 +3,10 @@ import path from "node:path";
 import Link from "next/link";
 import { ArrowRightIcon, GatewayMark } from "@/components/Icons";
 import { FaqAccordion } from "@/components/FaqAccordion";
+import { FirstVisitTips } from "@/components/FirstVisitTips";
 import { HeaderReviewBadge } from "@/components/HeaderReviewBadge";
 import { HeaderStreakBadge } from "@/components/HeaderStreakBadge";
+import { HelpSheetButton } from "@/components/HelpSheetButton";
 import { HeroLauncher } from "@/components/HeroLauncher";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { HowItsBuiltAccordion } from "@/components/HowItsBuiltAccordion";
@@ -134,6 +136,7 @@ export default function HomePage() {
           <div className="flex items-center gap-2">
             <HeaderReviewBadge />
             <HeaderStreakBadge />
+            <HelpSheetButton />
             <ThemeSwitcher />
           </div>
         </div>
@@ -158,6 +161,7 @@ export default function HomePage() {
 
         {/* The guide sits directly under the hero */}
         <section id="studio" className="scroll-mt-20 mx-auto max-w-6xl px-4 pb-10 pt-2 sm:px-8 sm:pb-14">
+          <FirstVisitTips />
           <OmniComposer />
         </section>
 
