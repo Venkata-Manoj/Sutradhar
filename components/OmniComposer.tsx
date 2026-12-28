@@ -4602,18 +4602,17 @@ export function OmniComposer() {
                       type="button"
                       disabled={!isOnline}
                       onClick={() => {
-                        setReadingBuddyOpen((prev) => {
-                          const next = !prev;
-                          if (next) {
-                            setReadingBuddyRunId((n) => n + 1);
-                            window.setTimeout(() => {
-                              document
-                                .querySelector('[aria-label="Reading Buddy voice call"]')
-                                ?.scrollIntoView({ behavior: "smooth", block: "center" });
-                            }, 60);
-                          }
-                          return next;
-                        });
+                        const next = !readingBuddyOpen;
+                        setReadingBuddyOpen(next);
+                        if (next) {
+                          setActiveTab("practice");
+                          setReadingBuddyRunId((n) => n + 1);
+                          window.setTimeout(() => {
+                            document
+                              .querySelector('[aria-label="Reading Buddy voice call"]')
+                              ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                          }, 60);
+                        }
                       }}
                       title={
                         !isOnline
@@ -4657,19 +4656,13 @@ export function OmniComposer() {
                 </div>
               )}
 
-              {readingBuddyOpen && readingBuddyConfig?.configured && visualContext?.ocrText?.trim() && (
+              {readingBuddyOpen && readingBuddyConfig?.configured && (
                 <ReadingBuddyCard
-                  key={`${visualContext.imageHash}_${readingBuddyRunId}`}
+                  key={`${visualContext?.imageHash || "none"}_${readingBuddyRunId}`}
                   config={readingBuddyConfig}
-                  pageTitle={visualContext.fileName || "Book page"}
-                  pageText={visualContext.ocrText}
-                  questions={
-                    quizQuestions.length > 0
-                      ? quizQuestions.slice(0, 3)
-                      : activeSampleId === "sample-premchand"
-                        ? IDGAH_TOUR_QUIZ
-                        : []
-                  }
+                  pageTitle={visualContext?.fileName || "Book page"}
+                  pageText={visualContext?.ocrText || ""}
+                  questions={quizQuestions.slice(0, 3)}
                   languageId={outputLanguageId}
                   kidMode={userSettings.kidMode}
                   disabledOffline={!isOnline}
@@ -4684,22 +4677,24 @@ export function OmniComposer() {
                     void handleStartPageTalk();
                   }}
                   onCallEnded={({ questionsAnswered, durationSec }) => {
-                    setReadingTrail((prev) => {
-                      const next = recordReadingBuddyInTrail(prev, {
-                        imageHash: visualContext.imageHash,
-                        titleGuess: visualContext.fileName || "Book page",
-                        ocrText: visualContext.ocrText,
-                        languageId: outputLanguageId,
-                        questionsAnswered,
-                        durationSec,
+                    if (visualContext) {
+                      setReadingTrail((prev) => {
+                        const next = recordReadingBuddyInTrail(prev, {
+                          imageHash: visualContext.imageHash,
+                          titleGuess: visualContext.fileName || "Book page",
+                          ocrText: visualContext.ocrText,
+                          languageId: outputLanguageId,
+                          questionsAnswered,
+                          durationSec,
+                        });
+                        try {
+                          window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+                        } catch {
+                          // ignore storage quota errors
+                        }
+                        return next;
                       });
-                      try {
-                        window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
-                      } catch {
-                        // ignore storage quota errors
-                      }
-                      return next;
-                    });
+                    }
                     showToast(`Reading Buddy done (${questionsAnswered} answered, ${durationSec}s)`);
                   }}
                   onClose={() => setReadingBuddyOpen(false)}
