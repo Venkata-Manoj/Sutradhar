@@ -97,6 +97,11 @@ const FamilyCardPanel = dynamic(
   () => import("./FamilyCardPanel").then((m) => m.FamilyCardPanel),
   { ssr: false }
 );
+const ReadingBuddyCard = dynamic(
+  () => import("./ReadingBuddyCard").then((m) => m.ReadingBuddyCard),
+  { ssr: false }
+);
+import type { ReadingBuddyStatusConfig } from "./ReadingBuddyCard";
 import type { PageTalkTurn } from "@/lib/page-talk";
 import type { PageSaysResult } from "@/lib/page-says";
 import {
@@ -196,6 +201,7 @@ import {
   READING_TRAIL_KEY,
   recordQuizScoreInTrail,
   recordReadAloudInTrail,
+  recordReadingBuddyInTrail,
   upsertTrailEntry,
   type ReadingTrailEntry,
 } from "@/lib/reading-trail";
@@ -430,6 +436,10 @@ export function OmniComposer() {
   const [teachBackOpen, setTeachBackOpen] = useState(false);
   const [readAloudOpen, setReadAloudOpen] = useState(false);
   const [familyCardOpen, setFamilyCardOpen] = useState(false);
+  const [readingBuddyOpen, setReadingBuddyOpen] = useState(false);
+  const [readingBuddyConfig, setReadingBuddyConfig] =
+    useState<ReadingBuddyStatusConfig | null>(null);
+  const [isOnline, setIsOnline] = useState(true);
   const [pageTalkOpen, setPageTalkOpen] = useState(false);
   const [pageTalkTurns, setPageTalkTurns] = useState<PageTalkTurn[]>([]);
   const [pageTalkLoading, setPageTalkLoading] = useState(false);
@@ -823,10 +833,26 @@ export function OmniComposer() {
     const onStartJudgeTour = () => startJudgeTourRef.current?.();
     window.addEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
 
+    const syncOnline = () => setIsOnline(navigator.onLine);
+    syncOnline();
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+
+    void fetch("/api/voice-agent/status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: ReadingBuddyStatusConfig | null) => {
+        if (d?.configured) setReadingBuddyConfig(d);
+      })
+      .catch(() => {
+        // leave hidden when offline or unconfigured
+      });
+
     return () => {
       window.removeEventListener("omni:load-sample", onLoadSample);
       window.removeEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
       window.removeEventListener("sutradhar:open-review", onOpenReview);
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
       if (tourTimerRef.current !== null) window.clearTimeout(tourTimerRef.current);
       requestAbortRef.current?.abort();
       evalAbortRef.current?.abort();
@@ -4096,6 +4122,22 @@ export function OmniComposer() {
                     {pageTalkLoading ? "Writing Page Talk…" : "Page Talk"}
                   </button>
 
+                  {readingBuddyConfig?.configured && (
+                    <button
+                      type="button"
+                      disabled={!isOnline}
+                      onClick={() => setReadingBuddyOpen((v) => !v)}
+                      title={
+                        !isOnline
+                          ? "Needs internet"
+                          : "Start a 3-minute voice quiz with Sarvam Voice Agents"
+                      }
+                      className="btn-sutra-secondary min-h-[42px] cursor-pointer rounded-full border-[var(--neel-border)] bg-[var(--neel-soft)] px-4 py-2 text-xs font-semibold text-[var(--neel-text)] disabled:opacity-55"
+                    >
+                      {!isOnline ? "Reading Buddy (Needs internet)" : "Talk to Reading Buddy"}
+                    </button>
+                  )}
+
                   {(activeReceipt ||
                     (visualContext &&
                       (readingTrail.find((e) => e.imageHash === visualContext.imageHash)
@@ -4154,6 +4196,48 @@ export function OmniComposer() {
                     </>
                   )}
                 </div>
+              )}
+
+              {readingBuddyOpen && readingBuddyConfig?.configured && visualContext?.ocrText?.trim() && (
+                <ReadingBuddyCard
+                  config={readingBuddyConfig}
+                  pageTitle={visualContext.fileName || "Book page"}
+                  pageText={visualContext.ocrText}
+                  questions={
+                    quizQuestions.length > 0
+                      ? quizQuestions.slice(0, 3)
+                      : activeSampleId === "sample-premchand"
+                        ? IDGAH_TOUR_QUIZ
+                        : []
+                  }
+                  languageId={outputLanguageId}
+                  kidMode={userSettings.kidMode}
+                  disabledOffline={!isOnline}
+                  onOpenPageTalk={() => {
+                    setReadingBuddyOpen(false);
+                    void handleStartPageTalk();
+                  }}
+                  onCallEnded={({ questionsAnswered, durationSec }) => {
+                    setReadingTrail((prev) => {
+                      const next = recordReadingBuddyInTrail(prev, {
+                        imageHash: visualContext.imageHash,
+                        titleGuess: visualContext.fileName || "Book page",
+                        ocrText: visualContext.ocrText,
+                        languageId: outputLanguageId,
+                        questionsAnswered,
+                        durationSec,
+                      });
+                      try {
+                        window.localStorage.setItem(READING_TRAIL_KEY, JSON.stringify(next));
+                      } catch {
+                        // ignore storage quota errors
+                      }
+                      return next;
+                    });
+                    showToast(`Reading Buddy done (${questionsAnswered} answered, ${durationSec}s)`);
+                  }}
+                  onClose={() => setReadingBuddyOpen(false)}
+                />
               )}
 
               {familyCardOpen && visualContext?.ocrText?.trim() && (() => {

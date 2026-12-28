@@ -1,0 +1,29 @@
+import { NextResponse } from "next/server";
+import {
+  getVoiceAgentServerConfig,
+  VOICE_AGENT_MAX_DURATION_SEC,
+} from "@/lib/voice-agent";
+
+export const runtime = "nodejs";
+
+/**
+ * Reports whether Sarvam Voice Agents (Reading Buddy) is configured on the server.
+ * Never exposes API keys. Only returns app identifiers when fully configured.
+ */
+export async function GET() {
+  const cfg = getVoiceAgentServerConfig();
+  if (!cfg) {
+    return NextResponse.json({
+      configured: false,
+      maxDurationSec: VOICE_AGENT_MAX_DURATION_SEC,
+    });
+  }
+
+  return NextResponse.json({
+    configured: true,
+    orgId: cfg.orgId,
+    workspaceId: cfg.workspaceId,
+    appId: cfg.appId,
+    maxDurationSec: VOICE_AGENT_MAX_DURATION_SEC,
+  });
+}

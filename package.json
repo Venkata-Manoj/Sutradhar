@@ -14,12 +14,14 @@
     "tunnel": "cloudflared tunnel --url http://127.0.0.1:3000"
   },
   "dependencies": {
+    "@sarvam/voice-agents-sdk": "^0.0.42",
     "@vercel/analytics": "^2.0.1",
     "next": "^15.3.0",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.0",

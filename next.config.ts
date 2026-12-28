@@ -21,7 +21,7 @@ const SECURITY_HEADERS = [
       "img-src 'self' blob: data:",
       "media-src 'self' blob:",
       "font-src 'self' data:",
-      "connect-src 'self' https://vitals.vercel-insights.com https://va.vercel-scripts.com",
+      "connect-src 'self' wss://*.sarvam.ai https://vitals.vercel-insights.com https://va.vercel-scripts.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

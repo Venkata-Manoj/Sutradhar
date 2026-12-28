@@ -18,6 +18,11 @@ export interface ReadingTrailEntry {
     wpm: number;
     date: string;
   }>;
+  readingBuddyHistory?: Array<{
+    questionsAnswered: number;
+    durationSec: number;
+    date: string;
+  }>;
   receipt?: {
     score: number;
     total: number;
@@ -245,5 +250,48 @@ export function recordReadAloudInTrail(
     createdAt: nowIso,
     lastReviewedAt: nowIso,
     readAloudHistory: [attempt],
+  });
+}
+
+/**
+ * Records a completed Reading Buddy (Voice Agents) session in the Reading Trail.
+ * Stores only counts and duration; no audio is persisted.
+ */
+export function recordReadingBuddyInTrail(
+  entries: ReadingTrailEntry[],
+  params: {
+    imageHash: string;
+    titleGuess?: string;
+    ocrText: string;
+    languageId: string;
+    questionsAnswered: number;
+    durationSec: number;
+    nowIso?: string;
+  }
+): ReadingTrailEntry[] {
+  const nowIso = params.nowIso ?? new Date().toISOString();
+  const attempt = {
+    questionsAnswered: Math.max(0, Math.min(3, Math.round(params.questionsAnswered))),
+    durationSec: Math.max(1, Math.round(params.durationSec)),
+    date: nowIso,
+  };
+  const existing = entries.find((e) => e.imageHash === params.imageHash);
+  if (existing) {
+    const nextHistory = [...(existing.readingBuddyHistory ?? []), attempt].slice(-5);
+    return entries.map((e) =>
+      e.imageHash === params.imageHash
+        ? { ...e, readingBuddyHistory: nextHistory, lastReviewedAt: nowIso }
+        : e
+    );
+  }
+  return upsertTrailEntry(entries, {
+    id: `rt_${params.imageHash.slice(0, 12)}`,
+    imageHash: params.imageHash,
+    titleGuess: guessPageTitle(params.ocrText, params.titleGuess || "Scanned page"),
+    ocrText: params.ocrText.slice(0, 4_000),
+    languageId: params.languageId,
+    createdAt: nowIso,
+    lastReviewedAt: nowIso,
+    readingBuddyHistory: [attempt],
   });
 }

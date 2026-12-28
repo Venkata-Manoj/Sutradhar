@@ -2490,4 +2490,71 @@ test("W0: silence guard rejects silent 2s WAV, short WAV, and tiny webm header w
   assert.equal(checkAudioForSilence(tinyWebm, "audio/webm").noSpeech, true);
 });
 
+// ---------------------------------------------------------------------------
+// 35. Phase W1 Regression Tests (Voice Agents proxy allow-list & seeding)
+// ---------------------------------------------------------------------------
+
+import {
+  buildReadingBuddyVariables,
+  isAllowedVoiceAgentProxyPath,
+  mapLanguageIdToVoiceAgentName,
+} from "../lib/voice-agent.ts";
+
+test("W1: voice-agent proxy strictly allow-lists only the signed-URL path and seeds variables", () => {
+  assert.equal(
+    isAllowedVoiceAgentProxyPath(
+      ["orgs", "org1", "workspaces", "ws1", "apps", "app1", "url"],
+      "org1",
+      "ws1",
+      "app1"
+    ),
+    true
+  );
+  // Reject wrong app id, traversal, or extra paths
+  assert.equal(
+    isAllowedVoiceAgentProxyPath(
+      ["orgs", "org1", "workspaces", "ws1", "apps", "other", "url"],
+      "org1",
+      "ws1",
+      "app1"
+    ),
+    false
+  );
+  assert.equal(
+    isAllowedVoiceAgentProxyPath(
+      ["orgs", "org1", "workspaces", "ws1", "apps", "app1", "url", "extra"],
+      "org1",
+      "ws1",
+      "app1"
+    ),
+    false
+  );
+  assert.equal(
+    isAllowedVoiceAgentProxyPath(["..", "v2", "chat"], "org1", "ws1", "app1"),
+    false
+  );
+
+  assert.equal(mapLanguageIdToVoiceAgentName("te-IN"), "Telugu");
+  assert.equal(mapLanguageIdToVoiceAgentName("hinglish"), "Hindi");
+  assert.equal(mapLanguageIdToVoiceAgentName("od-IN"), "Odia");
+
+  const vars = buildReadingBuddyVariables({
+    pageTitle: "Idgah",
+    pageText: "A".repeat(3000),
+    questions: [
+      { question: "Q1?", options: ["A1", "B1"], correctIndex: 0, sourceLine: "L1" },
+      { question: "Q2?", options: ["A2", "B2"], correctIndex: 1, sourceLine: "L2" },
+      { question: "Q3?", options: ["A3", "B3"], correctIndex: 0, sourceLine: "L3" },
+    ],
+    languageId: "hi-IN",
+    kidMode: true,
+  });
+  assert.equal(vars.page_text.length, 2500);
+  assert.equal(vars.q1, "Q1?");
+  assert.equal(vars.a2, "B2");
+  assert.equal(vars.line3, "L3");
+  assert.equal(vars.language_name, "Hindi");
+  assert.equal(vars.kid_mode, "true");
+});
+
 

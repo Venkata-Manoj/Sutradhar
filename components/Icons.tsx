@@ -218,6 +218,15 @@ export function CloseIcon(props: IconProps) {
   );
 }
 
+export function PhoneOffIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <path d="M10.7 13.3a16 16 0 0 0 3.4 2.6l1.3-1.3a2 2 0 0 1 2.1-.4 11 11 0 0 0 3.4.5 2 2 0 0 1 2 2v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.2 3.2 2 2 0 0 1 4.2 1h3a2 2 0 0 1 2 1.7 11 11 0 0 0 .5 3.4 2 2 0 0 1-.4 2.1L8 9.5" />
+      <path d="M22 2 2 22" />
+    </svg>
+  );
+}
+
 export function CopyIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" {...base} {...props}>

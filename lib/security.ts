@@ -329,6 +329,39 @@ export async function consumeDailySarvamCap(
 }
 
 /**
+ * Counts a named feature quota (e.g. voice-agent calls or voice-clone clips)
+ * per IST day in Upstash Redis with an in-memory fallback.
+ */
+export async function consumeNamedDailyCap(params: {
+  namespace: string;
+  scopeKey: string;
+  cap: number;
+  scope: "global" | "ip";
+  now?: Date;
+}): Promise<{ allowed: boolean; count: number; cap: number; dayKey: string }> {
+  const dayKey = getIstDateKey(params.now ?? new Date());
+  const safeNs = params.namespace.replace(/[^a-z0-9_-]/gi, "").slice(0, 32) || "feat";
+  const safeKey = params.scopeKey.slice(0, 64) || "global";
+  const redisKey = `sutradhar:named:${safeNs}:${dayKey}:${safeKey}`;
+  const memKey = `${safeNs}:${dayKey}:${safeKey}`;
+
+  if (getUpstashConfig()) {
+    const res = await upstashPipeline([
+      ["INCR", redisKey],
+      ["EXPIRE", redisKey, 26 * 60 * 60],
+    ]);
+    if (res && typeof res[0] === "number") {
+      const count = res[0];
+      return { allowed: count <= params.cap, count, cap: params.cap, dayKey };
+    }
+  }
+
+  const next = (perIpDailyFallbackCounts.get(memKey) ?? 0) + 1;
+  perIpDailyFallbackCounts.set(memKey, next);
+  return { allowed: next <= params.cap, count: next, cap: params.cap, dayKey };
+}
+
+/**
  * Strict same-origin guard:
  * For POST/PUT/DELETE/PATCH, requires an Origin header matching the request host
  * or NEXT_PUBLIC_SITE_URL / NEXT_PUBLIC_APP_URL.
