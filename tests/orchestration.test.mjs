@@ -3032,10 +3032,31 @@ test("UXF7: plain tooltips, quiz Try again reset returns Check answers, and toas
 test("UXF8: service worker caches only HTTP 200 responses and guards cache.put against 206 rejections", async () => {
   const { readFileSync } = await import("node:fs");
   const swSrc = readFileSync("public/sw.js", "utf8");
-  assert.ok(swSrc.includes('CACHE_NAME = "sutradhar-v3"'));
+  assert.ok(swSrc.includes('CACHE_NAME = "sutradhar-v4"'));
   assert.ok(!swSrc.includes("res.ok"));
   assert.ok(swSrc.includes("res.status === 200"));
   assert.ok(swSrc.includes(".catch(() => {})"));
+});
+
+test("P1-P6: Reading Buddy error diagnostics, dedupe, neutral notice, plain settings, and SW HTML guard", async () => {
+  const { readFileSync } = await import("node:fs");
+  const rbSrc = readFileSync("components/ReadingBuddyCard.tsx", "utf8");
+  assert.ok(rbSrc.includes("mic_permission="));
+  assert.ok(rbSrc.includes("ws_code="));
+  assert.ok(rbSrc.includes("Microphone is off. Allow it in your browser and try again."));
+
+  const settingsSrc = readFileSync("components/SettingsSheet.tsx", "utf8");
+  assert.ok(settingsSrc.includes("Read answers aloud when ready."));
+  assert.ok(!settingsSrc.includes("Voice speed (Bulbul pace)"));
+  assert.ok(settingsSrc.includes("Show how it works (for developers)"));
+
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composerSrc.includes("readingBuddyRunId"));
+  assert.ok(composerSrc.includes("border-[var(--neel-border)] bg-[var(--neel-soft)] px-4 py-2.5 text-xs text-[var(--neel-text)]"));
+
+  const swSrc = readFileSync("public/sw.js", "utf8");
+  assert.ok(swSrc.includes("isValidHtmlResponse"));
+  assert.ok(swSrc.includes("offlineHtmlResponse"));
 });
 
 
