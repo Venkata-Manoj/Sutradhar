@@ -56,13 +56,13 @@ export function HelpSheetButton() {
           </button>
         </div>
 
-        <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-[var(--ink-primary)]">
-          <li>Pick a saved story at the top, or drop/upload your own photo, PDF, or notes.</li>
-          <li>Choose your language and a voice: Teacher, Friend, or Storyteller.</li>
-          <li>Tap <strong>Listen</strong> in Read to hear it out loud with highlights.</li>
-          <li>Open <strong>Ask</strong> to type a question or tap <strong>Talk</strong>.</li>
-          <li>Open <strong>Practice</strong> for a quick quiz, then save or share your score.</li>
-        </ol>
+        <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-[var(--ink-primary)]">
+          <li>Open a saved story, or use your own photo, PDF, or pasted notes.</li>
+          <li>Choose your language and an optional style: Friend, Teacher, or Storyteller.</li>
+          <li>Use <strong>Read</strong> to hear the page aloud with sentence highlights.</li>
+          <li>Use <strong>Ask</strong> to type a question or choose <strong>Ask by voice</strong>.</li>
+          <li>Use <strong>Practise</strong> for a quick quiz, then open <strong>My shelf</strong> or <strong>Share</strong>.</li>
+        </ul>
 
         <div className="rounded-[12px] border border-[var(--neel-border)] bg-[var(--neel-soft)] p-3.5 text-xs">
           <p className="font-semibold text-[var(--neel-text)]">20-second start</p>

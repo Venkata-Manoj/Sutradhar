@@ -4,10 +4,11 @@ import Link from "next/link";
 import { ArrowRightIcon, GatewayMark } from "@/components/Icons";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { FirstVisitTips } from "@/components/FirstVisitTips";
+import { HeaderQuickLinks } from "@/components/HeaderQuickLinks";
 import { HeaderReviewBadge } from "@/components/HeaderReviewBadge";
 import { HeaderStreakBadge } from "@/components/HeaderStreakBadge";
 import { HelpSheetButton } from "@/components/HelpSheetButton";
-import { HeroLauncher } from "@/components/HeroLauncher";
+import { HeroLauncher, MoreStoriesSection } from "@/components/HeroLauncher";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { HowItsBuiltAccordion } from "@/components/HowItsBuiltAccordion";
 import { NavHowItsBuiltLink } from "@/components/NavHowItsBuiltLink";
@@ -128,6 +129,9 @@ export default function HomePage() {
             <a href="#studio" className="transition-colors hover:text-[var(--sarvam-blue)]">
               Guide
             </a>
+            <a href="#stories" className="transition-colors hover:text-[var(--sarvam-blue)]">
+              Stories
+            </a>
             <a href="#features" className="transition-colors hover:text-[var(--sarvam-blue)]">
               Features
             </a>
@@ -139,7 +143,8 @@ export default function HomePage() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <HeaderQuickLinks />
             <HeaderReviewBadge />
             <HeaderStreakBadge />
             <HelpSheetButton />
@@ -151,16 +156,16 @@ export default function HomePage() {
 
       <main id="top">
         {/* Compact first-screen hero = the tool */}
-        <section className="kolam-bg mx-auto max-w-6xl px-4 pb-6 pt-6 sm:px-8 sm:pb-8 sm:pt-10">
-          <div className="relative z-10 max-w-3xl">
-            <h1 className="text-[1.9rem] font-semibold leading-[1.1] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[2.65rem]">
-              Read any page in your language. Then actually remember it.
+        <section className="kolam-bg mx-auto max-w-6xl px-4 pb-5 pt-5 sm:px-8 sm:pb-8 sm:pt-10">
+          <div className="relative z-10 max-w-2xl">
+            <h1 className="text-[2rem] font-semibold leading-[1.12] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[2.75rem]">
+              Read one page. Remember it.
             </h1>
-            <p className="mt-2.5 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
-              Pick a story or add your own page. Listen, ask, and quiz yourself in {OUTPUT_LANGUAGE_COUNT} Indian languages.
+            <p className="mt-2.5 text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
+              Hear it in your language and check what you understood.
             </p>
           </div>
-          <div className="relative z-10 mt-3">
+          <div className="relative z-10 mt-3 max-w-2xl">
             <FirstVisitTips />
           </div>
           <div className="relative z-10">
@@ -172,6 +177,9 @@ export default function HomePage() {
         <section id="studio" className="scroll-mt-20 mx-auto max-w-6xl px-4 pb-10 pt-2 sm:px-8 sm:pb-14">
           <OmniComposer />
         </section>
+
+        {/* Additional saved stories & guided tour moved below the primary action */}
+        <MoreStoriesSection />
 
         {/* Temple border divider 1 of 3 */}
         <div className="mx-auto max-w-6xl px-4 sm:px-8">

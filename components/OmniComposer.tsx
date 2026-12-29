@@ -1058,6 +1058,10 @@ export function OmniComposer() {
     window.addEventListener("sutradhar:drop-file", onDropFile);
     const onStartJudgeTour = () => startJudgeTourRef.current?.();
     window.addEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
+    const onOpenShelf = () => setActiveTab("shelf");
+    window.addEventListener("sutradhar:open-shelf", onOpenShelf);
+    const onOpenSettings = () => setSettingsOpen(true);
+    window.addEventListener("sutradhar:open-settings", onOpenSettings);
 
     const syncOnline = () => setIsOnline(navigator.onLine);
     syncOnline();
@@ -1082,6 +1086,8 @@ export function OmniComposer() {
       window.removeEventListener("sutradhar:pick-action", onPickAction);
       window.removeEventListener("sutradhar:drop-file", onDropFile);
       window.removeEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
+      window.removeEventListener("sutradhar:open-shelf", onOpenShelf);
+      window.removeEventListener("sutradhar:open-settings", onOpenSettings);
       window.removeEventListener("sutradhar:open-review", onOpenReview);
       window.removeEventListener("online", syncOnline);
       window.removeEventListener("offline", syncOnline);
