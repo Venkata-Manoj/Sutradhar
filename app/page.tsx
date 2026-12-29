@@ -17,6 +17,7 @@ import { ScrollSpectrumBar } from "@/components/ScrollSpectrumBar";
 import { SutraThreadSteps, TempleDivider } from "@/components/SutradharMotifs";
 import { OUTPUT_LANGUAGE_COUNT } from "@/lib/languages";
 import { PERSONA_LIST } from "@/lib/personas-meta";
+import { isReadingBuddyFeatureEnabled } from "@/lib/voice-agent";
 
 const TOTAL_WAYS = PERSONA_LIST.length * OUTPUT_LANGUAGE_COUNT;
 
@@ -83,7 +84,9 @@ const INTEGRATIONS = [
   { name: "Saaras", role: "Speech-to-text for Talk mode" },
   { name: "Mayura", role: "Translation side by side" },
   { name: "Transliterate API", role: "Sound hints in your script" },
-  { name: "Voice Agents", role: "Optional Reading Buddy call" },
+  ...(isReadingBuddyFeatureEnabled()
+    ? [{ name: "Voice Agents", role: "Optional Reading Buddy call" }]
+    : []),
 ];
 
 export default function HomePage() {

@@ -19,7 +19,7 @@ const VALID_SOUND_TAGS = new Set(["LAUGH", "CRY", "SIGH", "COUGH"]);
  * Preserves only the 12 documented English emotion/sound tags.
  */
 export function sanitizeTextForTts(raw: string): string {
-  let text = raw
+  let text = stripUntrustedSentences(raw)
     .replace(/\[\[OMNI_META:[\s\S]*?\]\]/g, "")
     .replace(/<\/?untrusted_image_data>/gi, "")
     .replace(/```[\s\S]*?```/g, " ")
@@ -150,6 +150,31 @@ export function stripUntrustedTags(raw: string): string {
 }
 
 /**
+ * Strips any prose sentence containing "untrusted" (case-insensitive).
+ * Strips XML scaffolding tags first so valid content wrapped in <untrusted_...>
+ * tags is preserved instead of dropped.
+ */
+export function stripUntrustedSentences(raw: string): string {
+  const withoutTags = stripUntrustedTags(raw);
+  if (!/untrusted/i.test(withoutTags)) return withoutTags;
+
+  return withoutTags
+    .split(/(\n+)/)
+    .map((segment) => {
+      if (!segment || /^\n+$/.test(segment)) return segment;
+      const parts = segment.match(/[^.!?।॥]+(?:[.!?।॥]+(?=\s|$)|$)\s*/g) ?? [segment];
+      const kept = parts
+        .filter((part) => !/untrusted/i.test(part))
+        .map((part) => part.replace(/[ \t]{2,}/g, " ").trim())
+        .filter(Boolean);
+      return kept.join(" ");
+    })
+    .join("")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
  * Strips any leaked leading internal prefix such as
  * `[Previously answered as simple_explainer in en-IN]: ` or a stray leading `[p.2] `.
  */
@@ -164,6 +189,6 @@ export function stripLeadingInternalTag(raw: string): string {
  */
 export function stripLeakedMetaHeader(raw: string): string {
   return stripLeadingInternalTag(
-    stripUntrustedTags(raw.replace(/^\s*\[\[OMNI_META:\{[\s\S]*?\}\]\]\s*/, ""))
+    stripUntrustedSentences(raw.replace(/^\s*\[\[OMNI_META:\{[\s\S]*?\}\]\]\s*/, ""))
   );
 }
