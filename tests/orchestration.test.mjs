@@ -3819,4 +3819,32 @@ test("F16: all 9 book sample audio entries classify as complete or excerpt; UI l
   assert.ok(precacheSrc.includes("audioCoverage = totalChunkCount > 1 ? \"excerpt\" : \"complete\""));
 });
 
+test("F17: offline readiness verifies required assets via SW message, keeps static chunks across activation, catches chunk errors, and never serves home HTML for /listen", async () => {
+  const { readFileSync } = await import("node:fs");
+  const swSrc = readFileSync("public/sw.js", "utf8");
+  assert.ok(swSrc.includes('CACHE_NAME = "sutradhar-v4"'));
+  assert.ok(swSrc.includes('STATIC_CACHE_NAME = "sutradhar-static-v1"'));
+  assert.ok(swSrc.includes("MANIFEST_VERSION"));
+  assert.ok(swSrc.includes("CHECK_OFFLINE_READY"));
+  assert.ok(swSrc.includes("REQUIRED_SAMPLE_ASSETS"));
+  assert.ok(swSrc.includes("key !== CACHE_NAME && key !== STATIC_CACHE_NAME"));
+  // Never serve home ("/") HTML for /listen or non-root reader routes
+  assert.ok(swSrc.includes('if (url.pathname === "/")'));
+  assert.ok(swSrc.includes('if (url.pathname.startsWith("/api/")) return;'));
+  assert.ok(!swSrc.includes("res.ok"));
+  assert.ok(swSrc.includes("res.status === 200"));
+
+  const pwaSrc = readFileSync("components/PwaRegister.tsx", "utf8");
+  assert.ok(!pwaSrc.includes("Offline, samples still work"));
+  assert.ok(pwaSrc.includes("CHECK_OFFLINE_READY"));
+  assert.ok(pwaSrc.includes("You are offline · reconnect to load stories"));
+
+  const errSrc = readFileSync("app/global-error.tsx", "utf8");
+  assert.ok(errSrc.includes("isChunkLoadFailure"));
+  assert.ok(errSrc.includes("Reconnect & reload"));
+
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composerSrc.includes("saved sample answer is not cached on your device yet"));
+});
+
 

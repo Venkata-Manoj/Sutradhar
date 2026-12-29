@@ -661,7 +661,12 @@ export function OmniComposer() {
     // Load static sample cache once (zero API calls for default sample demos)
     const fetchSamplesBundle = () => {
       const p = fetch("/cache/samples.json")
-        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => {
+          if (!r.ok) return null;
+          const ct = (r.headers.get("content-type") || "").toLowerCase();
+          if (ct && !ct.includes("json")) return null;
+          return r.json();
+        })
         .then((bundle: SampleCacheBundle | null) => {
           if (bundle && bundle.samples) {
             sampleCacheRef.current = bundle;
@@ -1590,6 +1595,12 @@ export function OmniComposer() {
         return;
       }
       // Pass overrideSampleId synchronously so /api/chat never sees stale null sampleId state
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setError(
+          "You are offline and this saved sample answer is not cached on your device yet. Reconnect briefly to load it."
+        );
+        return;
+      }
       if (!opts?.fromDeepLink) {
         void submitTurn(sample.defaultQuery, false, {
           overrideCtx: sampleCtx,
@@ -3785,7 +3796,10 @@ export function OmniComposer() {
       try {
         const res = await fetch("/cache/samples.json");
         if (res.ok) {
-          sampleCacheRef.current = (await res.json()) as SampleCacheBundle;
+          const ct = (res.headers.get("content-type") || "").toLowerCase();
+          if (!ct || ct.includes("json")) {
+            sampleCacheRef.current = (await res.json()) as SampleCacheBundle;
+          }
         }
       } catch {
         // fall through to live calls only if static cache fails
