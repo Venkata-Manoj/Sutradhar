@@ -198,7 +198,7 @@ export async function POST(request: Request) {
   );
   const uiStrings = getUiStrings(langOption.id);
   const systemPrompt = activeVisual?.ocrText?.trim()
-    ? `${baseSystemPrompt}\nOFF-PAGE RULE: If the user asks something the provided page text does NOT cover, begin your response with exactly "${uiStrings.offPagePrefix}" and then give a short general answer clearly marked as outside the page.`
+    ? `${baseSystemPrompt}\nOFF-PAGE RULE: If the user asks something the provided page text does NOT cover, reply with ONLY "${uiStrings.offPagePrefix} Ask me something about this page." (keeping the exact localized prefix above) and NOTHING else. Do NOT give any general answer, outside facts, or speculation after it.`
     : baseSystemPrompt;
 
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];

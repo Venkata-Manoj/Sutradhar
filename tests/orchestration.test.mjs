@@ -3321,4 +3321,16 @@ test("F06: Reading Buddy is gated by NEXT_PUBLIC_READING_BUDDY=off, redacts tele
   assert.ok(envSrc.includes("NEXT_PUBLIC_READING_BUDDY=off"));
 });
 
+test("F07: chat OFF-PAGE RULE refuses with only localized prefix and Ask me something about this page (no general answer)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const chatSrc = readFileSync("app/api/chat/route.ts", "utf8");
+  assert.ok(chatSrc.includes("OFF-PAGE RULE:"));
+  assert.ok(chatSrc.includes('Ask me something about this page.'));
+  assert.ok(chatSrc.includes("Do NOT give any general answer"));
+  assert.ok(!chatSrc.includes("give a short general answer clearly marked as outside the page"));
+  // Ensure untrusted OCR fencing remains intact
+  assert.ok(chatSrc.includes("buildUntrustedVisualBlock(activeVisual)"));
+  assert.ok(chatSrc.includes("<untrusted_image_data>"));
+});
+
 
