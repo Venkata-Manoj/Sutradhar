@@ -9,11 +9,11 @@ Bulbul reads it aloud with sentence highlights.
 Then you take a short quiz built only from that page. It never answers from outside the page.
 
 Links:
-- Live app: https://sutradhar-alpha.vercel.app
-- Listen mode demo: https://sutradhar-alpha.vercel.app/listen?s=sample_sample-premchand&lang=en-IN&lv=easy
-- Real user test video (Drive): PASTE_LINK
-- Promo video (generated promo video, not a user test) (Drive): PASTE_LINK
-- Earlier demo clip: https://github.com/user-attachments/assets/7a7ed47d-bfee-4d50-85a8-20fadfa2eff2
+
+- Live app: <https://sutradhar-alpha.vercel.app>
+- Listen mode demo: <https://sutradhar-alpha.vercel.app/listen?s=sample_sample-premchand&lang=en-IN&lv=easy>
+- Real user test video(s) (Drive): [Real User Test Videos](https://drive.google.com/drive/folders/19wM6DlWQi4EY9Fgkjq-bJk4t97QpRgM1?usp=sharing)
+- Promo video:
 
 ![Dark theme](public/dark.png)
 
@@ -206,6 +206,7 @@ npm run build
 ```
 
 Optional environment settings (documented in `.env.example`):
+
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for shared sessions, 7-day Listen links, and durable rate limits (in-memory fallback if unset).
 - `DAILY_SARVAM_CALL_CAP` (default `400`), `PER_IP_DAILY_SARVAM_CALL_CAP` (default `60`), and `GLOBAL_CAP_RESERVED_PCT` (default `20`).
 - `DEMO_PASSCODE` and `PASSCODE_HMAC_SECRET` to let judges use the reserved daily slice.
