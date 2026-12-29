@@ -374,6 +374,7 @@ export function OmniComposer() {
   const sampleCacheRef = useRef<SampleCacheBundle | null>(null);
   const sampleCachePromiseRef = useRef<Promise<SampleCacheBundle | null> | null>(null);
   const scrollCleanupRef = useRef<(() => void) | null>(null);
+  const consumedDeepLinkRef = useRef<string | null>(null);
 
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [showSarvamFlow, setShowSarvamFlow] = useState(false);
@@ -616,7 +617,7 @@ export function OmniComposer() {
     };
     void fetchSamplesBundle()
       .finally(() => {
-        // Support exhibit deep links: /?sample=<id>&persona=<id>&lang=<code>
+        // Support exhibit deep links: /?sample=<id>&persona=<id>&lang=<code> (consume once)
         const params = new URLSearchParams(window.location.search);
         const sId = params.get("sample")?.trim();
         const pId = params.get("persona")?.trim();
@@ -624,16 +625,24 @@ export function OmniComposer() {
         if (lId && isAllowedLanguageId(lId)) setOutputLanguageId(lId);
         if (pId && isValidPersonaId(pId)) setSelectedPersona(pId);
         if (sId) {
+          const dlKey = `${sId}|${pId || ""}|${lId || ""}`;
+          if (consumedDeepLinkRef.current === dlKey) return;
+          consumedDeepLinkRef.current = dlKey;
           const match = SAMPLE_INPUTS.find((s) => s.id === sId);
           if (match) {
             const chosenPersona = pId && isValidPersonaId(pId) ? pId : match.personaId;
             const chosenLang = lId && isAllowedLanguageId(lId) ? lId : "en-IN";
-            applySample(match, {
+            applySampleRef.current?.(match, {
               autoAsk: true,
               overridePersona: chosenPersona,
               overrideLang: chosenLang,
               fromDeepLink: true,
             });
+            window.dispatchEvent(new CustomEvent("sutradhar:sample-loaded", { detail: { sampleId: match.id } }));
+            window.setTimeout(() => {
+              const el = document.querySelector(`[data-sample-source="sample_${match.id}"]`);
+              if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+            }, 60);
           }
         }
       });
@@ -910,6 +919,7 @@ export function OmniComposer() {
     const handleLoadSampleDetail = (detail?: {
       sampleId?: string;
       personaId?: PersonaId;
+      languageId?: string;
       scrollToAnswer?: boolean;
       handled?: boolean;
     }) => {
@@ -924,7 +934,12 @@ export function OmniComposer() {
 
       const run = () => {
         if (!applySampleRef.current) return;
-        applySampleRef.current(match, { autoAsk: true });
+        applySampleRef.current(match, {
+          autoAsk: true,
+          overridePersona: detail?.personaId,
+          overrideLang: detail?.languageId,
+        });
+        window.dispatchEvent(new CustomEvent("sutradhar:sample-loaded", { detail: { sampleId: match.id } }));
         if (detail?.scrollToAnswer) {
           scrollToSampleAnswer(match.id);
         }
@@ -943,6 +958,7 @@ export function OmniComposer() {
       const custom = evt as CustomEvent<{
         sampleId?: string;
         personaId?: PersonaId;
+        languageId?: string;
         scrollToAnswer?: boolean;
         handled?: boolean;
       }>;
@@ -950,13 +966,18 @@ export function OmniComposer() {
     };
     window.addEventListener("omni:load-sample", onLoadSample);
 
-    // Drain any sample click dispatched before OmniComposer finished hydrating
-    const winPending = window as unknown as {
-      __sutradharPendingSample?: { sampleId?: string; scrollToAnswer?: boolean };
+    // Signal HeroLauncher that OmniComposer is ready to intercept deep links cleanly
+    const winReady = window as unknown as {
+      __sutradharReady?: boolean;
+      __sutradharPendingSample?: { sampleId?: string; personaId?: PersonaId; languageId?: string; scrollToAnswer?: boolean };
     };
-    if (winPending.__sutradharPendingSample) {
-      const queued = winPending.__sutradharPendingSample;
-      delete winPending.__sutradharPendingSample;
+    winReady.__sutradharReady = true;
+    window.dispatchEvent(new CustomEvent("sutradhar:ready"));
+
+    // Drain any sample click dispatched before OmniComposer finished hydrating (consume once)
+    if (winReady.__sutradharPendingSample) {
+      const queued = winReady.__sutradharPendingSample;
+      delete winReady.__sutradharPendingSample;
       handleLoadSampleDetail(queued);
     }
     const onPickAction = (evt: Event) => {
@@ -991,6 +1012,7 @@ export function OmniComposer() {
 
     return () => {
       window.removeEventListener("omni:load-sample", onLoadSample);
+      delete (window as unknown as { __sutradharReady?: boolean }).__sutradharReady;
       window.removeEventListener("sutradhar:pick-action", onPickAction);
       window.removeEventListener("sutradhar:drop-file", onDropFile);
       window.removeEventListener("sutradhar:start-judge-tour", onStartJudgeTour);
