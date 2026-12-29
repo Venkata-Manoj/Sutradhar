@@ -27,35 +27,79 @@ export function ListenLinkModal({
 }) {
   const [mounted, setMounted] = useState(false);
   const [text, setText] = useState(initialText.slice(0, MAX_LISTEN_TEXT_CHARS));
+  const [baseText, setBaseText] = useState(sanitizeListenText(initialText));
+  const [savedText, setSavedText] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listenUrl, setListenUrl] = useState<string | null>(null);
   const [svgMarkup, setSvgMarkup] = useState("");
   const [copied, setCopied] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const initializedForRef = useRef<string | null>(null);
+  const initialTextRef = useRef(initialText);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    initialTextRef.current = initialText;
+  }, [initialText]);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  const isDirty = savedText !== null
+    ? sanitizeListenText(text) !== savedText
+    : sanitizeListenText(text) !== baseText;
+
+  const requestClose = useRef(() => {});
+  requestClose.current = () => {
+    if (isDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setConfirmDiscard(false);
+    onCloseRef.current();
+  };
+
+  // Effect 1: Initialize draft and link ONLY when opening or when sourceId changes.
+  // Parent re-renders (e.g. toast expiry) must NEVER wipe edits or the generated link.
   useEffect(() => {
-    if (!open) return;
-    prevFocusRef.current = document.activeElement as HTMLElement | null;
-    setText(sanitizeListenText(initialText));
+    if (!open) {
+      initializedForRef.current = null;
+      return;
+    }
+    if (initializedForRef.current === sourceId) return;
+    initializedForRef.current = sourceId;
+    const initialClean = sanitizeListenText(initialTextRef.current);
+    setText(initialClean);
+    setBaseText(initialClean);
+    setSavedText(null);
     setError(null);
     setListenUrl(null);
     setSvgMarkup("");
     setCopied(false);
+    setConfirmDiscard(false);
+  }, [open, sourceId]);
 
+  // Effect 2: Focus, scroll lock, and keyboard trap — strictly separate from draft initialization.
+  useEffect(() => {
+    if (!open) return;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.setTimeout(() => textareaRef.current?.focus({ preventScroll: true }), 40);
 
     const onKeyDown = (evt: KeyboardEvent) => {
       if (evt.key === "Escape") {
-        onClose();
+        evt.preventDefault();
+        requestClose.current();
         return;
       }
       if (evt.key === "Tab" && dialogRef.current) {
@@ -80,7 +124,19 @@ export function ListenLinkModal({
       window.removeEventListener("keydown", onKeyDown);
       prevFocusRef.current?.focus?.();
     };
-  }, [open, initialText, onClose]);
+  }, [open]);
+
+  function handleTextChange(nextVal: string) {
+    const clipped = nextVal.slice(0, MAX_LISTEN_TEXT_CHARS);
+    setText(clipped);
+    setConfirmDiscard(false);
+    // Invalidate an existing generated link ONLY when the actual sanitized content changes
+    if (listenUrl && savedText !== null && sanitizeListenText(clipped) !== savedText) {
+      setListenUrl(null);
+      setSvgMarkup("");
+      setCopied(false);
+    }
+  }
 
   async function handleGenerate() {
     const cleaned = sanitizeListenText(text);
@@ -116,6 +172,9 @@ export function ListenLinkModal({
       });
       const fullUrl =
         typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+      setSavedText(cleaned);
+      setBaseText(cleaned);
+      setConfirmDiscard(false);
       setListenUrl(fullUrl);
       QRCode.toString(fullUrl, {
         type: "svg",
@@ -152,7 +211,7 @@ export function ListenLinkModal({
       aria-labelledby="listen-link-title"
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) requestClose.current();
       }}
     >
       <div
@@ -170,7 +229,7 @@ export function ListenLinkModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => requestClose.current()}
             aria-label="Close listening link modal"
             className="inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-full p-1 text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
           >
@@ -189,9 +248,36 @@ export function ListenLinkModal({
               rows={7}
               maxLength={MAX_LISTEN_TEXT_CHARS}
               value={text}
-              onChange={(e) => setText(e.target.value.slice(0, MAX_LISTEN_TEXT_CHARS))}
+              onChange={(e) => handleTextChange(e.target.value)}
               className="w-full resize-y rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-canvas)] p-3 text-sm leading-relaxed text-[var(--ink-primary)] focus:border-[var(--sarvam-blue)] focus:outline-none"
             />
+            {confirmDiscard && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--turmeric-border)] bg-[var(--turmeric-soft)] px-3 py-2 text-xs text-[var(--turmeric-text)]"
+              >
+                <span>You have unsaved edits. Discard them?</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDiscard(false)}
+                    className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-semibold"
+                  >
+                    Keep editing
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDiscard(false);
+                      onCloseRef.current();
+                    }}
+                    className="min-h-[32px] cursor-pointer rounded-full bg-[#b81514] px-3 text-[11px] font-semibold text-white"
+                  >
+                    Discard edits
+                  </button>
+                </div>
+              </div>
+            )}
             {error && (
               <p role="alert" className="text-xs text-[var(--error-text)]">
                 {error}

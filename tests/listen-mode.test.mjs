@@ -349,3 +349,19 @@ test("F03: real /api/stt route handles ask & quiz speech, silence (0 provider ca
   assert.ok(listenSrc.includes("speakFeedbackAndReset("));
   assert.ok(listenSrc.includes("confirmPendingTranscript"));
 });
+
+test("F09: ListenLinkModal separates draft init from focus/keyboard effects, uses stable onClose, invalidates link only on edit, and warns on discard", () => {
+  const modalSrc = readFileSync("components/ListenLinkModal.tsx", "utf8");
+  assert.ok(modalSrc.includes("initializedForRef.current === sourceId"));
+  assert.ok(modalSrc.includes("}, [open, sourceId]);"));
+  assert.ok(modalSrc.includes("}, [open]);"));
+  assert.ok(modalSrc.includes("savedText !== null && sanitizeListenText(clipped) !== savedText"));
+  assert.ok(modalSrc.includes("You have unsaved edits. Discard them?"));
+  assert.ok(modalSrc.includes("Keep editing"));
+  assert.ok(modalSrc.includes("Discard edits"));
+  assert.ok(!modalSrc.includes("}, [open, initialText, onClose]);"));
+
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composerSrc.includes("const handleCloseListenLink = useCallback(() => setListenLinkOpen(false), []);"));
+  assert.ok(composerSrc.includes("onClose={handleCloseListenLink}"));
+});

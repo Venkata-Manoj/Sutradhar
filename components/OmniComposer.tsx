@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioWaveform } from "./AudioWaveform";
 import {
   ArrowRightIcon,
@@ -554,6 +554,7 @@ export function OmniComposer() {
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [changePageOpen, setChangePageOpen] = useState(false);
   const [listenLinkOpen, setListenLinkOpen] = useState(false);
+  const handleCloseListenLink = useCallback(() => setListenLinkOpen(false), []);
   const [isReplacingSource, setIsReplacingSource] = useState(false);
   const [pastingSource, setPastingSource] = useState(false);
   const [chapterProgress, setChapterProgress] = useState<string | null>(null);
@@ -5780,7 +5781,7 @@ export function OmniComposer() {
         languageId={outputLanguageId}
         readingLevel={userSettings.kidMode ? "easy" : readingLevel}
         isSample={Boolean(activeSampleId)}
-        onClose={() => setListenLinkOpen(false)}
+        onClose={handleCloseListenLink}
       />
 
       <ChangePageModal
