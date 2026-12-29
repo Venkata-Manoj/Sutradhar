@@ -50,6 +50,60 @@ export function PdfChapterPicker({
   const [editedTextByPage, setEditedTextByPage] = useState<Record<number, string>>({});
   const [ocrOptInByPage, setOcrOptInByPage] = useState<Record<number, boolean>>({});
   const [reviewedByPage, setReviewedByPage] = useState<Record<number, boolean>>({});
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const preparingRef = useRef(preparing);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    preparingRef.current = preparing;
+  }, [preparing]);
+
+  // Modal Escape, focus trap, and return focus
+  useEffect(() => {
+    if (!open) return;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.setTimeout(() => {
+      dialogRef.current
+        ?.querySelector<HTMLElement>("button:not([disabled]), input:not([disabled])")
+        ?.focus({ preventScroll: true });
+    }, 30);
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.key === "Escape" && !preparingRef.current) {
+        evt.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (evt.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (evt.shiftKey && document.activeElement === first) {
+          evt.preventDefault();
+          last.focus();
+        } else if (!evt.shiftKey && document.activeElement === last) {
+          evt.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+      prevFocusRef.current?.focus?.();
+    };
+  }, [open]);
+
   const pdfRef = useRef<{
     getPage: (n: number) => Promise<{
       getViewport: (o: { scale: number }) => { width: number; height: number };
@@ -325,7 +379,10 @@ export function PdfChapterPicker({
         if (e.target === e.currentTarget && !preparing) onClose();
       }}
     >
-      <div className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]">
+      <div
+        ref={dialogRef}
+        className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]"
+      >
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-4 py-3 sm:px-5">
           <div>
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
@@ -510,20 +567,28 @@ export function PdfChapterPicker({
                     )}
 
                     {!useOcr && (
-                      <textarea
-                        rows={4}
-                        aria-label={`Extracted text for page ${num}`}
-                        value={val}
-                        onChange={(e) => {
-                          const next = e.target.value.normalize("NFC");
-                          setEditedTextByPage((prev) => ({ ...prev, [num]: next }));
-                          if (next.trim().length > 0) {
-                            setReviewedByPage((prev) => ({ ...prev, [num]: true }));
-                          }
-                        }}
-                        placeholder="No text layer found. Type/paste text here, or tick OCR below."
-                        className="w-full resize-y rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-2.5 text-xs leading-relaxed text-[var(--ink-primary)] focus:border-[var(--sarvam-blue)] focus:outline-none"
-                      />
+                      <div className="space-y-1.5">
+                        <textarea
+                          rows={4}
+                          aria-label={`Extracted text for page ${num}`}
+                          value={val}
+                          onChange={(e) => {
+                            const next = e.target.value.normalize("NFC");
+                            setEditedTextByPage((prev) => ({ ...prev, [num]: next }));
+                            if (next.trim().length > 0) {
+                              setReviewedByPage((prev) => ({ ...prev, [num]: true }));
+                            }
+                          }}
+                          placeholder="No text layer found. Type/paste text here, or tick OCR below."
+                          className="w-full resize-y rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-3 text-base leading-relaxed text-[var(--ink-primary)] focus:border-[var(--sarvam-blue)] focus:outline-none"
+                        />
+                        <p className="font-mono-data text-sm text-[var(--ink-muted)]">
+                          {val.trim().length.toLocaleString()} chars
+                          {val.normalize("NFC").trim() !== p.textLayer.normalize("NFC").trim()
+                            ? ` · Edited (${val.trim().length - p.textLayer.trim().length >= 0 ? "+" : ""}${val.trim().length - p.textLayer.trim().length} chars)`
+                            : ""}
+                        </p>
+                      </div>
                     )}
 
                     <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--ink-secondary)]">
@@ -564,9 +629,12 @@ export function PdfChapterPicker({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-rail)] px-4 py-3 sm:px-5">
-          <span className="text-[11px] text-[var(--ink-muted)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-rail)] px-4 py-3 sm:px-5">
+          <span className="text-sm text-[var(--ink-muted)]">
             {file.name} · max 40,000 chars total
+            {step === "review" && selected.length > 0
+              ? ` · ${selected.filter((n) => !ocrOptInByPage[n]).length} text, ${selected.filter((n) => ocrOptInByPage[n]).length} OCR`
+              : ""}
           </span>
           <div className="flex items-center gap-2">
             {step === "review" && (

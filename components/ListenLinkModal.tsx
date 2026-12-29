@@ -252,9 +252,20 @@ export function ListenLinkModal({
 
         {!listenUrl ? (
           <div className="space-y-3">
-            <label htmlFor="listen-check-text" className="block text-xs font-medium text-[var(--ink-primary)]">
-              Checked page text ({text.length} / {MAX_LISTEN_TEXT_CHARS} chars)
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="listen-check-text" className="block text-sm font-medium text-[var(--ink-primary)]">
+                Checked page text
+              </label>
+              <span className="font-mono-data text-sm text-[var(--ink-muted)]">
+                {text.length.toLocaleString()} / {MAX_LISTEN_TEXT_CHARS.toLocaleString()} chars
+              </span>
+            </div>
+            {sanitizeListenText(text) !== baseText && (
+              <p className="rounded-[8px] border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-3 py-1.5 text-sm text-[var(--leaf-text)]">
+                Corrections made ({sanitizeListenText(text).length - baseText.length >= 0 ? "+" : ""}
+                {sanitizeListenText(text).length - baseText.length} chars from original).
+              </p>
+            )}
             <textarea
               ref={textareaRef}
               id="listen-check-text"
@@ -262,19 +273,23 @@ export function ListenLinkModal({
               maxLength={MAX_LISTEN_TEXT_CHARS}
               value={text}
               onChange={(e) => handleTextChange(e.target.value)}
-              className="w-full resize-y rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-canvas)] p-3 text-sm leading-relaxed text-[var(--ink-primary)] focus:border-[var(--sarvam-blue)] focus:outline-none"
+              className="w-full resize-y rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-canvas)] p-3 text-base leading-relaxed text-[var(--ink-primary)] focus:border-[var(--sarvam-blue)] focus:outline-none"
             />
+            <div className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-rail)]/65 px-3 py-2 text-sm text-[var(--ink-secondary)]">
+              <span className="font-semibold text-[var(--ink-primary)]">What will be sent:</span>{" "}
+              {title} · {languageId} · {readingLevel} · {sanitizeListenText(text).length.toLocaleString()} chars · expires in 7 days.
+            </div>
             {confirmDiscard && (
               <div
                 role="alert"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--turmeric-border)] bg-[var(--turmeric-soft)] px-3 py-2 text-xs text-[var(--turmeric-text)]"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--turmeric-border)] bg-[var(--turmeric-soft)] px-3 py-2 text-sm text-[var(--turmeric-text)]"
               >
                 <span>You have unsaved edits. Discard them?</span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setConfirmDiscard(false)}
-                    className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-semibold"
+                    className="btn-sutra-secondary min-h-[36px] cursor-pointer rounded-full px-3 text-sm font-semibold"
                   >
                     Keep editing
                   </button>
@@ -284,7 +299,7 @@ export function ListenLinkModal({
                       setConfirmDiscard(false);
                       onCloseRef.current();
                     }}
-                    className="min-h-[32px] cursor-pointer rounded-full bg-[#b81514] px-3 text-[11px] font-semibold text-white"
+                    className="min-h-[36px] cursor-pointer rounded-full bg-[#b81514] px-3 text-sm font-semibold text-white"
                   >
                     Discard edits
                   </button>
@@ -292,19 +307,19 @@ export function ListenLinkModal({
               </div>
             )}
             {error && (
-              <p role="alert" className="text-xs text-[var(--error-text)]">
+              <p role="alert" className="text-sm text-[var(--error-text)]">
                 {error}
               </p>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-[var(--ink-muted)]">
+              <span className="text-sm text-[var(--ink-muted)]">
                 Works for 7 days. Max 6,000 characters.
               </span>
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void handleGenerate()}
-                className="btn-sutra-primary min-h-[44px] cursor-pointer rounded-full px-5 text-xs font-semibold disabled:opacity-55"
+                className="btn-sutra-primary min-h-[44px] cursor-pointer rounded-full px-5 text-sm font-semibold disabled:opacity-55"
               >
                 {saving ? "Saving…" : "Save and make link"}
               </button>

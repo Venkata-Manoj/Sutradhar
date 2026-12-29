@@ -4186,7 +4186,60 @@ export function OmniComposer() {
           </div>
         )}
 
-        {/* Persistent 5-tab bar (top on desktop, bottom on mobile) */}
+        {/* Persistent source status row: title, type, page range, output language, state, and Change page */}
+        {(selectedFile || visualContext || pdfPickerOpen || pasteModalOpen) && (() => {
+          const sourceStatus =
+            pdfPickerOpen || pasteModalOpen
+              ? { label: "Review text", cls: "border-[var(--turmeric-border)] bg-[var(--turmeric-soft)] text-[var(--turmeric-text)]" }
+              : stage === "ingesting" || isReplacingSource
+                ? { label: "Reading the page", cls: "border-[var(--neel-border)] bg-[var(--neel-soft)] text-[var(--neel-text)]" }
+                : visualContext?.ocrText?.trim()
+                  ? { label: "Ready to ask", cls: "border-[var(--leaf-border)] bg-[var(--leaf-soft)] text-[var(--leaf-text)]" }
+                  : { label: "Selected", cls: "border-[var(--border-strong)] bg-[var(--surface-panel)] text-[var(--ink-primary)]" };
+          const sourceTitle = selectedFile?.name || visualContext?.fileName || "Current page";
+          const sourceType = activeSampleId
+            ? "Sample"
+            : chapterMeta || selectedFile?.type === "application/pdf" || /\.pdf$/i.test(sourceTitle)
+              ? "PDF"
+              : visualContext?.visionStatus === "text_only" && !activeSampleId
+                ? "Notes"
+                : "Photo";
+          const pageRange = chapterMeta?.pageRange
+            ? `pp.${chapterMeta.pageRange}`
+            : "1 page";
+          return (
+            <div
+              data-source-status-row="true"
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-panel)] px-4 py-2.5 text-sm sm:px-5"
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="max-w-[240px] truncate font-semibold text-[var(--ink-primary)]">
+                  {sourceTitle}
+                </span>
+                <span className="text-[var(--ink-muted)]">· {sourceType}</span>
+                <span className="font-mono-data text-[var(--ink-muted)]">· {pageRange}</span>
+                <span className="text-[var(--ink-secondary)]">
+                  · {selectedLangOption.nativeLabel}
+                </span>
+                <span
+                  aria-live="polite"
+                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${sourceStatus.cls}`}
+                >
+                  {sourceStatus.label}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChangePageOpen(true)}
+                className="btn-sutra-secondary min-h-[38px] shrink-0 cursor-pointer rounded-full px-3.5 text-sm font-medium"
+              >
+                Change page
+              </button>
+            </div>
+          );
+        })()}
+
+        {/* Persistent tabs (top on desktop, bottom on mobile) */}
         <StudioTabBar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
