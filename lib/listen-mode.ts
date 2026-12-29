@@ -172,13 +172,40 @@ export function sanitizeListenText(raw: string): string {
     .slice(0, MAX_LISTEN_TEXT_CHARS);
 }
 
+const CUSTOM_LISTEN_UUID_RE =
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+
 /**
- * Accepts SHA-256 / hex hashes (16-64 hex chars) or curated sample IDs (`sample_sample-*`).
+ * Returns true for random UUID share IDs generated for helper-saved custom Listen links.
+ */
+export function isCustomListenShareId(id?: string | null): id is string {
+  if (typeof id !== "string") return false;
+  return CUSTOM_LISTEN_UUID_RE.test(id.trim());
+}
+
+/**
+ * Returns true when a saved Listen link record is missing a valid timestamp or older than ttlSec.
+ */
+export function isListenRecordExpired(
+  createdAt?: string | null,
+  nowMs: number = Date.now(),
+  ttlSec: number = LISTEN_TTL_SEC
+): boolean {
+  if (!createdAt || typeof createdAt !== "string") return true;
+  const parsed = Date.parse(createdAt);
+  if (!Number.isFinite(parsed)) return true;
+  return nowMs - parsed > ttlSec * 1000;
+}
+
+/**
+ * Accepts random custom Listen UUID share IDs, SHA-256 / hex hashes (16-64 hex chars),
+ * or curated sample IDs (`sample_sample-*`).
  */
 export function isValidListenSourceId(id?: string | null): id is string {
   if (typeof id !== "string") return false;
   const t = id.trim();
   return (
+    CUSTOM_LISTEN_UUID_RE.test(t) ||
     /^[a-f0-9]{16,64}$/i.test(t) ||
     /^sample_sample-[a-z0-9-]+$/i.test(t)
   );

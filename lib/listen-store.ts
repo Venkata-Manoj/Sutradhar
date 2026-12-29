@@ -1,20 +1,31 @@
+import crypto from "node:crypto";
 import {
+  isCustomListenShareId,
+  isListenRecordExpired,
   isValidListenSourceId,
   LISTEN_TTL_SEC,
   normalizeListenSourceKind,
   sanitizeListenText,
   type ListenSourceKind,
 } from "./listen-mode.ts";
-import { loadGlobalOcrCacheAsync } from "./session-store.ts";
 import { SAMPLE_INPUTS } from "./sample-inputs.ts";
 
 export interface SavedListenSource {
   sourceId: string;
+  originSourceHash?: string;
   title: string;
   text: string;
   sourceKind?: ListenSourceKind;
+  createdAt: string;
   updatedAt: string;
   isSample?: boolean;
+}
+
+export class ListenStorePersistenceError extends Error {
+  constructor(message = "Could not persist listening link to durable storage.") {
+    super(message);
+    this.name = "ListenStorePersistenceError";
+  }
 }
 
 const globalForListen = globalThis as unknown as {
@@ -41,65 +52,110 @@ export async function saveListenSourceAsync(params: {
   title: string;
   text: string;
   sourceKind?: ListenSourceKind;
+  nowMs?: number;
 }): Promise<SavedListenSource> {
-  const normId = params.sourceId.trim().toLowerCase();
-  if (!isValidListenSourceId(normId)) {
+  const originId = params.sourceId.trim().toLowerCase();
+  if (!isValidListenSourceId(originId)) {
     throw new Error("Invalid source hash.");
   }
   const cleanText = sanitizeListenText(params.text);
   if (!cleanText) {
     throw new Error("Please include readable text before creating a listening link.");
   }
-  const isSample = normId.startsWith("sample_");
-  const cleanTitle = sanitizeListenText(params.title || "Reading page").slice(0, 120) || "Reading page";
+  const originIsSample = originId.startsWith("sample_");
+  const cleanTitle =
+    sanitizeListenText(params.title || "Reading page").slice(0, 120) || "Reading page";
+  const nowIso = new Date(params.nowMs ?? Date.now()).toISOString();
+  // Always issue a fresh random share ID per save (never reuse the source hash).
+  const shareId = crypto.randomUUID().toLowerCase();
   const record: SavedListenSource = {
-    sourceId: normId,
+    sourceId: shareId,
+    originSourceHash: originId,
     title: cleanTitle,
     text: cleanText,
-    sourceKind: normalizeListenSourceKind(params.sourceKind, isSample),
-    updatedAt: new Date().toISOString(),
-    isSample,
+    sourceKind: normalizeListenSourceKind(params.sourceKind, originIsSample),
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    isSample: false,
   };
 
-  if (listenMemStore.size >= 200) {
-    const firstKey = listenMemStore.keys().next().value;
-    if (firstKey) listenMemStore.delete(firstKey);
-  }
-  listenMemStore.set(normId, record);
-
+  // When Redis is configured, ONLY commit in memory and return the link after Redis confirms the write.
   const cfg = getUpstashConfig();
   if (cfg) {
+    let writeOk = false;
     try {
-      await fetch(`${cfg.url}/pipeline`, {
+      const res = await fetch(`${cfg.url}/pipeline`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${cfg.token}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify([
-          ["SET", listenRedisKey(normId), JSON.stringify(record), "EX", LISTEN_TTL_SEC],
+          ["SET", listenRedisKey(shareId), JSON.stringify(record), "EX", LISTEN_TTL_SEC],
         ]),
         cache: "no-store",
       });
-    } catch (err) {
-      console.warn(
-        "[listen-store] Upstash Redis unreachable on write; keeping in-memory copy:",
-        err instanceof Error ? err.message : String(err)
-      );
+      if (res.ok) {
+        const body = (await res.json().catch(() => null)) as
+          | Array<{ result?: string | null; error?: string }>
+          | null;
+        writeOk = Array.isArray(body) && body[0]?.result === "OK" && !body[0]?.error;
+      }
+    } catch {
+      writeOk = false;
+    }
+    if (!writeOk) {
+      throw new ListenStorePersistenceError();
     }
   }
+
+  if (listenMemStore.size >= 200) {
+    const firstKey = listenMemStore.keys().next().value;
+    if (firstKey) listenMemStore.delete(firstKey);
+  }
+  listenMemStore.set(shareId, record);
   return record;
 }
 
 export async function loadListenSourceAsync(
-  sourceId?: string | null
+  sourceId?: string | null,
+  nowMs: number = Date.now()
 ): Promise<SavedListenSource | null> {
   if (!isValidListenSourceId(sourceId)) return null;
   const normId = sourceId.trim().toLowerCase();
 
-  // 1. Checked helper text saved in memory or Redis
+  // 1. Public curated sample links stay intact (0 credits, offline-ready)
+  if (normId.startsWith("sample_")) {
+    const rawSampleId = normId.slice("sample_".length);
+    const sample = SAMPLE_INPUTS.find((s) => s.id.toLowerCase() === rawSampleId);
+    if (sample) {
+      return {
+        sourceId: `sample_${sample.id}`,
+        title: sample.title,
+        text: sanitizeListenText(sample.text),
+        sourceKind: "sample",
+        createdAt: new Date(nowMs).toISOString(),
+        updatedAt: new Date(nowMs).toISOString(),
+        isSample: true,
+      };
+    }
+    return null;
+  }
+
+  // 2. Custom Listen share IDs (random UUID): enforce age check on BOTH memory and Redis reads,
+  //    and NEVER fall back to sample or OCR text.
+  if (!isCustomListenShareId(normId)) {
+    return null;
+  }
+
   const mem = listenMemStore.get(normId);
-  if (mem) return mem;
+  if (mem) {
+    if (isListenRecordExpired(mem.createdAt || mem.updatedAt, nowMs, LISTEN_TTL_SEC)) {
+      listenMemStore.delete(normId);
+      return null;
+    }
+    return mem;
+  }
 
   const cfg = getUpstashConfig();
   if (cfg) {
@@ -118,46 +174,21 @@ export async function loadListenSourceAsync(
         const raw = body?.[0]?.result;
         if (raw && typeof raw === "string") {
           const parsed = JSON.parse(raw) as SavedListenSource;
-          if (parsed && typeof parsed.text === "string" && parsed.text.trim()) {
+          if (
+            parsed &&
+            typeof parsed.text === "string" &&
+            parsed.text.trim() &&
+            !isListenRecordExpired(parsed.createdAt || parsed.updatedAt, nowMs, LISTEN_TTL_SEC)
+          ) {
             listenMemStore.set(normId, parsed);
             return parsed;
           }
+          return null;
         }
       }
-    } catch (err) {
-      console.warn(
-        "[listen-store] Upstash Redis unreachable on read:",
-        err instanceof Error ? err.message : String(err)
-      );
+    } catch {
+      console.warn("[listen-store] Upstash Redis unreachable on read.");
     }
-  }
-
-  // 2. Curated sample fixtures always resolve (0 credits, offline-ready)
-  if (normId.startsWith("sample_")) {
-    const rawSampleId = normId.slice("sample_".length);
-    const sample = SAMPLE_INPUTS.find((s) => s.id.toLowerCase() === rawSampleId);
-    if (sample) {
-      return {
-        sourceId: `sample_${sample.id}`,
-        title: sample.title,
-        text: sanitizeListenText(sample.text),
-        sourceKind: "sample",
-        updatedAt: new Date().toISOString(),
-        isSample: true,
-      };
-    }
-  }
-
-  // 3. Fallback to global 7-day OCR cache if helper didn't edit
-  const ocr = await loadGlobalOcrCacheAsync(normId);
-  if (ocr?.ocrText?.trim()) {
-    return {
-      sourceId: normId,
-      title: sanitizeListenText(ocr.fileName || "Reading page").slice(0, 120) || "Reading page",
-      text: sanitizeListenText(ocr.ocrText),
-      sourceKind: normalizeListenSourceKind(ocr.sourceType, false),
-      updatedAt: ocr.processedAt || new Date().toISOString(),
-    };
   }
 
   return null;

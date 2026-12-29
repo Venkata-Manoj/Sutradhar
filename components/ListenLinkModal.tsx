@@ -165,16 +165,21 @@ export function ListenLinkModal({
           sourceKind: isSample ? "sample" : sourceKind,
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; sourceId?: string; error?: string };
-      if (!res.ok) {
-        if (isSample && !navigator.onLine) {
-          // Offline samples still build a link using the built-in cache
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        sourceId?: string;
+        error?: string;
+      };
+      let shareId = data.sourceId || "";
+      if (!res.ok || !shareId) {
+        if (isSample && typeof navigator !== "undefined" && !navigator.onLine) {
+          shareId = sourceId;
         } else {
           throw new Error(data.error || "Could not save listening link.");
         }
       }
       const path = buildListenPath({
-        sourceId: data.sourceId || sourceId,
+        sourceId: shareId,
         languageId,
         level: readingLevel,
       });

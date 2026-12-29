@@ -454,3 +454,109 @@ test("F13: Listen accessibility preserves native Space on buttons, names match v
   assert.ok(!listenSrc.includes('aria-label={isListening ? "Stop recording your question"'));
   assert.ok(!listenSrc.includes('aria-label={\n            phase === "quiz_listening"'));
 });
+
+test("F14: custom Listen links use random UUIDs, check age on memory & Redis reads, fail on Redis write errors, and never fall back", async () => {
+  const { isCustomListenShareId, isListenRecordExpired, LISTEN_TTL_SEC } = await import("../lib/listen-mode.ts");
+  const {
+    ListenStorePersistenceError,
+    loadListenSourceAsync,
+    saveListenSourceAsync,
+  } = await import("../lib/listen-store.ts");
+
+  const prevUrl = process.env.UPSTASH_REDIS_REST_URL;
+  const prevTok = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const prevFetch = globalThis.fetch;
+
+  try {
+    // 1. Memory-only isolated versions + fake-clock expiry
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    const t0 = Date.UTC(2026, 11, 29, 0, 0, 0);
+    const hash = "d".repeat(64);
+    const v1 = await saveListenSourceAsync({
+      sourceId: hash,
+      title: "Library v1",
+      text: "The wall is blue.",
+      sourceKind: "paste",
+      nowMs: t0,
+    });
+    const v2 = await saveListenSourceAsync({
+      sourceId: hash,
+      title: "Library v2",
+      text: "The wall is yellow.",
+      sourceKind: "paste",
+      nowMs: t0,
+    });
+    assert.ok(isCustomListenShareId(v1.sourceId));
+    assert.ok(isCustomListenShareId(v2.sourceId));
+    assert.notEqual(v1.sourceId, v2.sourceId);
+    assert.notEqual(v1.sourceId, hash);
+    assert.equal((await loadListenSourceAsync(v1.sourceId, t0 + 1000))?.text, "The wall is blue.");
+    assert.equal((await loadListenSourceAsync(v2.sourceId, t0 + 1000))?.text, "The wall is yellow.");
+
+    // Fake-clock past 7-day TTL -> expired in memory
+    const pastTtl = t0 + LISTEN_TTL_SEC * 1000 + 5_000;
+    assert.equal(isListenRecordExpired(v1.createdAt, pastTtl), true);
+    assert.equal(await loadListenSourceAsync(v1.sourceId, pastTtl), null);
+
+    // 2. Public curated sample link stays intact
+    const sample = await loadListenSourceAsync("sample_sample-premchand");
+    assert.ok(sample?.text?.includes("Hamid"));
+    assert.equal(sample?.sourceKind, "sample");
+
+    // 3. Unknown custom UUID and raw hash NEVER fall back to sample or OCR cache
+    assert.equal(await loadListenSourceAsync("11111111-2222-3333-4444-555555555555"), null);
+    assert.equal(await loadListenSourceAsync(hash), null);
+
+    // 4. Redis write failure rejects with ListenStorePersistenceError and keeps NO ephemeral copy
+    process.env.UPSTASH_REDIS_REST_URL = "https://mock-redis.example";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "mock-token";
+    globalThis.fetch = async () => new Response("down", { status: 500 });
+    let failedId = null;
+    await assert.rejects(
+      async () => {
+        const res = await saveListenSourceAsync({
+          sourceId: hash,
+          title: "Fail",
+          text: "Should not persist.",
+          nowMs: t0,
+        });
+        failedId = res.sourceId;
+      },
+      (err) => err instanceof ListenStorePersistenceError
+    );
+    assert.equal(failedId, null);
+
+    // 5. Redis read path ALSO enforces age check (expired record in Redis returns null)
+    const expiredId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify([
+          {
+            result: JSON.stringify({
+              sourceId: expiredId,
+              title: "Old",
+              text: "Expired text",
+              createdAt: new Date(t0).toISOString(),
+              updatedAt: new Date(t0).toISOString(),
+            }),
+          },
+        ]),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    assert.equal(await loadListenSourceAsync(expiredId, pastTtl), null);
+    assert.equal((await loadListenSourceAsync(expiredId, t0 + 1000))?.text, "Expired text");
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevUrl === undefined) delete process.env.UPSTASH_REDIS_REST_URL;
+    else process.env.UPSTASH_REDIS_REST_URL = prevUrl;
+    if (prevTok === undefined) delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    else process.env.UPSTASH_REDIS_REST_TOKEN = prevTok;
+  }
+
+  // Modal never falls back to raw sourceId when online POST fails
+  const routeSrc = readFileSync("app/api/listen-source/route.ts", "utf8");
+  assert.ok(routeSrc.includes("status: 503"));
+  const modalSrc = readFileSync("components/ListenLinkModal.tsx", "utf8");
+  assert.ok(modalSrc.includes("if (!res.ok || !shareId)"));
+});

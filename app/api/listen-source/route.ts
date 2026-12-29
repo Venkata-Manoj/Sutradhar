@@ -9,6 +9,7 @@ import {
   sanitizeListenText,
 } from "@/lib/listen-mode";
 import {
+  ListenStorePersistenceError,
   loadListenSourceAsync,
   saveListenSourceAsync,
 } from "@/lib/listen-store";
@@ -136,7 +137,18 @@ export async function POST(request: Request) {
       { headers: { "x-correlation-id": correlationId } }
     );
   } catch (err) {
-    console.error("[listen-source]", correlationId, err);
+    if (err instanceof ListenStorePersistenceError) {
+      console.error("[listen-source]", correlationId, "redis_write_failed");
+      return NextResponse.json(
+        {
+          error: "Could not save the listening link right now. Please try again.",
+          correlationId,
+        },
+        { status: 503, headers: { "x-correlation-id": correlationId } }
+      );
+    }
+    const errName = err instanceof Error ? err.name : "UnknownError";
+    console.error("[listen-source]", correlationId, errName);
     return NextResponse.json(
       { error: "Could not save the listening link right now.", correlationId },
       { status: 500 }
