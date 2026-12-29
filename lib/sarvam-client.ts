@@ -108,7 +108,7 @@ interface DocAiResultBlock {
   reading_order?: number;
 }
 
-function extractMarkdownFromResults(payload: unknown): string {
+export function extractMarkdownFromResults(payload: unknown): string {
   if (!payload || typeof payload !== "object") return "";
   const root = payload as Record<string, unknown>;
 
@@ -121,7 +121,7 @@ function extractMarkdownFromResults(payload: unknown): string {
 
   // Handle pages -> blocks structure
   const blocks: string[] = [];
-  const collectBlocks = (items: unknown) => {
+  const collectBlocks = (items: unknown, target: string[] = blocks) => {
     if (!Array.isArray(items)) return;
     const sorted = [...items].sort((a, b) => {
       const ao = (a as DocAiResultBlock)?.reading_order ?? 0;
@@ -133,25 +133,47 @@ function extractMarkdownFromResults(payload: unknown): string {
       const b = item as DocAiResultBlock;
       const txt = b.markdown ?? b.text ?? b.content;
       if (typeof txt === "string" && txt.trim()) {
-        blocks.push(txt.trim());
+        target.push(txt.trim());
       }
     }
   };
 
   if (Array.isArray(root.pages)) {
-    for (const page of root.pages) {
+    const pageSections: string[] = [];
+    for (let idx = 0; idx < root.pages.length; idx++) {
+      const page = root.pages[idx];
       if (!page || typeof page !== "object") continue;
       const p = page as Record<string, unknown>;
+      const rawNum =
+        typeof p.page_number === "number"
+          ? p.page_number
+          : typeof p.pageNumber === "number"
+            ? p.pageNumber
+            : typeof p.page === "number"
+              ? p.page
+              : idx + 1;
+      const pageNum = Number.isInteger(rawNum) && rawNum >= 1 ? rawNum : idx + 1;
+
+      const innerBlocks: string[] = [];
       if (typeof p.markdown === "string" && p.markdown.trim()) {
-        blocks.push(p.markdown.trim());
+        innerBlocks.push(p.markdown.trim());
       } else if (typeof p.text === "string" && p.text.trim()) {
-        blocks.push(p.text.trim());
+        innerBlocks.push(p.text.trim());
       } else if (Array.isArray(p.blocks)) {
-        collectBlocks(p.blocks);
+        collectBlocks(p.blocks, innerBlocks);
       } else if (Array.isArray(p.elements)) {
-        collectBlocks(p.elements);
+        collectBlocks(p.elements, innerBlocks);
+      }
+
+      const pageText = innerBlocks.join("\n\n").trim();
+      if (!pageText) continue;
+      if (/^\[p\.\d{1,4}\]\s*(?:\r?\n|$)/i.test(pageText)) {
+        pageSections.push(pageText);
+      } else {
+        pageSections.push(`[p.${pageNum}]\n${pageText}`);
       }
     }
+    return pageSections.join("\n\n").trim();
   } else if (Array.isArray(root.blocks)) {
     collectBlocks(root.blocks);
   } else if (Array.isArray(root.results)) {

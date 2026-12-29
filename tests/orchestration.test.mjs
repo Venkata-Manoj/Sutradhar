@@ -3942,4 +3942,234 @@ test("chat prompt & sanitizer: forbids page numbers/untrusted/rules mentions, st
   assert.ok(pageSrc.includes("isReadingBuddyFeatureEnabled()"));
 });
 
+test("PDF page questions: picker opens in Plaque mode, Vision marks [p.N], page 2 scopes strictly without trailing refusal, and page 5 returns wasn't loaded", async () => {
+  const { existsSync, readFileSync } = await import("node:fs");
+  const { registerHooks } = await import("node:module");
+  const pathMod = await import("node:path");
+  const { fileURLToPath, pathToFileURL } = await import("node:url");
+  const {
+    buildPageNotLoadedMessage,
+    detectRequestedPageNumber,
+    extractLoadedPageNumbers,
+    extractPageSection,
+  } = await import("../lib/pdf-chapter.ts");
+  const { clampToLocalizedRefusal } = await import("../lib/visual-context.ts");
+  const { buildLocalizedOffPageRefusal } = await import("../lib/ui-strings.ts");
+
+  // 1. Plaque mode PDF opens PdfChapterPicker (not gated by guideMode === "book")
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composerSrc.includes("if (isPdf) {"));
+  assert.ok(!composerSrc.includes('if (isPdf && guideMode === "book")'));
+
+  // 2. Multilingual page reference detection
+  assert.equal(detectRequestedPageNumber("What is the PDF content present on page 2?"), 2);
+  assert.equal(detectRequestedPageNumber("Summarize p.2 please"), 2);
+  assert.equal(detectRequestedPageNumber("Tell me about the second page"), 2);
+  assert.equal(detectRequestedPageNumber("पेज 2 में क्या है?"), 2);
+  assert.equal(detectRequestedPageNumber("पृष्ठ २ समझाइए"), 2);
+  assert.equal(detectRequestedPageNumber("పేజీ 2 వివరించండి"), 2);
+  assert.equal(detectRequestedPageNumber("பக்கம் 2 என்ன?"), 2);
+  assert.equal(detectRequestedPageNumber("ಪುಟ 2 ವಿವರಿಸಿ"), 2);
+  assert.equal(detectRequestedPageNumber("പേജ് 2 പറയൂ"), 2);
+  assert.equal(detectRequestedPageNumber("পৃষ্ঠা 2 বলো"), 2);
+  assert.equal(detectRequestedPageNumber("પેજ 2 સમજાવો"), 2);
+  assert.equal(detectRequestedPageNumber("ਪੰਨਾ 2 ਦੱਸੋ"), 2);
+  assert.equal(detectRequestedPageNumber("ପୃଷ୍ଠା 2 କହନ୍ତୁ"), 2);
+  assert.equal(detectRequestedPageNumber("How many pages are in this book?"), null);
+
+  // 3. Trailing refusal removed after real answer; refusal-only stays clamped
+  const trailed = clampToLocalizedRefusal(
+    "Page 2 describes the silver river bridge. The page doesn't say this. Ask me something about this page.",
+    "en-IN"
+  );
+  assert.equal(trailed.refused, false);
+  assert.equal(trailed.text, "Page 2 describes the silver river bridge.");
+  const onlyRefusal = clampToLocalizedRefusal(
+    "The page doesn't say this. India won in 2011.",
+    "en-IN"
+  );
+  assert.equal(onlyRefusal.refused, true);
+  assert.equal(onlyRefusal.text, buildLocalizedOffPageRefusal("en-IN"));
+
+  // 4. Register TS resolver so we can test extractMarkdownFromResults and /api/chat directly
+  const repoRoot = pathMod.resolve(pathMod.dirname(fileURLToPath(import.meta.url)), "..");
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === "server-only") {
+        return { url: "data:text/javascript,export {}", shortCircuit: true };
+      }
+      if (specifier === "next/server") return nextResolve("next/server.js", context);
+      if (specifier.startsWith("@/")) {
+        const base = pathMod.join(repoRoot, specifier.slice(2));
+        for (const cand of [base, `${base}.ts`, `${base}.tsx`, pathMod.join(base, "index.ts")]) {
+          if (existsSync(cand)) return nextResolve(pathToFileURL(cand).href, context);
+        }
+      }
+      if (
+        (specifier.startsWith("./") || specifier.startsWith("../")) &&
+        context.parentURL?.startsWith("file:") &&
+        !context.parentURL.includes("/node_modules/")
+      ) {
+        const parentDir = pathMod.dirname(fileURLToPath(context.parentURL));
+        const base = pathMod.resolve(parentDir, specifier);
+        if (!existsSync(base)) {
+          for (const cand of [`${base}.ts`, `${base}.tsx`, `${base}.js`, pathMod.join(base, "index.ts")]) {
+            if (existsSync(cand)) return nextResolve(pathToFileURL(cand).href, context);
+          }
+        }
+      }
+      return nextResolve(specifier, context);
+    },
+  });
+
+  const { extractMarkdownFromResults } = await import("../lib/sarvam-client.ts");
+  const joinedVision = extractMarkdownFromResults({
+    pages: [
+      { page_number: 1, markdown: "Apple orchard in morning fog." },
+      { page_number: 2, markdown: "Silver river bridge built in 1920." },
+      { page_number: 3, markdown: "Bamboo lantern festival every autumn." },
+    ],
+  });
+  assert.equal(
+    joinedVision,
+    "[p.1]\nApple orchard in morning fog.\n\n[p.2]\nSilver river bridge built in 1920.\n\n[p.3]\nBamboo lantern festival every autumn."
+  );
+  assert.deepEqual(extractLoadedPageNumbers(joinedVision), [1, 2, 3]);
+  assert.equal(
+    extractPageSection(joinedVision, 2),
+    "[p.2]\nSilver river bridge built in 1920."
+  );
+  assert.equal(buildPageNotLoadedMessage(5, [1, 2, 3], "en-IN"), "Page 5 wasn't loaded. You picked pages 1-3.");
+
+  // 5. Real /api/chat route tests with mocked Sarvam 105B
+  const { POST } = await import("../app/api/chat/route.ts");
+  const { saveGlobalOcrCacheAsync } = await import("../lib/session-store.ts");
+  const chapterHash = "9".repeat(64);
+  await saveGlobalOcrCacheAsync(
+    structureVisionOutput({
+      imageHash: chapterHash,
+      fileName: "three-pages.pdf",
+      sourceType: "pdf",
+      rawOcrText: joinedVision,
+      latencyMs: 0,
+      visionStatus: "ok",
+    })
+  );
+
+  const prevFetch = globalThis.fetch;
+  const prevKey = process.env.SARVAM_API_KEY;
+  const prevPass = process.env.DEMO_PASSCODE;
+  const prevSite = process.env.NEXT_PUBLIC_SITE_URL;
+  process.env.SARVAM_API_KEY = "test-secret-pdf-pages";
+  process.env.DEMO_PASSCODE = "";
+  process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+
+  let providerCalls = 0;
+  let capturedPromptPayload = "";
+
+  const parseSse = async (res) => {
+    const raw = await res.text();
+    const tokens = [];
+    let donePayload = null;
+    for (const block of raw.split("\n\n")) {
+      const ev = block.match(/^event:\s*(.+)$/m)?.[1]?.trim();
+      const dataStr = block.match(/^data:\s*(.+)$/m)?.[1]?.trim();
+      if (!ev || !dataStr) continue;
+      const data = JSON.parse(dataStr);
+      if (ev === "token" && data.text) tokens.push(data.text);
+      if (ev === "done") donePayload = data;
+    }
+    return { streamed: tokens.join(""), donePayload };
+  };
+
+  try {
+    globalThis.fetch = async (url, init) => {
+      const u = String(url);
+      if (u.includes("chat/completions")) {
+        providerCalls += 1;
+        capturedPromptPayload = String(init?.body || "");
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              const enc = new TextEncoder();
+              for (const text of [
+                "Page 2 describes the silver river bridge built in 1920. ",
+                "The page doesn't say this. Ask me something about this page.",
+              ]) {
+                controller.enqueue(
+                  enc.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`)
+                );
+              }
+              controller.enqueue(enc.encode("data: [DONE]\n\n"));
+              controller.close();
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "text/event-stream" } }
+        );
+      }
+      throw new Error(`Unexpected fetch: ${u}`);
+    };
+
+    // Ask about page 2 -> prompt scoped to [p.2], no page 3 text, no refusal line in output
+    const p2Res = await POST(
+      new Request("http://localhost:3000/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "http://localhost:3000",
+          "x-forwarded-for": "198.51.100.22",
+        },
+        body: JSON.stringify({
+          activeSourceHash: chapterHash,
+          guideMode: "book",
+          outputLanguageId: "en-IN",
+          userMessage: "What is the PDF content present on page 2?",
+        }),
+      })
+    );
+    assert.equal(p2Res.status, 200);
+    const p2Out = await parseSse(p2Res);
+    assert.equal(providerCalls, 1);
+    assert.ok(capturedPromptPayload.includes("Silver river bridge built in 1920."));
+    assert.ok(capturedPromptPayload.includes("PAGE FOCUS RULE: Answer only from the text under [p.2]"));
+    assert.ok(!capturedPromptPayload.includes("Bamboo lantern festival"));
+    assert.ok(!p2Out.streamed.toLowerCase().includes("doesn't say this"));
+    assert.ok(!p2Out.donePayload.replyText.toLowerCase().includes("doesn't say this"));
+    assert.ok(!p2Out.donePayload.replyText.toLowerCase().includes("lantern"));
+    assert.equal(p2Out.donePayload.offPageRefusal, false);
+
+    // Ask about page 5 -> 0 provider calls, localized "wasn't loaded" message
+    const p5Res = await POST(
+      new Request("http://localhost:3000/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "http://localhost:3000",
+          "x-forwarded-for": "198.51.100.23",
+        },
+        body: JSON.stringify({
+          activeSourceHash: chapterHash,
+          guideMode: "book",
+          outputLanguageId: "en-IN",
+          userMessage: "What is on page 5?",
+        }),
+      })
+    );
+    assert.equal(p5Res.status, 200);
+    const p5Out = await parseSse(p5Res);
+    assert.equal(providerCalls, 1, "Page 5 not loaded must make zero LLM calls");
+    assert.equal(p5Out.donePayload.replyText, "Page 5 wasn't loaded. You picked pages 1-3.");
+    assert.equal(p5Out.streamed, "Page 5 wasn't loaded. You picked pages 1-3.");
+    assert.equal(p5Out.donePayload.offPageRefusal, false);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = prevKey;
+    if (prevPass === undefined) delete process.env.DEMO_PASSCODE;
+    else process.env.DEMO_PASSCODE = prevPass;
+    if (prevSite === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = prevSite;
+  }
+});
+
 

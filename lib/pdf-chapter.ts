@@ -174,6 +174,182 @@ export function jumpToPageMarkerLine(ocrText: string, pageNumber: number): numbe
   return lines.findIndex((line) => line.trim() === marker || line.includes(marker));
 }
 
+const INDIC_DIGIT_ZERO_CODES = [
+  0x0966, // Devanagari
+  0x09e6, // Bengali
+  0x0a66, // Gurmukhi
+  0x0ae6, // Gujarati
+  0x0b66, // Odia
+  0x0be6, // Tamil
+  0x0c66, // Telugu
+  0x0ce6, // Kannada
+  0x0d66, // Malayalam
+];
+
+function normalizeIndicDigits(raw: string): string {
+  let out = "";
+  for (const ch of raw) {
+    const code = ch.codePointAt(0) ?? 0;
+    let mapped: string | null = null;
+    for (const zero of INDIC_DIGIT_ZERO_CODES) {
+      if (code >= zero && code <= zero + 9) {
+        mapped = String(code - zero);
+        break;
+      }
+    }
+    out += mapped ?? ch;
+  }
+  return out;
+}
+
+/**
+ * Extracts all unique `[p.N]` page markers present in a source's OCR/chapter text.
+ */
+export function extractLoadedPageNumbers(ocrText?: string | null): number[] {
+  if (!ocrText) return [];
+  const nums = new Set<number>();
+  for (const m of ocrText.matchAll(/^\[p\.(\d{1,4})\]\s*$/gim)) {
+    const n = Number(m[1]);
+    if (Number.isInteger(n) && n >= 1) nums.add(n);
+  }
+  return [...nums].sort((a, b) => a - b);
+}
+
+/**
+ * Returns ONLY the `[p.N]` section (header + text up to the next `[p.M]` marker),
+ * or null if page N is not present.
+ */
+export function extractPageSection(ocrText: string, pageNumber: number): string | null {
+  if (!ocrText || !Number.isInteger(pageNumber) || pageNumber < 1) return null;
+  const lines = ocrText.split(/\r?\n/);
+  let startIdx = -1;
+  let endIdx = lines.length;
+
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].trim().match(/^\[p\.(\d{1,4})\]$/i);
+    if (!m) continue;
+    const num = Number(m[1]);
+    if (startIdx < 0 && num === pageNumber) {
+      startIdx = i;
+    } else if (startIdx >= 0) {
+      endIdx = i;
+      break;
+    }
+  }
+  if (startIdx < 0) return null;
+  return lines.slice(startIdx, endIdx).join("\n").trim();
+}
+
+const ENGLISH_PAGE_ORDINALS: Record<string, number> = {
+  first: 1,
+  "1st": 1,
+  one: 1,
+  second: 2,
+  "2nd": 2,
+  two: 2,
+  third: 3,
+  "3rd": 3,
+  three: 3,
+  fourth: 4,
+  "4th": 4,
+  four: 4,
+  fifth: 5,
+  "5th": 5,
+  five: 5,
+  sixth: 6,
+  "6th": 6,
+  six: 6,
+  seventh: 7,
+  "7th": 7,
+  seven: 7,
+  eighth: 8,
+  "8th": 8,
+  eight: 8,
+  ninth: 9,
+  "9th": 9,
+  nine: 9,
+  tenth: 10,
+  "10th": 10,
+  ten: 10,
+};
+
+/**
+ * Detects an explicit single-page reference inside a user question across
+ * English, Hinglish, Hindi, and supported Indic languages.
+ */
+export function detectRequestedPageNumber(question: string): number | null {
+  const norm = normalizeIndicDigits(question || "").trim();
+  if (!norm) return null;
+
+  const parsePos = (s?: string): number | null => {
+    if (!s) return null;
+    const n = Number(s);
+    return Number.isInteger(n) && n >= 1 && n <= 9999 ? n : null;
+  };
+
+  // Explicit bracket/shorthand: [p.2], p.2, p. 2, p2, pg 2, pg. 2
+  const shortMatch = norm.match(/(?:\[|\(|^|\s)(?:p\.?\s*|pg\.?\s*)(\d{1,4})(?:\]|\)|$|\s|[?,.;:!])/i);
+  if (shortMatch) return parsePos(shortMatch[1]);
+
+  // "page 2" / localized word + number across supported languages
+  const wordNumMatch = norm.match(
+    /(?:page|pej|panna|pana|prustha|prishtha|పేజీ|పేజి|పుట|பக்கம்|ಪುಟ|പേജ്|পৃষ্ঠা|পাতা|પેજ|પાનું|ਪੰਨਾ|ପୃଷ୍ଠା|पेज|पृष्ठ|पन्ना|पान)\s*(?:no\.?|number|num|#)?\s*(\d{1,4})(?!\d)/i
+  );
+  if (wordNumMatch) return parsePos(wordNumMatch[1]);
+
+  // Number before word: "2nd page", "2nd p.", "2 పేజీ"
+  const numWordMatch = norm.match(
+    /\b(\d{1,4})(?:st|nd|rd|th)?\s+(?:page|పేజీ|పేజి|పుట|பக்கம்|ಪುಟ|പേജ്|পৃষ্ঠা|পাতা|પેજ|પાનું|ਪੰਨਾ|ପୃଷ୍ଠା|पेज|पृष्ठ|पन्ना|पान)\b/i
+  );
+  if (numWordMatch) return parsePos(numWordMatch[1]);
+
+  // English ordinals & number words: "second page", "page two"
+  const ordBefore = norm.match(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|1st|2nd|3rd|4th|5th|6th|7th|8th|9th|10th)\s+page\b/i);
+  if (ordBefore) return ENGLISH_PAGE_ORDINALS[ordBefore[1].toLowerCase()] ?? null;
+
+  const ordAfter = norm.match(/\bpage\s+(one|two|three|four|five|six|seven|eight|nine|ten)\b/i);
+  if (ordAfter) return ENGLISH_PAGE_ORDINALS[ordAfter[1].toLowerCase()] ?? null;
+
+  // Hindi/Hinglish common ordinals
+  if (/(?:दूसरा|दूसर[ेी]|dusra|doosra)\s*(?:पेज|पृष्ठ|पन्ना|page)/i.test(norm)) return 2;
+  if (/(?:पहला|पहल[ेी]|pehla)\s*(?:पेज|पृष्ठ|पन्ना|page)/i.test(norm)) return 1;
+  if (/(?:तीसरा|तीसर[ेी]|teesra)\s*(?:पेज|पृष्ठ|पन्ना|page)/i.test(norm)) return 3;
+
+  return null;
+}
+
+const PAGE_NOT_LOADED_TEMPLATES: Record<string, (n: number, range: string) => string> = {
+  "en-IN": (n, range) => `Page ${n} wasn't loaded. You picked pages ${range}.`,
+  hinglish: (n, range) => `Page ${n} load nahi hua hai. Aapne pages ${range} chune hain.`,
+  "hi-IN": (n, range) => `पेज ${n} लोड नहीं हुआ है। आपने पेज ${range} चुने हैं।`,
+  "te-IN": (n, range) => `పేజీ ${n} లోడ్ కాలేదు. మీరు ఎంచుకున్న పేజీలు ${range}.`,
+  tenglish: (n, range) => `Page ${n} load kaaledu. Meeru ${range} pick chesaru.`,
+  "ta-IN": (n, range) => `பக்கம் ${n} ஏற்றப்படவில்லை. நீங்கள் தேர்ந்தெடுத்த பக்கங்கள் ${range}.`,
+  "kn-IN": (n, range) => `ಪುಟ ${n} ಲೋಡ್ ಆಗಿಲ್ಲ. ನೀವು ಆಯ್ಕೆ ಮಾಡಿದ ಪುಟಗಳು ${range}.`,
+  "ml-IN": (n, range) => `പേജ് ${n} ലോഡ് ചെയ്തിട്ടില്ല. നിങ്ങൾ തിരഞ്ഞെടുത്ത പേജുകൾ ${range}.`,
+  "bn-IN": (n, range) => `পৃষ্ঠা ${n} লোড করা হয়নি। আপনি ${range} নির্বাচন করেছেন।`,
+  "mr-IN": (n, range) => `पृष्ठ ${n} लोड झालेले नाही. तुम्ही ${range} निवडली आहेत.`,
+  "gu-IN": (n, range) => `પેજ ${n} લોડ થયું નથી. તમે ${range} પસંદ કર્યા છે.`,
+  "pa-IN": (n, range) => `ਪੰਨਾ ${n} ਲੋਡ ਨਹੀਂ ਹੋਇਆ ਹੈ। ਤੁਸੀਂ ${range} ਚੁਣੇ ਹਨ।`,
+  "od-IN": (n, range) => `ପୃଷ୍ଠା ${n} ଲୋଡ୍ ହୋଇନାହିଁ। ଆପଣ ${range} ବାଛିଛନ୍ତି।`,
+};
+
+export function buildPageNotLoadedMessage(
+  requestedPage: number,
+  loadedPages: number[],
+  languageId?: string
+): string {
+  const sorted = [...new Set(loadedPages)].sort((a, b) => a - b);
+  const rangeText =
+    sorted.length === 0
+      ? "none"
+      : sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1) && sorted.length > 1
+        ? `${sorted[0]}-${sorted[sorted.length - 1]}`
+        : sorted.join(", ");
+  const fn = (languageId && PAGE_NOT_LOADED_TEMPLATES[languageId]) || PAGE_NOT_LOADED_TEMPLATES["en-IN"];
+  return fn(requestedPage, rangeText);
+}
+
 /**
  * Parses a human page range input like "1-8" or "1-3, 5, 7-9".
  * Rejects invalid tokens, out-of-bounds pages, and selections over MAX_CHAPTER_PAGES.

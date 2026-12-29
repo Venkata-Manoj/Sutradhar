@@ -1306,9 +1306,9 @@ export function OmniComposer() {
       return;
     }
 
-    // In Book Page mode, open the lazy PDF chapter picker without clearing the current source yet
+    // Always open the lazy PDF chapter picker (in Book and Plaque modes) without clearing the current source yet
     const isPdf = raw.type === "application/pdf" || /\.pdf$/i.test(raw.name);
-    if (isPdf && guideMode === "book") {
+    if (isPdf) {
       setPendingPdfFile(raw);
       setPdfPickerOpen(true);
       return;

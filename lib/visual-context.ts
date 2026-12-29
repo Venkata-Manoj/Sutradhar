@@ -1,6 +1,7 @@
 import type { VisionStatus, VisualContext } from "./types.ts";
 import {
   ALL_OFF_PAGE_PREFIXES,
+  UI_STRINGS_BY_LANG,
   buildLocalizedOffPageRefusal,
   matchOffPageRefusalPrefix,
 } from "./ui-strings.ts";
@@ -239,9 +240,43 @@ export function classifyStreamRefusalBuffer(
   return "supported";
 }
 
+const ALL_ASK_ABOUT_PAGE_LINES: string[] = Object.values(UI_STRINGS_BY_LANG).map(
+  (s) => s.askAboutPage
+);
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Removes any trailing localized off-page refusal line (and optional follow-up
+ * "Ask me something about this page." line) when preceded by a real answer.
+ * Does NOT strip refusal-only replies.
+ */
+export function stripTrailingLocalizedRefusal(text: string): string {
+  const trimmed = (text || "").trim();
+  if (!trimmed) return "";
+  if (matchOffPageRefusalPrefix(trimmed) !== null) return trimmed;
+
+  const prefixAlt = ALL_OFF_PAGE_PREFIXES.map(escapeRegExp).join("|");
+  const askAlt = ALL_ASK_ABOUT_PAGE_LINES.map(escapeRegExp).join("|");
+  const trailingRe = new RegExp(
+    `(?:\\s|\\n)+(?:${prefixAlt})(?:\\s+(?:${askAlt}))?\\s*$`,
+    "i"
+  );
+  let out = trimmed;
+  while (trailingRe.test(out)) {
+    const next = out.replace(trailingRe, "").trim();
+    if (!next) break;
+    out = next;
+  }
+  return out;
+}
+
 /**
  * Ensures any answer that begins with a localized off-page refusal ends strictly
  * at the localized refusal line + "Ask me something about this page." with zero outside facts.
+ * If a real answer is followed by a trailing refusal line, removes the refusal and keeps the answer.
  */
 export function clampToLocalizedRefusal(
   text: string,
@@ -252,7 +287,8 @@ export function clampToLocalizedRefusal(
   if (matchOffPageRefusalPrefix(trimmed) !== null) {
     return { text: buildLocalizedOffPageRefusal(languageId), refused: true };
   }
-  return { text: trimmed, refused: false };
+  const stripped = stripTrailingLocalizedRefusal(trimmed);
+  return { text: stripped, refused: false };
 }
 
 /**
