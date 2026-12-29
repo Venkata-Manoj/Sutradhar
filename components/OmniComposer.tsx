@@ -350,6 +350,7 @@ export function OmniComposer() {
   const requestAbortRef = useRef<AbortController | null>(null);
   const evalAbortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
+  const sourceRevRef = useRef(0);
   const lastPreviewUrlRef = useRef<string | null>(null);
   const lastProcessedFileHashRef = useRef<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -503,6 +504,7 @@ export function OmniComposer() {
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [changePageOpen, setChangePageOpen] = useState(false);
   const [listenLinkOpen, setListenLinkOpen] = useState(false);
+  const [isReplacingSource, setIsReplacingSource] = useState(false);
   const [pastingSource, setPastingSource] = useState(false);
   const [chapterProgress, setChapterProgress] = useState<string | null>(null);
   const [chapterMeta, setChapterMeta] = useState<{
@@ -1109,6 +1111,31 @@ export function OmniComposer() {
     }
   }
 
+  function invalidateInFlightForNewSource(): number {
+    sourceRevRef.current += 1;
+    requestSeqRef.current += 1;
+    requestAbortRef.current?.abort();
+    evalAbortRef.current?.abort();
+    audioControllerRef.current?.cancel("cancelled");
+    setStreamingText("");
+    setActiveMeta(null);
+    setLastEval(null);
+    setTtsFirstAudioMs(null);
+    setTtsError(null);
+    setReadingBuddyOpen(false);
+    setPageTalkOpen(false);
+    setPageTalkTurns([]);
+    setPageTalkError(null);
+    setActiveReceipt(null);
+    setTeachBackOpen(false);
+    setFamilyCardOpen(false);
+    setCompareResults([]);
+    setQuizQuestions([]);
+    setQuizError(null);
+    setHighlightedLineIndex(null);
+    return sourceRevRef.current;
+  }
+
   function clearFile() {
     setSelectedFile(null);
     setFileHash(null);
@@ -1191,7 +1218,7 @@ export function OmniComposer() {
       return;
     }
 
-    // In Book Page mode, open the lazy PDF chapter picker so users choose up to 10 pages
+    // In Book Page mode, open the lazy PDF chapter picker without clearing the current source yet
     const isPdf = raw.type === "application/pdf" || /\.pdf$/i.test(raw.name);
     if (isPdf && guideMode === "book") {
       setPendingPdfFile(raw);
@@ -1199,60 +1226,65 @@ export function OmniComposer() {
       return;
     }
 
-    const processed = await compressImageIfNeeded(raw, userSettings.dataSaver);
-    const hash = await computeFileHash(processed);
+    const myRev = invalidateInFlightForNewSource();
+    setIsReplacingSource(true);
+    try {
+      const processed = await compressImageIfNeeded(raw, userSettings.dataSaver);
+      const hash = await computeFileHash(processed);
+      if (myRev !== sourceRevRef.current) return;
 
-    if (lastPreviewUrlRef.current) {
-      URL.revokeObjectURL(lastPreviewUrlRef.current);
-      lastPreviewUrlRef.current = null;
-    }
+      if (lastPreviewUrlRef.current) {
+        URL.revokeObjectURL(lastPreviewUrlRef.current);
+        lastPreviewUrlRef.current = null;
+      }
 
-    setSelectedFile(processed);
-    setFileHash(hash);
-    setActiveSampleId(null);
-    setSourceResetKey(`file_${hash}_${Date.now()}`);
-    setHighlightedLineIndex(null);
-    setCompareResults([]);
-    setQuizQuestions([]);
-    setQuizError(null);
-    setChapterMeta(null);
-    setCanRetry(false);
+      lastProcessedFileHashRef.current = null;
+      setSelectedFile(processed);
+      setFileHash(hash);
+      setActiveSampleId(null);
+      setSourceResetKey(`file_${hash}_${Date.now()}`);
+      setChapterMeta(null);
+      setFailedChapterPages([]);
+      setCanRetry(false);
 
-    if (processed.type.startsWith("image/")) {
-      const url = URL.createObjectURL(processed);
-      lastPreviewUrlRef.current = url;
-      setFilePreviewUrl(url);
-    } else {
-      setFilePreviewUrl(null);
-    }
+      if (processed.type.startsWith("image/")) {
+        const url = URL.createObjectURL(processed);
+        lastPreviewUrlRef.current = url;
+        setFilePreviewUrl(url);
+      } else {
+        setFilePreviewUrl(null);
+      }
 
-    if (messages.length > 0) {
-      const pMeta = PERSONAS_BY_ID[selectedPersona];
-      const thumb = processed.type.startsWith("image/") ? lastPreviewUrlRef.current : null;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `div_${Date.now()}`,
-          interactionId: `div_${Date.now()}`,
-          role: "divider",
-          text: processed.name,
-          sourceTitle: processed.name,
-          sourceThumbUrl: thumb,
-          sourceId: hash,
-          personaId: pMeta.id,
-          personaLabel: pMeta.displayName,
-          personaVersion: pMeta.version,
-          languageId: outputLanguageId,
-          languageLabel: getOutputLanguage(outputLanguageId).label,
-          theme: pMeta.theme,
-        },
-      ]);
-    }
+      if (messages.length > 0) {
+        const pMeta = PERSONAS_BY_ID[selectedPersona];
+        const thumb = processed.type.startsWith("image/") ? lastPreviewUrlRef.current : null;
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `div_${Date.now()}`,
+            interactionId: `div_${Date.now()}`,
+            role: "divider",
+            text: processed.name,
+            sourceTitle: processed.name,
+            sourceThumbUrl: thumb,
+            sourceId: hash,
+            personaId: pMeta.id,
+            personaLabel: pMeta.displayName,
+            personaVersion: pMeta.version,
+            languageId: outputLanguageId,
+            languageLabel: getOutputLanguage(outputLanguageId).label,
+            theme: pMeta.theme,
+          },
+        ]);
+      }
 
-    if (processed.size < raw.size) {
-      setWarning(
-        `Optimized image from ${(raw.size / 1024).toFixed(0)} KB to ${(processed.size / 1024).toFixed(0)} KB before Vision upload.`
-      );
+      if (processed.size < raw.size) {
+        setWarning(
+          `Optimized image from ${(raw.size / 1024).toFixed(0)} KB to ${(processed.size / 1024).toFixed(0)} KB before Vision upload.`
+        );
+      }
+    } finally {
+      if (myRev === sourceRevRef.current) setIsReplacingSource(false);
     }
   }
 
@@ -1286,7 +1318,7 @@ export function OmniComposer() {
 
     const prevTitle = visualContext?.fileName || "your last page";
     const hadOpenQuiz = quizQuestions.length > 0 || quizLoading || Boolean(quizError);
-    audioControllerRef.current?.cancel("cancelled");
+    invalidateInFlightForNewSource();
     clearFile();
     setError(null);
     setWarning(null);
@@ -1592,6 +1624,11 @@ export function OmniComposer() {
       return;
     }
 
+    if (isReplacingSource) {
+      setWarning("Still replacing your page. Wait a moment before asking.");
+      return;
+    }
+    const mySourceRev = sourceRevRef.current;
     // Cancel any previous in-flight request or obsolete audio playback
     const seq = ++requestSeqRef.current;
     requestAbortRef.current?.abort();
@@ -1756,7 +1793,7 @@ export function OmniComposer() {
           throw new Error("Enter the demo access passcode to continue.");
         }
         const ingestJson = (await ingestRes.json()) as IngestResponse & { error?: string };
-        if (seq !== requestSeqRef.current) return;
+        if (seq !== requestSeqRef.current || mySourceRev !== sourceRevRef.current) return;
         if (!ingestRes.ok) {
           throw new Error(ingestJson.error || "Image ingestion failed.");
         }
@@ -1822,7 +1859,7 @@ export function OmniComposer() {
         signal: controller.signal,
       });
 
-      if (seq !== requestSeqRef.current) return;
+      if (seq !== requestSeqRef.current || mySourceRev !== sourceRevRef.current) return;
       if (chatRes.status === 401) {
         setNeedsUnlock(true);
         throw new Error("Enter the demo access passcode to continue.");
@@ -2642,6 +2679,7 @@ export function OmniComposer() {
   }) {
     const targetHash = options?.hash ?? visualContext?.imageHash ?? null;
     const targetLang = options?.languageId ?? outputLanguageId;
+    const myQuizRev = sourceRevRef.current;
     setActiveTab("practice");
     lastQuizOptionsRef.current = options;
     lastQuizWasRetryRef.current = Boolean(options?.focusLines?.length);
@@ -2697,13 +2735,15 @@ export function OmniComposer() {
         throw new Error("Enter the demo access passcode to run a quiz.");
       }
       const data = (await res.json()) as { questions?: QuizQuestionItem[]; error?: string };
+      if (myQuizRev !== sourceRevRef.current) return;
       if (!res.ok) throw new Error(data.error || "Could not generate quiz.");
       setError(null);
       setQuizQuestions(data.questions || []);
     } catch (err) {
+      if (myQuizRev !== sourceRevRef.current) return;
       setQuizError(err instanceof Error ? err.message : "Could not generate quiz.");
     } finally {
-      setQuizLoading(false);
+      if (myQuizRev === sourceRevRef.current) setQuizLoading(false);
     }
   }
 
@@ -3130,8 +3170,10 @@ export function OmniComposer() {
 
   async function handlePasteTextSubmit(text: string, title: string) {
     setPastingSource(true);
+    setIsReplacingSource(true);
     setError(null);
     setWarning(null);
+    const myRev = invalidateInFlightForNewSource();
     try {
       const res = await fetch("/api/ingest", {
         method: "POST",
@@ -3145,6 +3187,7 @@ export function OmniComposer() {
         }),
       });
       const json = (await res.json()) as IngestResponse & { error?: string };
+      if (myRev !== sourceRevRef.current) return;
       if (!res.ok) throw new Error(json.error || "Could not load pasted text.");
 
       persistSessionId(json.sessionId);
@@ -3153,9 +3196,6 @@ export function OmniComposer() {
       setActiveSampleId(null);
       setChapterMeta(null);
       setFailedChapterPages([]);
-      setQuizQuestions([]);
-      setQuizError(null);
-      setActiveReceipt(null);
       setSourceResetKey(`paste_${json.imageHash}_${Date.now()}`);
       lastProcessedFileHashRef.current = json.imageHash;
       setPasteModalOpen(false);
@@ -3164,9 +3204,12 @@ export function OmniComposer() {
         setWarning("Instruction-like text was detected and fenced as untrusted data.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load pasted text.");
+      if (myRev === sourceRevRef.current) {
+        setError(err instanceof Error ? err.message : "Could not load pasted text.");
+      }
     } finally {
       setPastingSource(false);
+      if (myRev === sourceRevRef.current) setIsReplacingSource(false);
     }
   }
 
@@ -3216,14 +3259,13 @@ export function OmniComposer() {
     const saveJson = (await saveRes.json()) as IngestResponse & { error?: string };
     if (!saveRes.ok) throw new Error(saveJson.error || "Could not save chapter.");
 
+    // Atomically drop any previous photo/file/thumbnail/refs so PDF Ask never re-uploads it
+    invalidateInFlightForNewSource();
+    clearFile();
     persistSessionId(saveJson.sessionId);
     setVisualContext(saveJson.visualContext);
     setActiveSampleId(null);
     setSourceResetKey(`chapter_${saveJson.imageHash}_${Date.now()}`);
-    setHighlightedLineIndex(null);
-    setCompareResults([]);
-    setQuizQuestions([]);
-    setQuizError(null);
     setChapterMeta({ pageRange: built.pageRange, pageNumbers: nums, fileName });
     setExplainPageNum(nums[0] || 1);
     setFailedChapterPages(failedList);
@@ -3280,6 +3322,7 @@ export function OmniComposer() {
     setWarning(null);
     setNotice(null);
     setFailedChapterPages([]);
+    setIsReplacingSource(true);
     setStage("ingesting");
     setApiStatus("ingesting");
     const collected: Array<{ pageNumber: number; text: string }> = [];
@@ -3338,6 +3381,7 @@ export function OmniComposer() {
       setApiStatus("error");
     } finally {
       setChapterProgress(null);
+      setIsReplacingSource(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
       if (cameraInputRef.current) cameraInputRef.current.value = "";
     }
@@ -5201,7 +5245,7 @@ export function OmniComposer() {
                   </button>
                   <button
                     type="submit"
-                    disabled={isBusy || comparing}
+                    disabled={isBusy || comparing || isReplacingSource}
                     className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-medium text-[#fcfcfc] transition-opacity duration-150 hover:opacity-92 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:flex-initial"
                     style={{ backgroundColor: activeTheme.accentColor }}
                   >

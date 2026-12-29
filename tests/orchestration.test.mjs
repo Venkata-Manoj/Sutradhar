@@ -3085,4 +3085,24 @@ test("RB2-RB4: Reading Buddy pre-quiz panel, step diagnostics, TracePanel status
   assert.ok(trace.includes("Voice Agents (Reading Buddy"));
 });
 
+test("F01 & F02: hero deep links enhance after ready and source transitions clear old file atomically with sourceRevRef", async () => {
+  const { readFileSync } = await import("node:fs");
+  const hero = readFileSync("components/HeroLauncher.tsx", "utf8");
+  assert.ok(hero.includes("/?sample=sample-premchand&persona=simple_explainer&lang=en-IN"));
+  assert.ok(hero.includes("/?sample=sample-panchatantra&persona=storyteller&lang=en-IN"));
+  assert.ok(hero.includes("/?sample=sample-tagore&persona=expert_guide&lang=en-IN"));
+  assert.ok(hero.includes("isModifiedClick"));
+
+  const composer = readFileSync("components/OmniComposer.tsx", "utf8").replace(/\r\n/g, "\n");
+  assert.ok(composer.includes("invalidateInFlightForNewSource"));
+  assert.ok(composer.includes("mySourceRev !== sourceRevRef.current"));
+  assert.ok(composer.includes("myQuizRev !== sourceRevRef.current"));
+  assert.ok(composer.includes("isReplacingSource"));
+  // finalizeChapter must clear selectedFile/thumbnail/refs when committing a PDF chapter
+  const finIdx = composer.indexOf("async function finalizeChapter");
+  const finSlice = composer.slice(finIdx, finIdx + 2400);
+  assert.ok(finSlice.includes("invalidateInFlightForNewSource();"));
+  assert.ok(finSlice.includes("clearFile();"));
+});
+
 
