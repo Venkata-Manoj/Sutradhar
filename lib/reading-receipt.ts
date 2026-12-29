@@ -1,3 +1,5 @@
+export const NO_VERIFIED_LINE_LABEL = "No verified line";
+
 export interface ReceiptGotItItem {
   question: string;
   answer: string;
@@ -102,10 +104,11 @@ export function buildReadingReceipt(params: {
     const chosenAnswer = typeof pickedIdx === "number" ? q.options[pickedIdx] || "" : "";
 
     if (pickedIdx === q.correctIndex) {
+      // Strictly validate quote against pageText — NEVER fall back to unverified raw sourceLine.
       const verifiedGotLine =
         findExactPageLine(q.sourceLine, params.pageText) ||
         findOptionLineOnPage(correctAnswer, params.pageText) ||
-        q.sourceLine.replace(/^\[p\.?\s*\d+\]\s*/i, "").trim();
+        undefined;
       gotIt.push({
         question: q.question,
         answer: correctAnswer,
@@ -115,10 +118,11 @@ export function buildReadingReceipt(params: {
       continue;
     }
 
+    // Strictly validate quote against pageText — NEVER fall back to unverified raw sourceLine.
     const verifiedCorrectLine =
       findExactPageLine(q.sourceLine, params.pageText) ||
       findOptionLineOnPage(correctAnswer, params.pageText) ||
-      q.sourceLine.replace(/^\[p\.?\s*\d+\]\s*/i, "").trim();
+      "";
 
     const chosenLine = chosenAnswer ? findOptionLineOnPage(chosenAnswer, params.pageText) : null;
     if (

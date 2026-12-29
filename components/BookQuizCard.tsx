@@ -55,8 +55,19 @@ export function BookQuizCard({
   }, [loading]);
 
   const total = questions.length;
+  const allQuestionsValid =
+    total > 0 &&
+    questions.every(
+      (q) =>
+        Boolean(q.question?.trim()) &&
+        Array.isArray(q.options) &&
+        q.options.length >= 2 &&
+        Number.isInteger(q.correctIndex) &&
+        q.correctIndex >= 0 &&
+        q.correctIndex < q.options.length
+    );
   const answeredCount = Object.keys(selected).length;
-  const score = submitted ? gradeQuizAnswers(questions, selected).score : 0;
+  const score = submitted && allQuestionsValid ? gradeQuizAnswers(questions, selected).score : 0;
 
   useEffect(() => {
     if (!submitted) {
@@ -83,7 +94,7 @@ export function BookQuizCard({
   function handleCheck(e: React.MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
     e.stopPropagation();
-    if (answeredCount < total || submitted) return;
+    if (!allQuestionsValid || answeredCount < total || submitted) return;
     setSubmitted(true);
     const graded = gradeQuizAnswers(questions, selected);
     const wrongQuestions = questions.filter((_, i) => !graded.results[i]);
@@ -216,15 +227,21 @@ export function BookQuizCard({
                         ? `Nice try! Look here: ${q.options[q.correctIndex] || ""}`
                         : `Correct answer: ${q.options[q.correctIndex] || ""}`}
                   </p>
-                  {showCitations && q.sourceLine && (
-                    <button
-                      type="button"
-                      onClick={() => onHighlightSourceLine?.(q.sourceLine)}
-                      title="Highlight this line in What I read"
-                      className="block w-full cursor-pointer rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-left text-[11px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--sarvam-blue)] hover:text-[var(--ink-primary)]"
-                    >
-                      {q.pageNumber ? `[p.${q.pageNumber}] ` : ""}Source line: &ldquo;{q.sourceLine}&rdquo;
-                    </button>
+                  {showCitations && (
+                    q.sourceLine ? (
+                      <button
+                        type="button"
+                        onClick={() => onHighlightSourceLine?.(q.sourceLine)}
+                        title="Highlight this line in What I read"
+                        className="block w-full cursor-pointer rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-left text-[11px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--sarvam-blue)] hover:text-[var(--ink-primary)]"
+                      >
+                        {q.pageNumber ? `[p.${q.pageNumber}] ` : ""}Source line: &ldquo;{q.sourceLine}&rdquo;
+                      </button>
+                    ) : (
+                      <p className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[11px] text-[var(--ink-muted)]">
+                        No verified line
+                      </p>
+                    )
                   )}
                 </div>
               )}

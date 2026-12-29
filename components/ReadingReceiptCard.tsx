@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { encodeChallengeUrl } from "@/lib/challenge";
-import type { ReadingReceiptSummary } from "@/lib/reading-receipt";
+import { NO_VERIFIED_LINE_LABEL, type ReadingReceiptSummary } from "@/lib/reading-receipt";
 import type { QuizQuestionItem } from "./BookQuizCard";
 import { VolumeIcon } from "./Icons";
 
@@ -341,12 +341,16 @@ export function ReadingReceiptCard({
                   Right answer: <span className="font-semibold">{m.correctAnswer}</span>
                   {m.chosenAnswer ? ` (you picked: ${m.chosenAnswer})` : ""}
                 </p>
-                {m.pageLine && (
+                {m.pageLine ? (
                   <TranslatableQuote
                     text={m.pageLine}
                     pageNumber={m.pageNumber}
                     outputLanguageId={outputLanguageId}
                   />
+                ) : (
+                  <p className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1.5 text-[11px] text-[var(--ink-muted)]">
+                    {NO_VERIFIED_LINE_LABEL}
+                  </p>
                 )}
               </div>
             ))}
@@ -374,11 +378,17 @@ export function ReadingReceiptCard({
                     <p className="mb-0.5 text-[10px] font-semibold text-[var(--leaf-text)]">
                       Actually answers this ({m.correctAnswer}):
                     </p>
-                    <TranslatableQuote
-                      text={m.correctLine}
-                      pageNumber={m.pageNumber}
-                      outputLanguageId={outputLanguageId}
-                    />
+                    {m.correctLine ? (
+                      <TranslatableQuote
+                        text={m.correctLine}
+                        pageNumber={m.pageNumber}
+                        outputLanguageId={outputLanguageId}
+                      />
+                    ) : (
+                      <p className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1.5 text-[11px] text-[var(--ink-muted)]">
+                        {NO_VERIFIED_LINE_LABEL}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <p className="mb-0.5 text-[10px] font-semibold text-[var(--kumkum-text)]">

@@ -3681,4 +3681,102 @@ test("F11: PDF line reconstruction preserves Devanagari matras, flags broken/sca
   assert.ok(!closeSlice.includes("invalidateInFlightForNewSource"));
 });
 
+test("F15: quiz validates exact count, unique options, integer index, real page quotes, removes fake receipt fallbacks, and aborts on close", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { validateQuizQuestions } = await import("../lib/quiz-source.ts");
+  const { buildReadingReceipt, NO_VERIFIED_LINE_LABEL } = await import("../lib/reading-receipt.ts");
+
+  const libraryText =
+    "[p.1]\nThe village library opens every Saturday at 4 pm.\n[p.2]\nReaders return borrowed books before closing time.";
+
+  const valid3 = [
+    {
+      question: "When does the library open?",
+      options: ["Every Saturday at 4 pm", "Every Monday at 9 am", "Every Sunday at noon"],
+      correctIndex: 0,
+      pageNumber: 1,
+      sourceLine: "The village library opens every Saturday at 4 pm.",
+    },
+    {
+      question: "What do readers return?",
+      options: ["Borrowed books", "Fresh apples", "Paint brushes"],
+      correctIndex: 0,
+      pageNumber: 2,
+      sourceLine: "Readers return borrowed books before closing time.",
+    },
+    {
+      question: "When are books returned?",
+      options: ["Before closing time", "Next year", "At midnight"],
+      correctIndex: 0,
+      pageNumber: 2,
+      sourceLine: "Readers return borrowed books before closing time.",
+    },
+  ];
+
+  // 1. Exact 3 valid passes; 2 when 3 requested fails; 5 requested requires 5
+  assert.equal(
+    validateQuizQuestions({ rawQuestions: valid3, targetCount: 3, sourceText: libraryText, isChapter: true }).valid,
+    true
+  );
+  assert.equal(
+    validateQuizQuestions({ rawQuestions: valid3.slice(0, 2), targetCount: 3, sourceText: libraryText, isChapter: true }).valid,
+    false
+  );
+  assert.equal(
+    validateQuizQuestions({ rawQuestions: valid3, targetCount: 5, sourceText: libraryText, isChapter: true }).valid,
+    false
+  );
+
+  // 2. Rejects duplicate options, float index, out-of-range page, and fake apples quote
+  const dupOpts = [{ ...valid3[0], options: ["Same", "same", "Other"] }, valid3[1], valid3[2]];
+  assert.equal(validateQuizQuestions({ rawQuestions: dupOpts, targetCount: 3, sourceText: libraryText, isChapter: true }).valid, false);
+  const floatIdx = [{ ...valid3[0], correctIndex: 0.5 }, valid3[1], valid3[2]];
+  assert.equal(validateQuizQuestions({ rawQuestions: floatIdx, targetCount: 3, sourceText: libraryText, isChapter: true }).valid, false);
+  const badPage = [{ ...valid3[0], pageNumber: 9 }, valid3[1], valid3[2]];
+  assert.equal(validateQuizQuestions({ rawQuestions: badPage, targetCount: 3, sourceText: libraryText, isChapter: true }).valid, false);
+  const fakeQuote = [{ ...valid3[0], sourceLine: "The library sells sweet red apples." }, valid3[1], valid3[2]];
+  assert.equal(validateQuizQuestions({ rawQuestions: fakeQuote, targetCount: 3, sourceText: libraryText, isChapter: true }).valid, false);
+
+  // 3. Receipt NEVER falls back to unverified fake apples quote
+  const receipt = buildReadingReceipt({
+    questions: [
+      {
+        question: "What does it sell?",
+        options: ["Sweet red apples", "Oranges", "Bananas"],
+        correctIndex: 0,
+        sourceLine: "The library sells sweet red apples.",
+      },
+      {
+        question: "What did you miss?",
+        options: ["Grapes", "Melons", "Peaches"],
+        correctIndex: 0,
+        sourceLine: "The library gives away sweet red apples.",
+      },
+    ],
+    selected: { 0: 0, 1: 2 },
+    pageText: libraryText,
+  });
+  assert.ok(!String(receipt.gotIt[0].pageLine || "").includes("apples"), "Fake apples quote leaked into gotIt.pageLine!");
+  assert.ok(!String(receipt.missed[0].pageLine || "").includes("apples"), "Fake apples quote leaked into missed.pageLine!");
+  assert.equal(receipt.gotIt[0].pageLine, undefined);
+  assert.equal(receipt.missed[0].pageLine, "");
+  assert.equal(NO_VERIFIED_LINE_LABEL, "No verified line");
+
+  // 4. Route uses validateQuizQuestions and OmniComposer cancels pending quiz on close/source switch
+  const routeSrc = readFileSync("app/api/quiz/route.ts", "utf8");
+  assert.ok(routeSrc.includes("validateQuizQuestions("));
+  assert.ok(routeSrc.includes("ORIGINAL language of the page text"));
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composerSrc.includes("function cancelPendingQuiz()"));
+  assert.ok(composerSrc.includes("quizAbortRef"));
+  assert.ok(composerSrc.includes("quizRetryTimerRef"));
+  assert.ok(composerSrc.includes("quizRequestIdRef"));
+  assert.ok(composerSrc.includes("cancelPendingQuiz();"));
+  const quizCardSrc = readFileSync("components/BookQuizCard.tsx", "utf8");
+  assert.ok(quizCardSrc.includes("allQuestionsValid"));
+  assert.ok(quizCardSrc.includes("No verified line"));
+  const receiptCardSrc = readFileSync("components/ReadingReceiptCard.tsx", "utf8");
+  assert.ok(receiptCardSrc.includes("NO_VERIFIED_LINE_LABEL"));
+});
+
 

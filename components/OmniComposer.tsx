@@ -167,7 +167,7 @@ import {
   REVIEW_DECK_KEY,
   type ReviewCard,
 } from "@/lib/review-deck";
-import { shuffleQuizOptions } from "@/lib/quiz-source";
+import { shuffleQuizOptions, validateQuizQuestions } from "@/lib/quiz-source";
 import {
   applyWordMatchToDeck,
   IDGAH_STARTER_WORDS,
@@ -450,6 +450,10 @@ export function OmniComposer() {
   const [quizError, setQuizError] = useState<string | null>(null);
   const [quizRunId, setQuizRunId] = useState(0);
   const [activeQuizHash, setActiveQuizHash] = useState<string | null>(null);
+  const quizAbortRef = useRef<AbortController | null>(null);
+  const quizRetryTimerRef = useRef<number | null>(null);
+  const quizDeadlineTimerRef = useRef<number | null>(null);
+  const quizRequestIdRef = useRef(0);
   const [activeReceipt, setActiveReceipt] = useState<{
     sourceHash: string;
     sourceTitle: string;
@@ -1079,6 +1083,9 @@ export function OmniComposer() {
       scrollCleanupRef.current?.();
       requestAbortRef.current?.abort();
       evalAbortRef.current?.abort();
+      quizAbortRef.current?.abort();
+      if (quizRetryTimerRef.current !== null) window.clearTimeout(quizRetryTimerRef.current);
+      if (quizDeadlineTimerRef.current !== null) window.clearTimeout(quizDeadlineTimerRef.current);
       controller.dispose();
       if (lastPreviewUrlRef.current) URL.revokeObjectURL(lastPreviewUrlRef.current);
     };
@@ -1161,11 +1168,27 @@ export function OmniComposer() {
     }
   }
 
+  function cancelPendingQuiz() {
+    quizRequestIdRef.current += 1;
+    if (quizRetryTimerRef.current !== null) {
+      window.clearTimeout(quizRetryTimerRef.current);
+      quizRetryTimerRef.current = null;
+    }
+    if (quizDeadlineTimerRef.current !== null) {
+      window.clearTimeout(quizDeadlineTimerRef.current);
+      quizDeadlineTimerRef.current = null;
+    }
+    quizAbortRef.current?.abort();
+    quizAbortRef.current = null;
+    setQuizLoading(false);
+  }
+
   function invalidateInFlightForNewSource(): number {
     sourceRevRef.current += 1;
     requestSeqRef.current += 1;
     requestAbortRef.current?.abort();
     evalAbortRef.current?.abort();
+    cancelPendingQuiz();
     audioControllerRef.current?.cancel("cancelled");
     setStreamingText("");
     setActiveMeta(null);
@@ -2831,6 +2854,23 @@ export function OmniComposer() {
     const targetHash = options?.hash ?? visualContext?.imageHash ?? null;
     const targetLang = options?.languageId ?? outputLanguageId;
     const myQuizRev = sourceRevRef.current;
+    cancelPendingQuiz();
+    const myReqId = quizRequestIdRef.current;
+    const controller = new AbortController();
+    quizAbortRef.current = controller;
+
+    const targetCount = options?.focusLines?.length
+      ? 2
+      : (options?.questionCount ?? userSettings.quizLength) === 5
+        ? 5
+        : 3;
+    const expectedSourceText =
+      options?.savedPageText ||
+      visualContext?.ocrText ||
+      (activeSampleId ? SAMPLE_INPUTS.find((s) => s.id === activeSampleId)?.text : "") ||
+      "";
+    const isChapterQuiz = /\[p\.\d+\]/.test(expectedSourceText);
+
     setActiveTab("practice");
     lastQuizOptionsRef.current = options;
     lastQuizWasRetryRef.current = Boolean(options?.focusLines?.length);
@@ -2849,6 +2889,35 @@ export function OmniComposer() {
       setQuizLoading(false);
       return;
     }
+
+    const isStale = () =>
+      controller.signal.aborted ||
+      myReqId !== quizRequestIdRef.current ||
+      myQuizRev !== sourceRevRef.current;
+
+    const abortableWait = (ms: number) =>
+      new Promise<boolean>((resolve) => {
+        if (isStale()) return resolve(false);
+        const t = window.setTimeout(() => {
+          quizRetryTimerRef.current = null;
+          resolve(!isStale());
+        }, ms);
+        quizRetryTimerRef.current = t;
+        controller.signal.addEventListener(
+          "abort",
+          () => {
+            window.clearTimeout(t);
+            quizRetryTimerRef.current = null;
+            resolve(false);
+          },
+          { once: true }
+        );
+      });
+
+    quizDeadlineTimerRef.current = window.setTimeout(() => {
+      controller.abort();
+    }, 32_000);
+
     setQuizLoading(true);
     try {
       const requestBody = JSON.stringify({
@@ -2856,7 +2925,7 @@ export function OmniComposer() {
         languageId: targetLang,
         activeSourceHash: targetHash ?? undefined,
         sampleId: options?.savedPageText ? undefined : (activeSampleId ?? undefined),
-        questionCount: options?.questionCount ?? userSettings.quizLength,
+        questionCount: targetCount,
         readingLevel: userSettings.kidMode ? "easy" : readingLevel,
         focusLines: options?.focusLines,
         savedPageText: options?.savedPageText,
@@ -2867,34 +2936,67 @@ export function OmniComposer() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: requestBody,
+          signal: controller.signal,
         });
 
       let res: Response;
       try {
         res = await doFetch();
         if (!res.ok && res.status >= 500) {
-          await new Promise((r) => setTimeout(r, 400));
+          const canRetry = await abortableWait(400);
+          if (!canRetry) return;
           res = await doFetch();
         }
       } catch {
-        await new Promise((r) => setTimeout(r, 400));
+        const canRetry = await abortableWait(400);
+        if (!canRetry) return;
         res = await doFetch();
       }
 
+      if (isStale()) return;
       if (res.status === 401) {
         setNeedsUnlock(true);
         throw new Error("Enter the demo access passcode to run a quiz.");
       }
-      const data = (await res.json()) as { questions?: QuizQuestionItem[]; error?: string };
-      if (myQuizRev !== sourceRevRef.current) return;
+      const data = (await res.json()) as {
+        questions?: QuizQuestionItem[];
+        expectedCount?: number;
+        error?: string;
+      };
+      if (isStale()) return;
       if (!res.ok) throw new Error(data.error || "Could not generate quiz.");
-      setError(null);
-      setQuizQuestions(data.questions || []);
+
+      if (expectedSourceText.trim().length >= 20) {
+        const checked = validateQuizQuestions({
+          rawQuestions: data.questions,
+          targetCount: data.expectedCount ?? targetCount,
+          sourceText: expectedSourceText,
+          isChapter: isChapterQuiz,
+        });
+        if (!checked.valid) {
+          throw new Error("Quiz output could not be verified against this page. Tap Retry.");
+        }
+        if (isStale()) return;
+        setError(null);
+        setQuizQuestions(checked.questions);
+      } else {
+        setError(null);
+        setQuizQuestions(data.questions || []);
+      }
     } catch (err) {
-      if (myQuizRev !== sourceRevRef.current) return;
+      if (isStale()) return;
       setQuizError(err instanceof Error ? err.message : "Could not generate quiz.");
     } finally {
-      if (myQuizRev === sourceRevRef.current) setQuizLoading(false);
+      if (quizDeadlineTimerRef.current !== null) {
+        window.clearTimeout(quizDeadlineTimerRef.current);
+        quizDeadlineTimerRef.current = null;
+      }
+      if (quizAbortRef.current === controller) {
+        quizAbortRef.current = null;
+      }
+      if (myReqId === quizRequestIdRef.current && myQuizRev === sourceRevRef.current) {
+        setQuizLoading(false);
+      }
     }
   }
 
@@ -5091,6 +5193,7 @@ export function OmniComposer() {
                   kidMode={userSettings.kidMode}
                   showCitations={userSettings.showCitations}
                   onClose={() => {
+                    cancelPendingQuiz();
                     setQuizQuestions([]);
                     setQuizError(null);
                   }}

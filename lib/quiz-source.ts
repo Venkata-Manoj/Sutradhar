@@ -1,3 +1,4 @@
+import { findExactPageLine } from "./reading-receipt.ts";
 import { SAMPLE_INPUTS_BY_ID } from "./sample-inputs.ts";
 import type { SessionRecord } from "./types.ts";
 
@@ -103,6 +104,112 @@ export function shuffleQuizOptions<T extends ShufflableQuizQuestion>(
     options: indexed.map((item) => item.text),
     correctIndex: newCorrect >= 0 ? newCorrect : 0,
   };
+}
+
+export interface ValidatedQuizQuestion extends ShufflableQuizQuestion {
+  pageNumber?: number;
+}
+
+function normOptionKey(s: string): string {
+  return s.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Validates raw model quiz output strictly against targetCount, unique options,
+ * integer correctIndex, chapter page membership, and normalized quote membership.
+ * Never coerces invalid indices or keeps fabricated quotes.
+ */
+export function validateQuizQuestions(params: {
+  rawQuestions: unknown;
+  targetCount: number;
+  sourceText: string;
+  isChapter?: boolean;
+}):
+  | { valid: true; questions: ValidatedQuizQuestion[] }
+  | { valid: false; reason: string } {
+  if (!Array.isArray(params.rawQuestions)) {
+    return { valid: false, reason: "missing_questions_array" };
+  }
+  if (params.rawQuestions.length !== params.targetCount) {
+    return {
+      valid: false,
+      reason: `expected_${params.targetCount}_got_${params.rawQuestions.length}`,
+    };
+  }
+
+  const chapterPages = new Set<number>();
+  if (params.isChapter) {
+    for (const m of (params.sourceText || "").matchAll(/^\[p\.(\d{1,4})\]\s*$/gm)) {
+      const n = Number(m[1]);
+      if (Number.isInteger(n) && n >= 1) chapterPages.add(n);
+    }
+  }
+
+  const out: ValidatedQuizQuestion[] = [];
+  for (let i = 0; i < params.rawQuestions.length; i++) {
+    const item = params.rawQuestions[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== "object") {
+      return { valid: false, reason: `question_${i}_not_object` };
+    }
+    const question = typeof item.question === "string" ? item.question.trim() : "";
+    if (!question) {
+      return { valid: false, reason: `question_${i}_empty` };
+    }
+    if (!Array.isArray(item.options) || item.options.length !== 3) {
+      return { valid: false, reason: `question_${i}_options_count` };
+    }
+    const options = item.options.map((o) => String(o ?? "").trim());
+    if (options.some((o) => !o)) {
+      return { valid: false, reason: `question_${i}_empty_option` };
+    }
+    const uniqueKeys = new Set(options.map(normOptionKey));
+    if (uniqueKeys.size !== options.length) {
+      return { valid: false, reason: `question_${i}_duplicate_options` };
+    }
+    const correctIndex = item.correctIndex;
+    if (
+      typeof correctIndex !== "number" ||
+      !Number.isInteger(correctIndex) ||
+      correctIndex < 0 ||
+      correctIndex >= options.length
+    ) {
+      return { valid: false, reason: `question_${i}_invalid_correct_index` };
+    }
+
+    let pageNumber: number | undefined;
+    if (params.isChapter) {
+      const rawPage = item.pageNumber;
+      if (typeof rawPage !== "number" || !Number.isInteger(rawPage) || rawPage < 1) {
+        return { valid: false, reason: `question_${i}_invalid_page_number` };
+      }
+      if (chapterPages.size > 0 && !chapterPages.has(rawPage)) {
+        return { valid: false, reason: `question_${i}_unknown_page_number` };
+      }
+      pageNumber = rawPage;
+    } else if (
+      typeof item.pageNumber === "number" &&
+      Number.isInteger(item.pageNumber) &&
+      item.pageNumber >= 1
+    ) {
+      pageNumber = item.pageNumber;
+    }
+
+    const rawSourceLine = typeof item.sourceLine === "string" ? item.sourceLine.trim() : "";
+    const verifiedLine = findExactPageLine(rawSourceLine, params.sourceText);
+    if (!verifiedLine) {
+      return { valid: false, reason: `question_${i}_unverified_quote` };
+    }
+
+    out.push({
+      question,
+      options,
+      correctIndex,
+      sourceLine: verifiedLine,
+      ...(pageNumber !== undefined ? { pageNumber } : {}),
+    });
+  }
+
+  return { valid: true, questions: out };
 }
 
 /**
