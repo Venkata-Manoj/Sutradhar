@@ -1,3 +1,5 @@
+
+
 # Sutradhar
 
 Read any book page, PDF or photo in 13 Indian languages, then remember it.
@@ -13,7 +15,8 @@ Links:
 - Live app: <https://sutradhar-alpha.vercel.app>
 - Listen mode demo: <https://sutradhar-alpha.vercel.app/listen?s=sample_sample-premchand&lang=en-IN&lv=easy>
 - Real user test video(s) (Drive): [Real User Test Videos](https://drive.google.com/drive/folders/19wM6DlWQi4EY9Fgkjq-bJk4t97QpRgM1?usp=sharing)
-- Promo video:
+- Promo video: https://github.com/user-attachments/assets/bcece665-45b1-4490-978d-090b407ba042
+
 
 ![Dark theme](public/dark.png)
 
@@ -105,7 +108,13 @@ Only what the code actually calls:
 
 Real testers' quotes go here, word for word, first name only, only with their OK:
 
-PASTE_QUOTES
+Tester 1:
+`what i loved: Challenge a friend feature, i can easily host a real time shareable link
+where i got stuck: mostly on the UI itself, since there are a lot of features, its quite hard to navigate through the website`
+
+Tester 2:
+`The retrival isn't good when indexing the page numbers!`
+
 
 ## Day by day build log
 
