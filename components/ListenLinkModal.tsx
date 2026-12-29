@@ -327,8 +327,8 @@ export function ListenLinkModal({
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-[12px] border border-[var(--neel-border)] bg-[var(--neel-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--neel-text)]">
-              Works for 7 days. Open this link on the reader&apos;s phone — no login needed.
+            <div className="rounded-[12px] border border-[var(--neel-border)] bg-[var(--neel-soft)] px-3.5 py-2.5 text-sm font-medium text-[var(--neel-text)]">
+              Works for 7 days. Open this link on the reader&apos;s phone — no login needed. Human TalkBack and VoiceOver testing is still pending.
             </div>
             {svgMarkup && (
               <div className="flex justify-center">

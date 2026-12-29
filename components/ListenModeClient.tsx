@@ -990,6 +990,9 @@ export function ListenModeClient() {
         <p role="alert" aria-live="assertive" className="max-w-md text-xl leading-relaxed text-yellow-200">
           {strings.expired}
         </p>
+        <p className="max-w-md text-sm text-zinc-300">
+          Testing note: human TalkBack and VoiceOver testing on physical devices has not yet been verified.
+        </p>
       </main>
     );
   }
@@ -1014,11 +1017,11 @@ export function ListenModeClient() {
           <p className="truncate font-bold">{title || "Loading page…"}</p>
           <p className="mt-0.5 text-sm text-yellow-200">{statusMsg}</p>
         </div>
-        {(introBlocked || phase === "ready" || phase === "paused") && (
+        {(introBlocked || phase !== "loading") && (
           <button
             type="button"
             onClick={handleReplayInstructions}
-            className="min-h-[44px] shrink-0 cursor-pointer rounded-xl border-2 border-white/80 bg-zinc-900 px-3.5 text-sm font-semibold text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+            className="min-h-[44px] shrink-0 cursor-pointer rounded-xl border-2 border-white/80 bg-zinc-900 px-3.5 text-sm font-semibold text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 motion-reduce:transition-none"
           >
             Replay instructions
           </button>
@@ -1068,7 +1071,7 @@ export function ListenModeClient() {
           </span>
           <span id="listen-play-hint" className="mt-2 text-lg font-medium text-blue-100">
             {sentences.length > 0
-              ? `Sentence ${currentIdx + 1} of ${sentences.length}`
+              ? `Sentence ${currentIdx + 1} of ${sentences.length}. Use Play again to resume where you paused.`
               : "Loading page"}
           </span>
         </button>
@@ -1145,6 +1148,14 @@ export function ListenModeClient() {
           )}
         </div>
       )}
+      <footer className="border-t border-white/20 bg-zinc-950 px-4 py-3 text-center text-sm text-zinc-200">
+        <p>
+          Keyboard shortcuts: Space plays or pauses (outside buttons), A asks a question, Q starts Quiz me, R repeats the last sentence, Escape stops playback.
+        </p>
+        <p className="mt-1 text-yellow-200">
+          Testing note: human TalkBack and VoiceOver testing on physical devices has not yet been verified.
+        </p>
+      </footer>
     </main>
   );
 }

@@ -3849,4 +3849,63 @@ test("F17: offline readiness verifies required assets via SW message, keeps stat
   assert.ok(composerSrc.includes("saved sample answer is not cached on your device yet"));
 });
 
+test("UX1-UX5: obvious first action, on-demand Indic fonts, roving primary tabs, retry-before-share, and honest next review date", async () => {
+  const { readFileSync } = await import("node:fs");
+
+  const pageSrc = readFileSync("app/page.tsx", "utf8");
+  assert.ok(pageSrc.includes("Read one page. Remember it."));
+  assert.ok(pageSrc.includes("<MoreStoriesSection />"));
+
+  const heroSrc = readFileSync("components/HeroLauncher.tsx", "utf8");
+  assert.ok(heroSrc.includes("Try Idgah"));
+  assert.ok(heroSrc.includes("Saved example · about a minute"));
+  assert.ok(heroSrc.includes("Use my page"));
+  assert.ok(heroSrc.includes("/listen?s=sample_sample-premchand&lang=en-IN&lv=easy"));
+
+  const layoutSrc = readFileSync("app/layout.tsx", "utf8");
+  assert.ok((layoutSrc.match(/preload:\s*false/g) || []).length >= 10);
+
+  const tabSrc = readFileSync("components/StudioTabBar.tsx", "utf8");
+  assert.ok(tabSrc.includes("PRIMARY_STUDIO_TABS"));
+  assert.ok(tabSrc.includes("ArrowRight"));
+  assert.ok(tabSrc.includes("ArrowLeft"));
+  assert.ok(tabSrc.includes("aria-controls"));
+
+  const receiptSrc = readFileSync("components/ReadingReceiptCard.tsx", "utf8");
+  const retryIdx = receiptSrc.indexOf("Try the missed question");
+  const shareIdx = receiptSrc.indexOf('data-share-preview="true"');
+  assert.ok(retryIdx > 0 && shareIdx > retryIdx, "Try the missed question must appear before sharing");
+  assert.ok(receiptSrc.includes("Private by default"));
+
+  const trailSrc = readFileSync("components/ReadingTrail.tsx", "utf8");
+  assert.ok(trailSrc.includes("status.nextDueLabel"));
+  assert.ok(trailSrc.includes("Private · this browser only"));
+
+  const { summarizeSourceReviewStatus } = await import("../lib/review-deck.ts");
+  const baseMs = Date.UTC(2026, 11, 29, 10, 0, 0);
+  const tomorrow = summarizeSourceReviewStatus(
+    [
+      {
+        id: "c1",
+        sourceHash: "h1",
+        sourceTitle: "Idgah",
+        question: "Q?",
+        options: ["A", "B", "C"],
+        correctIndex: 0,
+        sourceLine: "L",
+        languageId: "en-IN",
+        box: 1,
+        addedAt: new Date(baseMs).toISOString(),
+        dueAt: new Date(baseMs + 24 * 3600 * 1000).toISOString(),
+        graduated: false,
+      },
+    ],
+    "h1",
+    baseMs,
+    0
+  );
+  assert.equal(tomorrow.dueNow, 0);
+  assert.equal(tomorrow.nextDueLabel, "tomorrow");
+});
+
 

@@ -5,7 +5,7 @@ import { ListenModeClient } from "@/components/ListenModeClient";
 export const metadata: Metadata = {
   title: "Listen mode",
   description:
-    "Plain, high-contrast voice reading page for blind and low-vision readers. Tap top to listen, middle to ask, bottom for a quiz.",
+    "Plain, high-contrast voice reading page for blind and low-vision readers. Use Play to listen or resume, Ask a question to speak, and Quiz me for voice questions.",
 };
 
 export default function ListenPage() {

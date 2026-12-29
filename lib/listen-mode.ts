@@ -310,7 +310,7 @@ export interface ListenStrings {
 }
 
 const DEFAULT_STRINGS: ListenStrings = {
-  guideIntro: "Tap the top of the screen to listen, the middle to ask, the bottom for a quiz.",
+  guideIntro: "Use the Play button to listen or resume where you paused, Ask a question to speak a question, and Quiz me for three voice questions. Press R to repeat the last sentence or Escape to stop.",
   photoDisclaimer: "This text was read from a photo. If something sounds wrong, ask your helper.",
   sampleDisclaimer: "This is a curated sample story.",
   pasteDisclaimer: "This text was pasted by your helper.",
@@ -328,7 +328,7 @@ const DEFAULT_STRINGS: ListenStrings = {
 
 const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
   "hi-IN": {
-    guideIntro: "सुनने के लिए ऊपर, सवाल पूछने के लिए बीच में, और क्विज़ के लिए नीचे टैप करें।",
+    guideIntro: "सुनने या रुके हुए वाक्य से फिर शुरू करने के लिए प्ले बटन, सवाल पूछने के लिए सवाल पूछें बटन, और तीन सवालों के लिए क्विज़ बटन दबाएं।",
     photoDisclaimer: "यह पाठ एक फ़ोटो से पढ़ा गया है। अगर कुछ गलत लगे तो अपने सहायक से पूछें।",
     expired: "यह सुनने का लिंक समाप्त हो गया है। कृपया नया लिंक बनवाएं।",
     askEnd: "एक और सवाल पूछें, या सुनना जारी रखने के लिए प्ले दबाएं।",
@@ -340,7 +340,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     repeatQuizPrompt: "विकल्प साफ सुनाई नहीं दिया। कृपया विकल्प संख्या या उत्तर फिर से बोलें।",
   },
   hinglish: {
-    guideIntro: "Sunne ke liye upar, sawal ke liye beech mein, aur quiz ke liye neeche tap karein.",
+    guideIntro: "Sunne ya jahan pause kiya tha wahin se shuru karne ke liye Play button, sawal ke liye Ask a question button, aur 3 sawalon ke liye Quiz me button dabayein.",
     photoDisclaimer: "Yeh text photo se padha gaya hai. Agar kuch galat lage to apne helper se poochein.",
     expired: "Yeh listening link expire ho gaya hai. Helper se naya link maangein.",
     askEnd: "Ek aur sawal poochein, ya Play daba kar aage sunein.",
@@ -351,7 +351,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     repeatQuizPrompt: "Option saaf sunai nahi diya. Kripya option number ya jawab dobara bolein.",
   },
   "te-IN": {
-    guideIntro: "వినడానికి పైన, ప్రశ్న అడగడానికి మధ్యలో, క్విజ్ కోసం కింద నొక్కండి.",
+    guideIntro: "వినడానికి లేదా ఆపిన చోట నుండి కొనసాగించడానికి ప్లే బటన్, ప్రశ్న అడగడానికి Ask a question బటన్, మూడు ప్రశ్నలకు క్విజ్ బటన్ నొక్కండి.",
     photoDisclaimer: "ఈ పాఠం ఫోటో నుండి చదవబడింది. ఏదైనా తప్పుగా అనిపిస్తే మీ సహాయకుడిని అడగండి.",
     expired: "ఈ వినే లింక్ గడువు ముగిసింది. కొత్త లింక్ కోసం మీ సహాయకుడిని అడగండి.",
     askEnd: "మరో ప్రశ్న అడగండి, లేదా వినడం కొనసాగించడానికి ప్లే నొక్కండి.",
@@ -363,7 +363,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     repeatQuizPrompt: "సమాధానం స్పష్టంగా వినిపించలేదు. దయచేసి ఎంపిక సంఖ్య లేదా మాట మళ్ళీ చెప్పండి.",
   },
   "ta-IN": {
-    guideIntro: "கேட்க மேலே, கேள்வி கேட்க நடுவில், வினாடிவினாவிற்கு கீழே தட்டவும்.",
+    guideIntro: "கேட்க அல்லது நிறுத்திய இடத்திலிருந்து தொடர பிளே பொத்தானை, கேள்வி கேட்க கேள்வி பொத்தானை, மூன்று கேள்விகளுக்கு வினாடிவினா பொத்தானை அழுத்தவும்.",
     photoDisclaimer: "இந்த உரை புகைப்படத்திலிருந்து படிக்கப்பட்டது. தவறாகத் தோன்றினால் உங்கள் உதவியாளரிடம் கேளுங்கள்.",
     expired: "இந்த கேட்கும் இணைப்பு காலாவதியாகிவிட்டது. புதிய இணைப்பைக் கேளுங்கள்.",
     askEnd: "மற்றொரு கேள்வி கேளுங்கள், அல்லது தொடர்ந்து கேட்க பிளே தட்டவும்.",
@@ -374,7 +374,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     repeatQuizPrompt: "பதில் தெளிவாகக் கேட்கவில்லை. விருப்ப எண்ணை அல்லது சொல்லை மீண்டும் சொல்லுங்கள்.",
   },
   "kn-IN": {
-    guideIntro: "ಕೇಳಲು ಮೇಲೆ, ಪ್ರಶ್ನೆ ಕೇಳಲು ಮಧ್ಯದಲ್ಲಿ, ಕ್ವಿಜ್‌ಗಾಗಿ ಕೆಳಗೆ ಒತ್ತಿ.",
+    guideIntro: "ಕೇಳಲು ಅಥವಾ ನಿಲ್ಲಿಸಿದಲ್ಲಿಂದ ಮುಂದುವರಿಸಲು ಪ್ಲೇ ಬಟನ್, ಪ್ರಶ್ನೆ ಕೇಳಲು ಪ್ರಶ್ನೆ ಬಟನ್, ಮೂರು ಪ್ರಶ್ನೆಗಳಿಗೆ ಕ್ವಿಜ್ ಬಟನ್ ಒತ್ತಿ.",
     photoDisclaimer: "ಈ ಪಠ್ಯವನ್ನು ಫೋಟೋದಿಂದ ಓದಲಾಗಿದೆ. ತಪ್ಪಾಗಿದ್ದರೆ ನಿಮ್ಮ ಸಹಾಯಕರನ್ನು ಕೇಳಿ.",
     expired: "ಈ ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ. ಹೊಸ ಲಿಂಕ್ ಕೇಳಿ.",
     askEnd: "ಮತ್ತೊಂದು ಪ್ರಶ್ನೆ ಕೇಳಿ, ಅಥವಾ ಮುಂದುವರಿಸಲು ಪ್ಲೇ ಒತ್ತಿ.",
@@ -385,7 +385,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     repeatQuizPrompt: "ಉತ್ತರ ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಆಯ್ಕೆ ಸಂಖ್ಯೆ ಅಥವಾ ಪದವನ್ನು ಮತ್ತೆ ಹೇಳಿ.",
   },
   "ml-IN": {
-    guideIntro: "കേൾക്കാൻ മുകളിലും, ചോദ്യം ചോദിക്കാൻ നടുവിലും, ക്വിസിന് താഴെയും തൊടുക.",
+    guideIntro: "കേൾക്കാനോ നിർത്തിയ ഇടത്ത് നിന്ന് തുടരാനോ പ്ലേ ബട്ടണും, ചോദ്യം ചോദിക്കാൻ ചോദ്യ ബട്ടണും, മൂന്ന് ചോദ്യങ്ങൾക്ക് ക്വിസ് ബട്ടണും ഉപയോഗിക്കുക.",
     photoDisclaimer: "ഈ പാഠം ഫോട്ടോയിൽ നിന്ന് വായിച്ചതാണ്. തെറ്റുണ്ടെങ്കിൽ സഹായിയോട് ചോദിക്കുക.",
     expired: "ഈ ലിങ്കിന്റെ കാലാവധി കഴിഞ്ഞു. പുതിയ ലിങ്ക് ആവശ്യപ്പെടുക.",
     askEnd: "മറ്റൊരു ചോദ്യം ചോദിക്കൂ, അല്ലെങ്കിൽ തുടരാൻ പ്ലേ തൊടുക.",
@@ -396,7 +396,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     repeatQuizPrompt: "ഉത്തരം വ്യക്തമായി കേട്ടില്ല. ദയവായി തിരഞ്ഞെടുപ്പ് നമ്പറോ വാക്കുകളോ വീണ്ടും പറയൂ.",
   },
   "bn-IN": {
-    guideIntro: "শুনতে উপরে, প্রশ্ন করতে মাঝে, আর কুইজের জন্য নিচে ট্যাপ করুন।",
+    guideIntro: "শুনতে বা যেখানে থামিয়েছিলেন সেখান থেকে আবার শুরু করতে প্লে বোতাম, প্রশ্ন করতে প্রশ্ন বোতাম, আর তিনটি প্রশ্নের জন্য কুইজ বোতাম ব্যবহার করুন।",
     photoDisclaimer: "এই লেখাটি ছবি থেকে পড়া হয়েছে। ভুল মনে হলে আপনার সাহায্যকারীকে জিজ্ঞাসা করুন।",
     expired: "এই লিঙ্কটির মেয়াদ শেষ হয়ে গেছে। নতুন লিঙ্ক নিন।",
     askEnd: "আরেকটি প্রশ্ন করুন, অথবা শুনতে প্লে ট্যাপ করুন।",
@@ -407,7 +407,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     repeatQuizPrompt: "উত্তরটি পরিষ্কার শোনা যায়নি। অনুগ্রহ করে বিকল্প নম্বর বা উত্তর আবার বলুন।",
   },
   "mr-IN": {
-    guideIntro: "ऐकण्यासाठी वर, प्रश्न विचारण्यासाठी मध्ये आणि क्विझसाठी खाली टॅप करा.",
+    guideIntro: "ऐकण्यासाठी किंवा थांबलेल्या ठिकाणाहून पुन्हा सुरू करण्यासाठी प्ले बटण, प्रश्न विचारण्यासाठी प्रश्न बटण आणि तीन प्रश्नांसाठी क्विझ बटण वापरा.",
     photoDisclaimer: "हा मजकूर फोटोवरून वाचला आहे. काही चुकीचे वाटल्यास आपल्या मदतनीसाला विचारा.",
     expired: "हा लिंक कालबाह्य झाला आहे. नवीन लिंक मागवा.",
     askEnd: "आणखी प्रश्न विचारा, किंवा ऐकत राहण्यासाठी प्ले दाबा.",
@@ -418,7 +418,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     repeatQuizPrompt: "पर्याय स्पष्ट ऐकू आला नाही. कृपया पर्याय क्रमांक किंवा उत्तर पुन्हा सांगा.",
   },
   "gu-IN": {
-    guideIntro: "સાંભળવા ઉપર, પ્રશ્ન પૂછવા વચ્ચે, અને ક્વિઝ માટે નીચે ટેપ કરો.",
+    guideIntro: "સાંભળવા અથવા જ્યાં રોક્યા હતા ત્યાંથી ફરી શરૂ કરવા પ્લે બટન, પ્રશ્ન પૂછવા પ્રશ્ન બટન અને ત્રણ પ્રશ્નો માટે ક્વિઝ બટન વાપરો.",
     photoDisclaimer: "આ લખાણ ફોટામાંથી વાંચવામાં આવ્યું છે. ભૂલ લાગે તો તમારા મદદગારને પૂછો.",
     expired: "આ લિંકની મુદત પૂરી થઈ ગઈ છે. નવી લિંક બનાવો.",
     askEnd: "બીજો પ્રશ્ન પૂછો, અથવા સાંભળવા પ્લે દબાવો.",
@@ -429,7 +429,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     repeatQuizPrompt: "જવાબ સ્પષ્ટ સંભળાયો નથી. કૃપા કરીને વિકલ્પ નંબર અથવા શબ્દો ફરીથી બોલો.",
   },
   "pa-IN": {
-    guideIntro: "ਸੁਣਨ ਲਈ ਉੱਪਰ, ਸਵਾਲ ਲਈ ਵਿਚਕਾਰ, ਅਤੇ ਕੁਇਜ਼ ਲਈ ਹੇਠਾਂ ਟੈਪ ਕਰੋ।",
+    guideIntro: "ਸੁਣਨ ਜਾਂ ਜਿੱਥੇ ਰੋਕਿਆ ਸੀ ਉੱਥੋਂ ਮੁੜ ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਪਲੇ ਬਟਨ, ਸਵਾਲ ਪੁੱਛਣ ਲਈ ਸਵਾਲ ਬਟਨ ਅਤੇ ਤਿੰਨ ਸਵਾਲਾਂ ਲਈ ਕੁਇਜ਼ ਬਟਨ ਵਰਤੋ।",
     photoDisclaimer: "ਇਹ ਲਿਖਤ ਫੋਟੋ ਤੋਂ ਪੜ੍ਹੀ ਗਈ ਹੈ। ਗਲਤ ਲੱਗੇ ਤਾਂ ਆਪਣੇ ਮਦਦਗਾਰ ਨੂੰ ਪੁੱਛੋ।",
     expired: "ਇਸ ਲਿੰਕ ਦੀ ਮਿਆਦ ਪੁੱਗ ਗਈ ਹੈ। ਨਵਾਂ ਲਿੰਕ ਲਓ।",
     askEnd: "ਹੋਰ ਸਵਾਲ ਪੁੱਛੋ, ਜਾਂ ਸੁਣਨ ਲਈ ਪਲੇ ਦਬਾਓ।",
@@ -440,7 +440,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     repeatQuizPrompt: "ਚੋਣ ਸਾਫ਼ ਸੁਣਾਈ ਨਹੀਂ ਦਿੱਤੀ। ਕਿਰਪਾ ਕਰਕੇ ਵਿਕਲਪ ਨੰਬਰ ਜਾਂ ਜਵਾਬ ਦੁਬਾਰਾ ਬੋਲੋ।",
   },
   "od-IN": {
-    guideIntro: "ଶୁଣିବାକୁ ଉପରେ, ପ୍ରଶ୍ନ ପଚାରିବାକୁ ମଝିରେ, ଏବଂ କ୍ୱିଜ୍ ପାଇଁ ତଳେ ଟ୍ୟାପ୍ କରନ୍ତୁ।",
+    guideIntro: "ଶୁଣିବାକୁ କିମ୍ବା ଯେଉଁଠାରେ ଅଟକିଥିଲେ ସେଠାରୁ ପୁଣି ଆରମ୍ଭ କରିବାକୁ ପ୍ଲେ ବଟନ୍, ପ୍ରଶ୍ନ ପଚାରିବାକୁ ପ୍ରଶ୍ନ ବଟନ୍ ଏବଂ ତିନୋଟି ପ୍ରଶ୍ନ ପାଇଁ କ୍ୱିଜ୍ ବଟନ୍ ବ୍ୟବହାର କରନ୍ତୁ।",
     photoDisclaimer: "ଏହି ଲେଖା ଫଟୋରୁ ପଢ଼ାଯାଇଛି। ଭୁଲ ଲାଗିଲେ ସହାୟକଙ୍କୁ ପଚାରନ୍ତୁ।",
     expired: "ଏହି ଲିଙ୍କର ସମୟ ସରିଯାଇଛି। ନୂଆ ଲିଙ୍କ ନିଅନ୍ତୁ।",
     askEnd: "ଆଉ ଏକ ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ, କିମ୍ବା ପ୍ଲେ ଦବାନ୍ତୁ।",

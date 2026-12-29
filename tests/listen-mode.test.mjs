@@ -560,3 +560,20 @@ test("F14: custom Listen links use random UUIDs, check age on memory & Redis rea
   const modalSrc = readFileSync("components/ListenLinkModal.tsx", "utf8");
   assert.ok(modalSrc.includes("if (!res.ok || !shareId)"));
 });
+
+test("UX6: Listen mode guideIntro avoids screen-position directions and states TalkBack/VoiceOver testing note", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { getListenStrings } = await import("../lib/listen-mode.ts");
+  for (const lang of ["en-IN", "hi-IN", "hinglish", "te-IN", "ta-IN", "kn-IN", "ml-IN", "bn-IN", "mr-IN", "gu-IN", "pa-IN", "od-IN"]) {
+    const intro = getListenStrings(lang).guideIntro;
+    assert.ok(intro.length > 20, `Missing intro for ${lang}`);
+    assert.doesNotMatch(intro, /\b(top of the screen|middle|bottom|upar|neeche)\b/i);
+    assert.doesNotMatch(intro, /ऊपर|नीचे|बीच में|పైన|కింద|మధ్యలో|மேலே|கீழே|நடுவில்/);
+  }
+  assert.match(getListenStrings("en-IN").guideIntro, /resume/i);
+
+  const listenSrc = readFileSync("components/ListenModeClient.tsx", "utf8");
+  assert.ok(listenSrc.includes("TalkBack and VoiceOver testing on physical devices has not yet been verified"));
+  const pageSrc = readFileSync("app/listen/page.tsx", "utf8");
+  assert.doesNotMatch(pageSrc, /Tap top to listen/i);
+});
