@@ -172,6 +172,7 @@ export function ReadingTrail({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
           <h3 className="text-sm font-semibold text-[var(--ink-primary)]">Reading trail</h3>
+          <span className="text-xs text-[var(--ink-muted)]">Private · this browser only</span>
           <span className="rounded-full bg-[var(--neel-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--neel-text)]">
             {streak} day streak
           </span>
@@ -333,14 +334,16 @@ export function ReadingTrail({
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-[var(--ink-secondary)]">
+                  <p className="text-sm text-[var(--ink-secondary)]">
                     {entry.quizScore
                       ? `Quiz ${entry.quizScore.score}/${entry.quizScore.total}`
                       : "Not quizzed"}
                     {typeof entry.teachBackScore === "number"
                       ? ` · Taught ${entry.teachBackScore}/10`
                       : ""}
-                    {status.totalActive > 0 ? ` · ${status.totalActive} in deck` : ""}
+                    {status.totalActive > 0
+                      ? ` · ${status.totalActive} to revise (${status.dueNow > 0 ? "due now" : `next review ${status.nextDueLabel}`})`
+                      : ""}
                   </p>
                   {teaser && (
                     <p className="line-clamp-2 rounded-[8px] bg-[var(--surface-subtle)] px-2 py-1 text-[10px] italic text-[var(--ink-secondary)]">

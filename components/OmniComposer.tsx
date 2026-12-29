@@ -5365,6 +5365,10 @@ export function OmniComposer() {
                       focusLines,
                     })
                   }
+                  onHighlightSourceLine={(line) => {
+                    setActiveTab("read");
+                    handleHighlightSentence(line);
+                  }}
                   onShareCard={() => {
                     const lastAssistantText =
                       [...messages].reverse().find((m) => m.role === "assistant")?.text || "";

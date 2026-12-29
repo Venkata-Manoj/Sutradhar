@@ -112,16 +112,21 @@ export function BookQuizCard({
           <h3
             ref={headingRef}
             tabIndex={-1}
-            className="text-base font-semibold text-[var(--ink-primary)] focus:outline-none"
+            className="text-lg font-semibold text-[var(--ink-primary)] focus:outline-none"
           >
             Recall Quiz · from this source only
           </h3>
+          {!submitted && !loading && !error && total > 0 && (
+            <p className="mt-0.5 text-sm text-[var(--ink-secondary)]">
+              Progress: {answeredCount} of {total} answered · private to this browser
+            </p>
+          )}
           {submitted && (
             <p
               aria-live="polite"
-              className="mt-0.5 text-xs font-semibold text-[var(--leaf-text)]"
+              className="mt-0.5 text-sm font-semibold text-[var(--leaf-text)]"
             >
-              Score: {displayScore} / {total}
+              Score: {displayScore} / {total} · saved privately in this browser
             </p>
           )}
         </div>
@@ -202,7 +207,7 @@ export function BookQuizCard({
                       disabled={submitted}
                       onClick={() => setSelected((prev) => ({ ...prev, [qi]: oi }))}
                       style={{ animationDelay: `${oi * 55}ms` }}
-                      className={`quiz-option-enter min-h-[42px] w-full cursor-pointer rounded-[10px] border px-3 py-2 text-left text-xs transition-colors disabled:cursor-default ${cls}`}
+                      className={`quiz-option-enter min-h-[48px] w-full cursor-pointer rounded-[12px] border px-4 py-2.5 text-left text-base leading-snug transition-colors disabled:cursor-default ${cls}`}
                     >
                       {opt}
                     </button>
@@ -233,9 +238,9 @@ export function BookQuizCard({
                         type="button"
                         onClick={() => onHighlightSourceLine?.(q.sourceLine)}
                         title="Highlight this line in What I read"
-                        className="block w-full cursor-pointer rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-left text-[11px] text-[var(--ink-secondary)] transition-colors hover:border-[var(--sarvam-blue)] hover:text-[var(--ink-primary)]"
+                        className="block min-h-[44px] w-full cursor-pointer rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-2 text-left text-sm text-[var(--ink-secondary)] transition-colors hover:border-[var(--sarvam-blue)] hover:text-[var(--ink-primary)]"
                       >
-                        {q.pageNumber ? `[p.${q.pageNumber}] ` : ""}Source line: &ldquo;{q.sourceLine}&rdquo;
+                        {q.pageNumber ? `[p.${q.pageNumber}] ` : ""}Open line on page: &ldquo;{q.sourceLine}&rdquo;
                       </button>
                     ) : (
                       <p className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[11px] text-[var(--ink-muted)]">
@@ -268,7 +273,7 @@ export function BookQuizCard({
                   setSelected({});
                   setSubmitted(false);
                 }}
-                className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-4 py-2 text-xs font-medium"
+                className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-sm font-medium"
               >
                 Try again
               </button>
@@ -276,7 +281,7 @@ export function BookQuizCard({
                 <button
                   type="button"
                   onClick={onNewQuestions}
-                  className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-4 py-2 text-xs font-medium"
+                  className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 py-2 text-sm font-medium"
                 >
                   New questions
                 </button>

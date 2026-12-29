@@ -14,10 +14,12 @@ function TranslatableQuote({
   text,
   pageNumber,
   outputLanguageId,
+  onOpenContext,
 }: {
   text: string;
   pageNumber?: number;
   outputLanguageId: string;
+  onOpenContext?: (line: string) => void;
 }) {
   const [translated, setTranslated] = useState<string | null>(null);
   const [showTranslated, setShowTranslated] = useState(false);
@@ -61,27 +63,36 @@ function TranslatableQuote({
   }
 
   return (
-    <div className="space-y-1 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-2">
-      <p className="text-[11px] leading-relaxed text-[var(--ink-primary)]">
+    <div className="space-y-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-2.5">
+      <p className="text-sm leading-relaxed text-[var(--ink-primary)]">
         {pageNumber ? (
-          <span className="mr-1 font-mono-data text-[10px] text-[var(--ink-muted)]">
+          <span className="mr-1.5 font-mono-data text-xs text-[var(--ink-muted)]">
             (p.{pageNumber})
           </span>
         ) : null}
         &ldquo;{text}&rdquo;
       </p>
       {showTranslated && translated && (
-        <p className="border-t border-[var(--border-hairline)] pt-1 text-[11px] leading-relaxed text-[var(--neel-text)]">
+        <p className="border-t border-[var(--border-hairline)] pt-1.5 text-sm leading-relaxed text-[var(--neel-text)]">
           {translated}
         </p>
       )}
-      {!sameLanguage && (
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        {onOpenContext && (
+          <button
+            type="button"
+            onClick={() => onOpenContext(text)}
+            className="min-h-[32px] cursor-pointer text-sm font-medium text-[var(--sarvam-blue)] underline-offset-2 hover:underline"
+          >
+            Show on page
+          </button>
+        )}
+        {!sameLanguage && (
           <button
             type="button"
             disabled={loading}
             onClick={() => void handleToggle()}
-            className="cursor-pointer text-[10px] font-medium text-[var(--neel-text)] underline-offset-2 hover:underline disabled:opacity-50"
+            className="min-h-[32px] cursor-pointer text-sm font-medium text-[var(--neel-text)] underline-offset-2 hover:underline disabled:opacity-50"
           >
             {loading
               ? "Translating…"
@@ -89,9 +100,9 @@ function TranslatableQuote({
                 ? "Hide translation"
                 : "Translate this line"}
           </button>
-          {error && <span className="text-[10px] text-[var(--error-text)]">{error}</span>}
-        </div>
-      )}
+        )}
+        {error && <span className="text-sm text-[var(--error-text)]">{error}</span>}
+      </div>
     </div>
   );
 }
@@ -106,6 +117,7 @@ export function ReadingReceiptCard({
   onLoadRemember,
   onListenRemember,
   onRetryMissed,
+  onHighlightSourceLine,
   onShareCard,
   challengeQuestions = [],
   onClose,
@@ -119,6 +131,7 @@ export function ReadingReceiptCard({
   onLoadRemember: () => void;
   onListenRemember: (points: string[]) => void;
   onRetryMissed?: (focusLines: string[]) => void;
+  onHighlightSourceLine?: (line: string) => void;
   onShareCard?: () => void;
   challengeQuestions?: QuizQuestionItem[];
   onClose: () => void;
@@ -211,8 +224,11 @@ export function ReadingReceiptCard({
                 </span>
               )}
             </div>
-            <p className="text-xs font-medium text-[var(--leaf-text)]">
+            <p className="text-sm font-medium text-[var(--leaf-text)]">
               Score: {receipt.score} / {receipt.total}
+              <span className="ml-2 font-normal text-[var(--ink-muted)]">
+                · Private by default (stored in this browser)
+              </span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -220,7 +236,7 @@ export function ReadingReceiptCard({
               <button
                 type="button"
                 onClick={onShareCard}
-                className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
+                className="btn-sutra-secondary min-h-[38px] cursor-pointer rounded-full px-3.5 text-sm font-medium"
               >
                 Share card
               </button>
@@ -228,72 +244,23 @@ export function ReadingReceiptCard({
             <button
               type="button"
               onClick={onClose}
-              className="cursor-pointer rounded-full border border-[var(--border-hairline)] px-3 py-1 text-[11px] text-[var(--ink-secondary)]"
+              className="min-h-[38px] cursor-pointer rounded-full border border-[var(--border-hairline)] px-3.5 text-sm text-[var(--ink-secondary)]"
             >
               Close
             </button>
           </div>
         </div>
 
-        {/* One-click Challenge a friend right under Score */}
-        {challengeQuestions.length > 0 && (
-          <div className="space-y-2 rounded-[12px] border border-[var(--neel-border)] bg-[var(--neel-soft)]/45 p-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={buildingChallenge}
-                onClick={() => void buildChallengeLink()}
-                className="btn-sutra-primary min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold disabled:opacity-55"
-              >
-                {buildingChallenge ? "Creating…" : "Challenge a friend"}
-              </button>
-              <input
-                type="text"
-                value={challengeName}
-                onChange={(e) => setChallengeName(e.target.value.slice(0, 20))}
-                placeholder="Your first name (optional)"
-                aria-label="Your first name (optional)"
-                className="min-w-[160px] flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1.5 text-xs text-[var(--ink-primary)]"
-              />
-            </div>
-            {challengeUrl && (
-              <div className="space-y-2 pt-1">
-                <input
-                  type="text"
-                  readOnly
-                  value={challengeUrl}
-                  aria-label="Shareable challenge link"
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1.5 font-mono-data text-[11px] text-[var(--ink-primary)]"
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(challengeUrl);
-                      setChallengeNote("Challenge link copied.");
-                    }}
-                    className="btn-sutra-secondary min-h-[32px] cursor-pointer rounded-full px-3 text-[11px] font-medium"
-                  >
-                    Copy link
-                  </button>
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(`Can you beat my ${receipt.score}/${Math.min(3, challengeQuestions.length)} score on ${sourceTitle}? ${challengeUrl}`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[32px] items-center rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-3 text-[11px] font-medium text-[var(--leaf-text)]"
-                  >
-                    WhatsApp
-                  </a>
-                </div>
-              </div>
-            )}
-            {challengeError && (
-              <p role="alert" className="text-[11px] text-[var(--error-text)]">
-                {challengeError}
-              </p>
-            )}
-            {challengeNote && <p className="text-[11px] text-[var(--leaf-text)]">{challengeNote}</p>}
+        {/* Practice missed ideas FIRST, before any sharing */}
+        {onRetryMissed && allMissedLines.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={() => onRetryMissed(allMissedLines)}
+              className="btn-sutra-primary min-h-[44px] cursor-pointer rounded-full px-5 text-sm font-semibold"
+            >
+              Try the missed question
+            </button>
           </div>
         )}
       </div>
@@ -316,6 +283,7 @@ export function ReadingReceiptCard({
                     text={g.pageLine}
                     pageNumber={g.pageNumber}
                     outputLanguageId={outputLanguageId}
+                    onOpenContext={onHighlightSourceLine}
                   />
                 )}
               </li>
@@ -337,15 +305,20 @@ export function ReadingReceiptCard({
                 className="space-y-1.5 rounded-[10px] border border-[var(--error-border)] bg-[var(--error-soft)] p-3 text-xs"
               >
                 <p className="font-medium text-[var(--error-text)]">{m.question}</p>
-                <p className="text-[11px] text-[var(--ink-primary)]">
-                  Right answer: <span className="font-semibold">{m.correctAnswer}</span>
-                  {m.chosenAnswer ? ` (you picked: ${m.chosenAnswer})` : ""}
+                <p className="text-sm text-[var(--ink-primary)]">
+                  Correct answer: <span className="font-semibold">{m.correctAnswer}</span>
+                  {m.chosenAnswer ? (
+                    <>
+                      {" "}· You chose: <span className="font-medium">{m.chosenAnswer}</span>
+                    </>
+                  ) : null}
                 </p>
                 {m.pageLine ? (
                   <TranslatableQuote
                     text={m.pageLine}
                     pageNumber={m.pageNumber}
                     outputLanguageId={outputLanguageId}
+                    onOpenContext={onHighlightSourceLine}
                   />
                 ) : (
                   <p className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1.5 text-[11px] text-[var(--ink-muted)]">
@@ -383,6 +356,7 @@ export function ReadingReceiptCard({
                         text={m.correctLine}
                         pageNumber={m.pageNumber}
                         outputLanguageId={outputLanguageId}
+                        onOpenContext={onHighlightSourceLine}
                       />
                     ) : (
                       <p className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1.5 text-[11px] text-[var(--ink-muted)]">
@@ -397,6 +371,7 @@ export function ReadingReceiptCard({
                     <TranslatableQuote
                       text={m.chosenLine}
                       outputLanguageId={outputLanguageId}
+                      onOpenContext={onHighlightSourceLine}
                     />
                   </div>
                 </div>
@@ -443,16 +418,77 @@ export function ReadingReceiptCard({
         )}
       </div>
 
-      {/* Retry what I missed (0 credits) */}
-      {onRetryMissed && allMissedLines.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onRetryMissed(allMissedLines)}
-            className="btn-sutra-primary min-h-[40px] cursor-pointer rounded-full px-5 text-xs font-medium"
-          >
-            Retry what I missed (2 questions)
-          </button>
+      {/* Sharing comes AFTER review, with an exact preview of what leaves this browser */}
+      {challengeQuestions.length > 0 && (
+        <div
+          data-share-preview="true"
+          className="space-y-2.5 rounded-[12px] border border-[var(--neel-border)] bg-[var(--neel-soft)]/45 p-3.5 text-sm"
+        >
+          <p className="text-sm text-[var(--ink-secondary)]">
+            <span className="font-semibold text-[var(--ink-primary)]">Optional share:</span>{" "}
+            Creating a challenge link puts{" "}
+            <strong>
+              {sourceTitle}, {outputLanguageId}, {Math.min(3, challengeQuestions.length)} questions with answers, score {receipt.score}/{Math.min(3, challengeQuestions.length)}
+              {challengeName.trim() ? `, and "${challengeName.trim().slice(0, 20)}"` : ""}
+            </strong>{" "}
+            inside the link fragment (`#`). Nothing else leaves this device.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={buildingChallenge}
+              onClick={() => void buildChallengeLink()}
+              className="btn-sutra-secondary min-h-[44px] cursor-pointer rounded-full px-4 text-sm font-semibold disabled:opacity-55"
+            >
+              {buildingChallenge ? "Creating…" : "Challenge a friend"}
+            </button>
+            <input
+              type="text"
+              value={challengeName}
+              onChange={(e) => setChallengeName(e.target.value.slice(0, 20))}
+              placeholder="Your first name (optional)"
+              aria-label="Your first name (optional)"
+              className="min-w-[160px] flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-2 text-base text-[var(--ink-primary)]"
+            />
+          </div>
+          {challengeUrl && (
+            <div className="space-y-2 pt-1">
+              <input
+                type="text"
+                readOnly
+                value={challengeUrl}
+                aria-label="Shareable challenge link"
+                onFocus={(e) => e.currentTarget.select()}
+                className="w-full rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-2 font-mono-data text-xs text-[var(--ink-primary)]"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(challengeUrl);
+                    setChallengeNote("Challenge link copied.");
+                  }}
+                  className="btn-sutra-secondary min-h-[40px] cursor-pointer rounded-full px-3.5 text-sm font-medium"
+                >
+                  Copy link
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Can you beat my ${receipt.score}/${Math.min(3, challengeQuestions.length)} score on ${sourceTitle}? ${challengeUrl}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--leaf-border)] bg-[var(--leaf-soft)] px-3.5 text-sm font-medium text-[var(--leaf-text)]"
+                >
+                  WhatsApp
+                </a>
+              </div>
+            </div>
+          )}
+          {challengeError && (
+            <p role="alert" className="text-sm text-[var(--error-text)]">
+              {challengeError}
+            </p>
+          )}
+          {challengeNote && <p className="text-sm text-[var(--leaf-text)]">{challengeNote}</p>}
         </div>
       )}
     </section>

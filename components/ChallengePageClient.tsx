@@ -115,6 +115,9 @@ export function ChallengePageClient() {
                 {payload.score}/{total}
               </span>
             </p>
+            <p className="text-sm text-[var(--ink-muted)]">
+              Everything here opens directly from the link fragment. Nothing is sent to a server or stored publicly.
+            </p>
           </div>
 
           <div className="space-y-5">
@@ -148,7 +151,7 @@ export function ChallengePageClient() {
                         type="button"
                         disabled={submitted}
                         onClick={() => setSelected((prev) => ({ ...prev, [idx]: optIdx }))}
-                        className={`flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border px-3.5 py-2 text-left text-sm transition-colors disabled:cursor-default ${cls}`}
+                        className={`flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] border px-4 py-2.5 text-left text-base transition-colors disabled:cursor-default ${cls}`}
                       >
                         <span>{opt}</span>
                         {submitted && isRight && <CheckIcon className="h-4 w-4 shrink-0" />}
