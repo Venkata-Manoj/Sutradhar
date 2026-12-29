@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
-import { buildListenPath, MAX_LISTEN_TEXT_CHARS, sanitizeListenText } from "@/lib/listen-mode";
+import {
+  buildListenPath,
+  MAX_LISTEN_TEXT_CHARS,
+  sanitizeListenText,
+  type ListenSourceKind,
+} from "@/lib/listen-mode";
 import { CloseIcon } from "./Icons";
 
 export function ListenLinkModal({
@@ -14,6 +19,7 @@ export function ListenLinkModal({
   languageId,
   readingLevel,
   isSample = false,
+  sourceKind = "photo",
   onClose,
 }: {
   open: boolean;
@@ -23,6 +29,7 @@ export function ListenLinkModal({
   languageId: string;
   readingLevel: string;
   isSample?: boolean;
+  sourceKind?: ListenSourceKind;
   onClose: () => void;
 }) {
   const [mounted, setMounted] = useState(false);
@@ -155,6 +162,7 @@ export function ListenLinkModal({
           sourceId,
           title,
           text: cleaned,
+          sourceKind: isSample ? "sample" : sourceKind,
         }),
       });
       const data = (await res.json()) as { ok?: boolean; sourceId?: string; error?: string };

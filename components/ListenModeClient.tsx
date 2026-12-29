@@ -6,15 +6,18 @@ import { useSearchParams } from "next/navigation";
 import { IDGAH_TOUR_QUIZ } from "@/lib/judge-tour";
 import { getOutputLanguage } from "@/lib/languages";
 import {
+  buildListenIntroLine,
   capListenAnswerSentences,
   getListenStrings,
   mapListenShortcutKey,
   matchVoiceQuizOption,
+  normalizeListenSourceKind,
   parseListenSearchParams,
   playListenCue,
   submitListenRecording,
   vibrateListenCue,
   type ListenRecordingIntent,
+  type ListenSourceKind,
 } from "@/lib/listen-mode";
 import { splitReadAlongSentences } from "@/lib/read-along";
 import { SAMPLE_INPUTS } from "@/lib/sample-inputs";
@@ -75,10 +78,12 @@ export function ListenModeClient() {
   const [phase, setPhase] = useState<ListenPhase>("loading");
   const [title, setTitle] = useState("");
   const [pageText, setPageText] = useState("");
+  const [sourceKind, setSourceKind] = useState<ListenSourceKind>("photo");
   const [sentences, setSentences] = useState<string[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [statusMsg, setStatusMsg] = useState("Loading listening page…");
   const [introSpoken, setIntroSpoken] = useState(false);
+  const [introBlocked, setIntroBlocked] = useState(false);
 
   // Voice quiz state (L4)
   const [quizQs, setQuizQs] = useState<ListenQuizQuestion[]>([]);
@@ -183,8 +188,12 @@ export function ListenModeClient() {
     recorderRef.current = null;
   }, []);
 
+  const lastAnnouncedRef = useRef<string>("");
   const announce = useCallback((msg: string) => {
-    setStatusMsg(msg);
+    const clean = msg.trim();
+    if (!clean || lastAnnouncedRef.current === clean) return;
+    lastAnnouncedRef.current = clean;
+    setStatusMsg(clean);
   }, []);
 
   const speakOne = useCallback(
@@ -798,12 +807,19 @@ export function ListenModeClient() {
           if (!match) return false;
           setTitle(match.title);
           setPageText(match.text);
+          setSourceKind("sample");
           const sents = splitReadAlongSentences(match.text);
           setSentences(sents);
           const saved = Number(window.localStorage.getItem(`${POS_KEY_PREFIX}${sourceId}`) || "0");
           setCurrentIdx(Number.isFinite(saved) && saved >= 0 && saved < sents.length ? saved : 0);
           setPhase("ready");
-          announce(`${match.title}. ${strings.guideIntro}`);
+          announce(
+            buildListenIntroLine({
+              title: match.title,
+              sourceKind: "sample",
+              languageId: parsed.languageId,
+            })
+          );
           return true;
         };
 
@@ -821,6 +837,8 @@ export function ListenModeClient() {
           ok?: boolean;
           title?: string;
           text?: string;
+          sourceKind?: string;
+          isSample?: boolean;
         };
         if (!active) return;
         if (!data.ok || !data.text?.trim()) {
@@ -829,8 +847,14 @@ export function ListenModeClient() {
           announce(strings.expired);
           return;
         }
-        setTitle(data.title || "Reading page");
+        const resolvedKind = normalizeListenSourceKind(
+          data.sourceKind,
+          Boolean(data.isSample || sourceId.startsWith("sample_"))
+        );
+        const resolvedTitle = data.title || "Reading page";
+        setTitle(resolvedTitle);
         setPageText(data.text);
+        setSourceKind(resolvedKind);
         const sents = splitReadAlongSentences(data.text);
         setSentences(sents);
         try {
@@ -840,7 +864,13 @@ export function ListenModeClient() {
           setCurrentIdx(0);
         }
         setPhase("ready");
-        announce(`${data.title || "Reading page"}. ${strings.guideIntro}`);
+        announce(
+          buildListenIntroLine({
+            title: resolvedTitle,
+            sourceKind: resolvedKind,
+            languageId: parsed.languageId,
+          })
+        );
       } catch {
         if (!active) return;
         if (sourceId.startsWith("sample_")) {
@@ -849,9 +879,16 @@ export function ListenModeClient() {
           if (match) {
             setTitle(match.title);
             setPageText(match.text);
+            setSourceKind("sample");
             setSentences(splitReadAlongSentences(match.text));
             setPhase("ready");
-            announce(`${match.title}. ${strings.guideIntro}`);
+            announce(
+              buildListenIntroLine({
+                title: match.title,
+                sourceKind: "sample",
+                languageId: parsed.languageId,
+              })
+            );
             return;
           }
         }
@@ -866,28 +903,62 @@ export function ListenModeClient() {
       cleanupMic();
       stopAudio();
     };
-  }, [announce, cleanupMic, parsed.sourceId, stopAudio, stopThinkingTick, strings.expired, strings.guideIntro]);
+  }, [announce, cleanupMic, parsed.languageId, parsed.sourceId, stopAudio, stopThinkingTick, strings.expired]);
 
   // Speak one short intro on open (or expired message); respects browser autoplay policies
   useEffect(() => {
     if (introSpoken) return;
-      if (phase === "expired") {
-        setIntroSpoken(true);
+    if (phase === "expired") {
+      setIntroSpoken(true);
       const mySeq = ++playingSeqRef.current;
-      void speakOne(strings.expired, mySeq).catch(() => {});
+      void speakOne(strings.expired, mySeq).catch(() => {
+        setIntroBlocked(true);
+      });
     } else if (phase === "ready" && title) {
       setIntroSpoken(true);
       const mySeq = ++playingSeqRef.current;
-      const introLine = `${title}. ${strings.guideIntro} ${strings.photoDisclaimer}`;
-      void speakOne(introLine, mySeq).catch(() => {});
+      const introLine = buildListenIntroLine({
+        title,
+        sourceKind,
+        languageId: parsed.languageId,
+      });
+      void speakOne(introLine, mySeq)
+        .then(() => setIntroBlocked(false))
+        .catch(() => setIntroBlocked(true));
     }
-  }, [introSpoken, phase, speakOne, strings.expired, strings.guideIntro, strings.photoDisclaimer, title]);
+  }, [introSpoken, parsed.languageId, phase, sourceKind, speakOne, strings.expired, title]);
 
-  // Keyboard shortcuts: Space = Play/Pause, A = Ask, Q = Quiz, R = Repeat, Esc = Stop
+  const handleReplayInstructions = useCallback(() => {
+    const line =
+      phaseRef.current === "expired"
+        ? strings.expired
+        : buildListenIntroLine({
+            title: title || "Reading page",
+            sourceKind,
+            languageId: parsed.languageId,
+          });
+    setIntroBlocked(false);
+    stopAudio();
+    const mySeq = playingSeqRef.current;
+    void speakOne(line, mySeq)
+      .then(() => {
+        if (phaseRef.current !== "expired") setPhase("ready");
+      })
+      .catch(() => {
+        setIntroBlocked(true);
+      });
+  }, [parsed.languageId, sourceKind, speakOne, stopAudio, strings.expired, title]);
+
+  // Keyboard shortcuts: Space (when not on a button/link) = Play/Pause, A = Ask, Q = Quiz, R = Repeat, Esc = Stop
   useEffect(() => {
     const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.metaKey || evt.ctrlKey || evt.altKey) return;
       const target = evt.target as HTMLElement | null;
-      const action = mapListenShortcutKey(evt.key, target?.tagName);
+      const action = mapListenShortcutKey(
+        evt.key,
+        target?.tagName,
+        target?.getAttribute?.("role")
+      );
       if (!action) return;
       if (action === "toggle_play") {
         evt.preventDefault();
@@ -933,14 +1004,25 @@ export function ListenModeClient() {
       <h1 className="sr-only">{title ? `Listen to ${title}` : "Sutradhar Listen mode"}</h1>
 
       {/* Always-live screen reader status region */}
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="border-b border-white/25 bg-zinc-950 px-4 py-3 text-center text-base font-medium text-white"
-      >
-        <p className="truncate font-bold">{title || "Loading page…"}</p>
-        <p className="mt-0.5 text-sm text-yellow-200">{statusMsg}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/25 bg-zinc-950 px-4 py-3 text-center text-base font-medium text-white">
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="min-w-0 flex-1"
+        >
+          <p className="truncate font-bold">{title || "Loading page…"}</p>
+          <p className="mt-0.5 text-sm text-yellow-200">{statusMsg}</p>
+        </div>
+        {(introBlocked || phase === "ready" || phase === "paused") && (
+          <button
+            type="button"
+            onClick={handleReplayInstructions}
+            className="min-h-[44px] shrink-0 cursor-pointer rounded-xl border-2 border-white/80 bg-zinc-900 px-3.5 text-sm font-semibold text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+          >
+            Replay instructions
+          </button>
+        )}
       </div>
 
       {/* Low-confidence transcript confirmation bar */}
@@ -972,23 +1054,19 @@ export function ListenModeClient() {
         </div>
       )}
 
-      {/* Three huge plain stacked buttons (no hold or double-tap gestures for TalkBack/VoiceOver) */}
+      {/* Three huge plain stacked buttons (visible text = accessible name; hints linked via aria-describedby) */}
       <div className="grid flex-1 grid-rows-3 gap-3 p-3">
         <button
           type="button"
           onClick={handleTogglePlay}
           aria-pressed={isReading}
-          aria-label={
-            isReading
-              ? `Pause reading sentence ${currentIdx + 1} of ${sentences.length}`
-              : `Play reading from sentence ${currentIdx + 1} of ${sentences.length}`
-          }
+          aria-describedby="listen-play-hint"
           className="flex min-h-[120px] w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-4 border-white bg-blue-800 px-6 py-8 text-center text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
         >
           <span className="text-3xl font-extrabold tracking-tight sm:text-4xl">
             {isReading ? "Pause" : "Play"}
           </span>
-          <span className="mt-2 text-lg font-medium text-blue-100">
+          <span id="listen-play-hint" className="mt-2 text-lg font-medium text-blue-100">
             {sentences.length > 0
               ? `Sentence ${currentIdx + 1} of ${sentences.length}`
               : "Loading page"}
@@ -999,16 +1077,16 @@ export function ListenModeClient() {
           type="button"
           onClick={startVoiceAsk}
           aria-pressed={isListening}
-          aria-label={isListening ? "Stop recording your question" : "Ask a question by voice"}
+          aria-describedby="listen-ask-hint"
           className={`flex min-h-[120px] w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-4 border-white px-6 py-8 text-center text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${
             isListening ? "bg-red-800" : "bg-emerald-800"
           }`}
         >
           <span className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-            {isListening ? "Listening…" : phase === "thinking" ? "Thinking…" : "Ask a question"}
+            {isListening ? "Stop asking" : phase === "thinking" ? "Thinking…" : "Ask a question"}
           </span>
-          <span className="mt-2 text-lg font-medium text-emerald-100">
-            {isListening ? "Tap again to stop" : "Tap and speak"}
+          <span id="listen-ask-hint" className="mt-2 text-lg font-medium text-emerald-100">
+            {isListening ? "Listening — tap again to stop" : "Tap and speak"}
           </span>
         </button>
 
@@ -1016,11 +1094,7 @@ export function ListenModeClient() {
           type="button"
           onClick={() => void startVoiceQuiz()}
           aria-pressed={isQuizBusy}
-          aria-label={
-            phase === "quiz_listening"
-              ? "Stop answering quiz question"
-              : "Quiz me by voice"
-          }
+          aria-describedby="listen-quiz-hint"
           className={`flex min-h-[120px] w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-4 border-white px-6 py-8 text-center text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${
             phase === "quiz_listening" ? "bg-red-800" : "bg-amber-800"
           }`}
@@ -1029,10 +1103,10 @@ export function ListenModeClient() {
             {phase === "quiz_loading"
               ? "Building quiz…"
               : phase === "quiz_listening"
-                ? "Listening…"
+                ? "Stop quiz"
                 : "Quiz me"}
           </span>
-          <span className="mt-2 text-lg font-medium text-amber-100">
+          <span id="listen-quiz-hint" className="mt-2 text-lg font-medium text-amber-100">
             {quizQs.length > 0 && isQuizBusy
               ? `Question ${quizIdx + 1} of ${quizQs.length}`
               : "3 questions by voice"}

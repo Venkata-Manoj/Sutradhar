@@ -423,3 +423,34 @@ test("F10: all nine Idgah answer texts resolve to exact indices, commands work, 
   assert.ok(listenSrc.includes("if (picked === null)"));
   assert.ok(listenSrc.includes('else if (phaseRef.current === "paused")'));
 });
+
+test("F13: Listen accessibility preserves native Space on buttons, names match visible text, intros depend on source kind, and offers Replay instructions", async () => {
+  const { buildListenIntroLine } = await import("../lib/listen-mode.ts");
+
+  // Native Space preserved on interactive controls
+  assert.equal(mapListenShortcutKey(" ", "BUTTON"), null);
+  assert.equal(mapListenShortcutKey(" ", "A"), null);
+  assert.equal(mapListenShortcutKey(" ", "DIV", "button"), null);
+  assert.equal(mapListenShortcutKey(" ", "MAIN"), "toggle_play");
+  assert.equal(mapListenShortcutKey("r", "BUTTON"), "repeat");
+  assert.equal(mapListenShortcutKey("Escape", "BUTTON"), "stop");
+
+  // Source-conditioned intros
+  const photoIntro = buildListenIntroLine({ title: "Sign", sourceKind: "photo", languageId: "en-IN" });
+  const sampleIntro = buildListenIntroLine({ title: "Idgah", sourceKind: "sample", languageId: "en-IN" });
+  const pasteIntro = buildListenIntroLine({ title: "Notes", sourceKind: "paste", languageId: "en-IN" });
+  assert.match(photoIntro, /read from a photo/i);
+  assert.ok(!/read from a photo/i.test(sampleIntro));
+  assert.match(sampleIntro, /sample story/i);
+  assert.ok(!/read from a photo/i.test(pasteIntro));
+  assert.match(pasteIntro, /pasted/i);
+
+  const listenSrc = readFileSync("components/ListenModeClient.tsx", "utf8");
+  assert.ok(listenSrc.includes('aria-describedby="listen-play-hint"'));
+  assert.ok(listenSrc.includes('aria-describedby="listen-ask-hint"'));
+  assert.ok(listenSrc.includes('aria-describedby="listen-quiz-hint"'));
+  assert.ok(listenSrc.includes("Replay instructions"));
+  assert.ok(listenSrc.includes("lastAnnouncedRef"));
+  assert.ok(!listenSrc.includes('aria-label={isListening ? "Stop recording your question"'));
+  assert.ok(!listenSrc.includes('aria-label={\n            phase === "quiz_listening"'));
+});

@@ -1,7 +1,9 @@
 import {
   isValidListenSourceId,
   LISTEN_TTL_SEC,
+  normalizeListenSourceKind,
   sanitizeListenText,
+  type ListenSourceKind,
 } from "./listen-mode.ts";
 import { loadGlobalOcrCacheAsync } from "./session-store.ts";
 import { SAMPLE_INPUTS } from "./sample-inputs.ts";
@@ -10,6 +12,7 @@ export interface SavedListenSource {
   sourceId: string;
   title: string;
   text: string;
+  sourceKind?: ListenSourceKind;
   updatedAt: string;
   isSample?: boolean;
 }
@@ -37,6 +40,7 @@ export async function saveListenSourceAsync(params: {
   sourceId: string;
   title: string;
   text: string;
+  sourceKind?: ListenSourceKind;
 }): Promise<SavedListenSource> {
   const normId = params.sourceId.trim().toLowerCase();
   if (!isValidListenSourceId(normId)) {
@@ -46,13 +50,15 @@ export async function saveListenSourceAsync(params: {
   if (!cleanText) {
     throw new Error("Please include readable text before creating a listening link.");
   }
+  const isSample = normId.startsWith("sample_");
   const cleanTitle = sanitizeListenText(params.title || "Reading page").slice(0, 120) || "Reading page";
   const record: SavedListenSource = {
     sourceId: normId,
     title: cleanTitle,
     text: cleanText,
+    sourceKind: normalizeListenSourceKind(params.sourceKind, isSample),
     updatedAt: new Date().toISOString(),
-    isSample: normId.startsWith("sample_"),
+    isSample,
   };
 
   if (listenMemStore.size >= 200) {
@@ -135,6 +141,7 @@ export async function loadListenSourceAsync(
         sourceId: `sample_${sample.id}`,
         title: sample.title,
         text: sanitizeListenText(sample.text),
+        sourceKind: "sample",
         updatedAt: new Date().toISOString(),
         isSample: true,
       };
@@ -148,6 +155,7 @@ export async function loadListenSourceAsync(
       sourceId: normId,
       title: sanitizeListenText(ocr.fileName || "Reading page").slice(0, 120) || "Reading page",
       text: sanitizeListenText(ocr.ocrText),
+      sourceKind: normalizeListenSourceKind(ocr.sourceType, false),
       updatedAt: ocr.processedAt || new Date().toISOString(),
     };
   }

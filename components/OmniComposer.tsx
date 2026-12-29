@@ -5782,6 +5782,15 @@ export function OmniComposer() {
         languageId={outputLanguageId}
         readingLevel={userSettings.kidMode ? "easy" : readingLevel}
         isSample={Boolean(activeSampleId)}
+        sourceKind={
+          activeSampleId
+            ? "sample"
+            : visualContext?.sourceType === "image"
+              ? "photo"
+              : visualContext?.sourceType === "pdf"
+                ? "pdf"
+                : "paste"
+        }
         onClose={handleCloseListenLink}
       />
 

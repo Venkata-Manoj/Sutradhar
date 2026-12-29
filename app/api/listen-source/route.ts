@@ -5,6 +5,7 @@ import {
   LISTEN_SAVE_PER_IP_DAILY_CAP,
   LISTEN_TTL_SEC,
   MAX_LISTEN_TEXT_CHARS,
+  normalizeListenSourceKind,
   sanitizeListenText,
 } from "@/lib/listen-mode";
 import {
@@ -49,6 +50,7 @@ export async function GET(request: Request) {
       sourceId: found.sourceId,
       title: found.title,
       text: found.text,
+      sourceKind: normalizeListenSourceKind(found.sourceKind, Boolean(found.isSample)),
       isSample: Boolean(found.isSample),
       updatedAt: found.updatedAt,
     },
@@ -93,6 +95,7 @@ export async function POST(request: Request) {
       sourceId?: string;
       title?: string;
       text?: string;
+      sourceKind?: string;
     };
     const rawSourceId = (body.sourceId || "").trim();
     if (!isValidListenSourceId(rawSourceId)) {
@@ -119,12 +122,14 @@ export async function POST(request: Request) {
       sourceId: rawSourceId,
       title: body.title || "Reading page",
       text: cleanText,
+      sourceKind: normalizeListenSourceKind(body.sourceKind, rawSourceId.startsWith("sample_")),
     });
     return NextResponse.json(
       {
         ok: true,
         sourceId: saved.sourceId,
         title: saved.title,
+        sourceKind: saved.sourceKind,
         textLength: saved.text.length,
         expiresInDays: Math.floor(LISTEN_TTL_SEC / 86400),
       },

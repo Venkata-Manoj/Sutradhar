@@ -217,12 +217,35 @@ export function parseListenSearchParams(
   return { sourceId, languageId, level };
 }
 
+export type ListenSourceKind = "photo" | "sample" | "paste" | "pdf";
+
+export function normalizeListenSourceKind(
+  raw?: string | null,
+  fallbackIsSample = false
+): ListenSourceKind {
+  if (raw === "photo" || raw === "sample" || raw === "paste" || raw === "pdf") {
+    return raw;
+  }
+  if (raw === "image") return "photo";
+  if (raw === "text") return fallbackIsSample ? "sample" : "paste";
+  return fallbackIsSample ? "sample" : "photo";
+}
+
 export function mapListenShortcutKey(
   key: string,
-  targetTagName?: string | null
+  targetTagName?: string | null,
+  targetRole?: string | null
 ): ListenShortcutAction | null {
   const tag = (targetTagName || "").toUpperCase();
+  const role = (targetRole || "").toLowerCase();
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return null;
+  // Preserve native Space activation on focused buttons, links, and interactive controls
+  if (
+    (key === " " || key === "Spacebar") &&
+    (tag === "BUTTON" || tag === "A" || tag === "SUMMARY" || role === "button" || role === "link")
+  ) {
+    return null;
+  }
   if (key === " " || key === "Spacebar") return "toggle_play";
   if (key === "a" || key === "A") return "ask";
   if (key === "q" || key === "Q") return "quiz";
@@ -245,6 +268,9 @@ export function capListenAnswerSentences(text: string, maxSentences = 3): string
 export interface ListenStrings {
   guideIntro: string;
   photoDisclaimer: string;
+  sampleDisclaimer: string;
+  pasteDisclaimer: string;
+  pdfDisclaimer: string;
   expired: string;
   askEnd: string;
   notOnPage: string;
@@ -259,6 +285,9 @@ export interface ListenStrings {
 const DEFAULT_STRINGS: ListenStrings = {
   guideIntro: "Tap the top of the screen to listen, the middle to ask, the bottom for a quiz.",
   photoDisclaimer: "This text was read from a photo. If something sounds wrong, ask your helper.",
+  sampleDisclaimer: "This is a curated sample story.",
+  pasteDisclaimer: "This text was pasted by your helper.",
+  pdfDisclaimer: "This text was read from a PDF file. If something sounds wrong, ask your helper.",
   expired: "This listening link has expired. Ask your helper to make a new one.",
   askEnd: "Ask another, or tap Play to keep listening.",
   notOnPage: "The page doesn't say this.",
@@ -403,6 +432,27 @@ export function getListenStrings(languageId: string): ListenStrings {
     ...override,
     notOnPage: getUiStrings(languageId).offPagePrefix,
   };
+}
+
+/**
+ * Builds the opening intro conditioned on source kind so only photo sources
+ * read the photo-OCR disclaimer; samples and pasted text get accurate intros.
+ */
+export function buildListenIntroLine(params: {
+  title: string;
+  sourceKind: ListenSourceKind;
+  languageId: string;
+}): string {
+  const s = getListenStrings(params.languageId);
+  const disclaimer =
+    params.sourceKind === "sample"
+      ? s.sampleDisclaimer
+      : params.sourceKind === "paste"
+        ? s.pasteDisclaimer
+        : params.sourceKind === "pdf"
+          ? s.pdfDisclaimer
+          : s.photoDisclaimer;
+  return `${params.title}. ${s.guideIntro} ${disclaimer}`;
 }
 
 // Digit & number word aliases for voice quiz answers across all 13 language modes
