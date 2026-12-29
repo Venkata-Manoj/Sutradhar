@@ -106,8 +106,6 @@ Only what the code actually calls:
 
 ## Testing and feedback
 
-Real testers' quotes go here, word for word, first name only, only with their OK:
-
 Tester 1:
 `what i loved: Challenge a friend feature, i can easily host a real time shareable link
 where i got stuck: mostly on the UI itself, since there are a lot of features, its quite hard to navigate through the website`
