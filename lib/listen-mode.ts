@@ -253,6 +253,7 @@ export interface ListenStrings {
   wrongPrefix: string;
   scorePrefix: string;
   noSpeech: string;
+  repeatQuizPrompt: string;
 }
 
 const DEFAULT_STRINGS: ListenStrings = {
@@ -266,6 +267,7 @@ const DEFAULT_STRINGS: ListenStrings = {
   wrongPrefix: "Not quite. The right answer is:",
   scorePrefix: "Your score is",
   noSpeech: "I did not hear a question. Tap Ask to try again.",
+  repeatQuizPrompt: "I didn't catch a clear choice. Please say the option number or words again.",
 };
 
 const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
@@ -279,6 +281,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     wrongPrefix: "सही जवाब है:",
     scorePrefix: "आपका स्कोर है",
     noSpeech: "कोई आवाज़ नहीं सुनी गई। दोबारा कोशिश करने के लिए पूछें दबाएं।",
+    repeatQuizPrompt: "विकल्प साफ सुनाई नहीं दिया। कृपया विकल्प संख्या या उत्तर फिर से बोलें।",
   },
   hinglish: {
     guideIntro: "Sunne ke liye upar, sawal ke liye beech mein, aur quiz ke liye neeche tap karein.",
@@ -289,6 +292,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     rightPrefix: "Sahi jawab!",
     wrongPrefix: "Sahi jawab hai:",
     scorePrefix: "Aapka score hai",
+    repeatQuizPrompt: "Option saaf sunai nahi diya. Kripya option number ya jawab dobara bolein.",
   },
   "te-IN": {
     guideIntro: "వినడానికి పైన, ప్రశ్న అడగడానికి మధ్యలో, క్విజ్ కోసం కింద నొక్కండి.",
@@ -300,6 +304,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     wrongPrefix: "సరైన సమాధానం:",
     scorePrefix: "మీ స్కోరు",
     noSpeech: "మీ మాట వినిపించలేదు. మళ్ళీ ప్రయత్నించడానికి అడగండి నొక్కండి.",
+    repeatQuizPrompt: "సమాధానం స్పష్టంగా వినిపించలేదు. దయచేసి ఎంపిక సంఖ్య లేదా మాట మళ్ళీ చెప్పండి.",
   },
   "ta-IN": {
     guideIntro: "கேட்க மேலே, கேள்வி கேட்க நடுவில், வினாடிவினாவிற்கு கீழே தட்டவும்.",
@@ -310,6 +315,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     rightPrefix: "சரியான பதில்!",
     wrongPrefix: "சரியான பதில்:",
     scorePrefix: "உங்கள் மதிப்பெண்",
+    repeatQuizPrompt: "பதில் தெளிவாகக் கேட்கவில்லை. விருப்ப எண்ணை அல்லது சொல்லை மீண்டும் சொல்லுங்கள்.",
   },
   "kn-IN": {
     guideIntro: "ಕೇಳಲು ಮೇಲೆ, ಪ್ರಶ್ನೆ ಕೇಳಲು ಮಧ್ಯದಲ್ಲಿ, ಕ್ವಿಜ್‌ಗಾಗಿ ಕೆಳಗೆ ಒತ್ತಿ.",
@@ -320,6 +326,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     rightPrefix: "ಸರಿಯಾದ ಉತ್ತರ!",
     wrongPrefix: "ಸರಿಯಾದ ಉತ್ತರ:",
     scorePrefix: "ನಿಮ್ಮ ಅಂಕ",
+    repeatQuizPrompt: "ಉತ್ತರ ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಆಯ್ಕೆ ಸಂಖ್ಯೆ ಅಥವಾ ಪದವನ್ನು ಮತ್ತೆ ಹೇಳಿ.",
   },
   "ml-IN": {
     guideIntro: "കേൾക്കാൻ മുകളിലും, ചോദ്യം ചോദിക്കാൻ നടുവിലും, ക്വിസിന് താഴെയും തൊടുക.",
@@ -330,6 +337,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     rightPrefix: "ശരിയുത്തരം!",
     wrongPrefix: "ശരിയുത്തരം:",
     scorePrefix: "നിങ്ങളുടെ സ്കോർ",
+    repeatQuizPrompt: "ഉത്തരം വ്യക്തമായി കേട്ടില്ല. ദയവായി തിരഞ്ഞെടുപ്പ് നമ്പറോ വാക്കുകളോ വീണ്ടും പറയൂ.",
   },
   "bn-IN": {
     guideIntro: "শুনতে উপরে, প্রশ্ন করতে মাঝে, আর কুইজের জন্য নিচে ট্যাপ করুন।",
@@ -340,6 +348,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     rightPrefix: "সঠিক উত্তর!",
     wrongPrefix: "সঠিক উত্তর হলো:",
     scorePrefix: "আপনার স্কোর",
+    repeatQuizPrompt: "উত্তরটি পরিষ্কার শোনা যায়নি। অনুগ্রহ করে বিকল্প নম্বর বা উত্তর আবার বলুন।",
   },
   "mr-IN": {
     guideIntro: "ऐकण्यासाठी वर, प्रश्न विचारण्यासाठी मध्ये आणि क्विझसाठी खाली टॅप करा.",
@@ -350,6 +359,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     rightPrefix: "बरोबर उत्तर!",
     wrongPrefix: "बरोबर उत्तर आहे:",
     scorePrefix: "तुमचा गुण",
+    repeatQuizPrompt: "पर्याय स्पष्ट ऐकू आला नाही. कृपया पर्याय क्रमांक किंवा उत्तर पुन्हा सांगा.",
   },
   "gu-IN": {
     guideIntro: "સાંભળવા ઉપર, પ્રશ્ન પૂછવા વચ્ચે, અને ક્વિઝ માટે નીચે ટેપ કરો.",
@@ -360,6 +370,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     rightPrefix: "સાચો જવાબ!",
     wrongPrefix: "સાચો જવાબ છે:",
     scorePrefix: "તમારો સ્કોર",
+    repeatQuizPrompt: "જવાબ સ્પષ્ટ સંભળાયો નથી. કૃપા કરીને વિકલ્પ નંબર અથવા શબ્દો ફરીથી બોલો.",
   },
   "pa-IN": {
     guideIntro: "ਸੁਣਨ ਲਈ ਉੱਪਰ, ਸਵਾਲ ਲਈ ਵਿਚਕਾਰ, ਅਤੇ ਕੁਇਜ਼ ਲਈ ਹੇਠਾਂ ਟੈਪ ਕਰੋ।",
@@ -370,6 +381,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     rightPrefix: "ਸਹੀ ਜਵਾਬ!",
     wrongPrefix: "ਸਹੀ ਜਵਾਬ ਹੈ:",
     scorePrefix: "ਤੁਹਾਡਾ ਸਕੋਰ",
+    repeatQuizPrompt: "ਚੋਣ ਸਾਫ਼ ਸੁਣਾਈ ਨਹੀਂ ਦਿੱਤੀ। ਕਿਰਪਾ ਕਰਕੇ ਵਿਕਲਪ ਨੰਬਰ ਜਾਂ ਜਵਾਬ ਦੁਬਾਰਾ ਬੋਲੋ।",
   },
   "od-IN": {
     guideIntro: "ଶୁଣିବାକୁ ଉପରେ, ପ୍ରଶ୍ନ ପଚାରିବାକୁ ମଝିରେ, ଏବଂ କ୍ୱିଜ୍ ପାଇଁ ତଳେ ଟ୍ୟାପ୍ କରନ୍ତୁ।",
@@ -380,6 +392,7 @@ const LISTEN_STRINGS_BY_LANG: Record<string, Partial<ListenStrings>> = {
     rightPrefix: "ସଠିକ୍ ଉତ୍ତର!",
     wrongPrefix: "ସଠିକ୍ ଉତ୍ତର:",
     scorePrefix: "ଆପଣଙ୍କ ସ୍କୋର୍",
+    repeatQuizPrompt: "ଉତ୍ତର ସ୍ପଷ୍ଟ ଶୁଣାଗଲା ନାହିଁ। ଦୟାକରି ବିକଳ୍ପ ନମ୍ବର କିମ୍ବା ଉତ୍ତର ପୁଣି କୁହନ୍ତୁ।",
   },
 };
 
@@ -453,10 +466,11 @@ function normalizeMatchText(s: string): string {
 }
 
 /**
- * Matches a spoken quiz answer to an option index by:
- * 1. Option number / ordinal word across all 13 language modes (en, hi, te, ta, kn, ml, bn, mr, gu, pa, od, hinglish, tenglish)
- * 2. Exact or substring normalized match against option text
- * 3. Token overlap fuzzy match (>= 0.5 overlap)
+ * Matches a spoken quiz answer to an option index in strict priority order:
+ * 1. Exact normalized option text first (so "Three paise" -> 0, "One rupee" -> 2, never hijacked by number words!)
+ * 2. Whole option command match (e.g. "one", "1", "option 2", "दूसरा", "ఒకటి") — never partial substring inside longer text
+ * 3. Unique unambiguous substring or high-confidence token overlap (>= 0.6)
+ * Returns null for ambiguous, tied, empty, or unclear answers so callers repeat without scoring.
  */
 export function matchVoiceQuizOption(
   transcript: string,
@@ -464,35 +478,50 @@ export function matchVoiceQuizOption(
 ): number | null {
   const norm = normalizeMatchText(transcript);
   if (!norm || options.length === 0) return null;
-  const tokens = norm.split(" ").filter(Boolean);
 
-  // 1. Check option numbers / spoken ordinals
+  // 1. Exact normalized option text first
+  const exactHits: number[] = [];
+  for (let idx = 0; idx < options.length; idx++) {
+    const optNorm = normalizeMatchText(options[idx]);
+    if (optNorm && norm === optNorm) exactHits.push(idx);
+  }
+  if (exactHits.length === 1) return exactHits[0];
+  if (exactHits.length > 1) return null;
+
+  // 2. Whole option command match (entire utterance matches an alias, e.g. "one" or "option 2")
+  const cmdHits: number[] = [];
   for (let idx = 0; idx < Math.min(options.length, 4); idx++) {
     const words = OPTION_NUMBER_WORDS[idx] || [];
     for (const w of words) {
       const nw = normalizeMatchText(w);
-      if (!nw) continue;
-      if (nw.includes(" ")) {
-        if (norm.includes(nw)) return idx;
-      } else if (norm === nw || tokens.includes(nw)) {
-        return idx;
+      if (nw && norm === nw) {
+        cmdHits.push(idx);
+        break;
       }
     }
   }
+  if (cmdHits.length === 1) return cmdHits[0];
+  if (cmdHits.length > 1) return null;
 
-  // 2. Exact / substring match against option text
+  // 3. Unique unambiguous substring match
+  const subHits: number[] = [];
   for (let idx = 0; idx < options.length; idx++) {
     const optNorm = normalizeMatchText(options[idx]);
     if (!optNorm) continue;
-    if (norm === optNorm || norm.includes(optNorm) || (norm.length >= 3 && optNorm.includes(norm))) {
-      return idx;
+    if (norm.includes(optNorm) || (norm.length >= 4 && optNorm.includes(norm))) {
+      subHits.push(idx);
     }
   }
+  if (subHits.length === 1) return subHits[0];
+  if (subHits.length > 1) return null;
 
-  // 3. Token-overlap fuzzy match
-  const tSet = new Set(tokens.filter((t) => t.length >= 2));
+  // 4. Unambiguous token-overlap fuzzy match (>= 0.6 overlap, strictly unique leader)
+  const tokens = norm.split(" ").filter((t) => t.length >= 2);
+  if (tokens.length === 0) return null;
+  const tSet = new Set(tokens);
   let bestIdx = -1;
   let bestScore = 0;
+  let tied = false;
   for (let idx = 0; idx < options.length; idx++) {
     const optTokens = normalizeMatchText(options[idx])
       .split(" ")
@@ -503,12 +532,17 @@ export function matchVoiceQuizOption(
       if (tSet.has(ot)) hits += 1;
     }
     const score = hits / Math.max(1, optTokens.length);
-    if (score >= 0.5 && score > bestScore) {
-      bestScore = score;
-      bestIdx = idx;
+    if (score >= 0.6) {
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = idx;
+        tied = false;
+      } else if (score === bestScore) {
+        tied = true;
+      }
     }
   }
-  return bestIdx >= 0 ? bestIdx : null;
+  return !tied && bestIdx >= 0 ? bestIdx : null;
 }
 
 export function playListenCue(kind: "mic_open" | "mic_close" | "thinking_tick"): void {

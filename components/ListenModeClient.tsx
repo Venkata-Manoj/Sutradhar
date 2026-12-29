@@ -554,9 +554,24 @@ export function ListenModeClient() {
       const ok = await speakLines([prompt], "quiz_speaking");
       if (ok) {
         await startRecording("quiz");
+      } else if (phaseRef.current === "paused") {
+        setPhase("ready");
       }
     },
     [announce, speakLines, startRecording, strings.optionWord, strings.scorePrefix]
+  );
+
+  const repeatCurrentQuizQuestion = useCallback(
+    async (qs: ListenQuizQuestion[], idx: number) => {
+      announce(strings.repeatQuizPrompt);
+      const ok = await speakLines([strings.repeatQuizPrompt], "quiz_speaking");
+      if (ok) {
+        await askQuizQuestion(qs, idx);
+      } else {
+        setPhase("ready");
+      }
+    },
+    [announce, askQuizQuestion, speakLines, strings.repeatQuizPrompt]
   );
 
   const gradeQuizVoiceAnswer = useCallback(
@@ -569,6 +584,11 @@ export function ListenModeClient() {
         return;
       }
       const picked = matchVoiceQuizOption(transcript, q.options);
+      // Ambiguous or unclear answers repeat the SAME question without changing score
+      if (picked === null) {
+        await repeatCurrentQuizQuestion(qs, idx);
+        return;
+      }
       const isCorrect = picked === q.correctIndex;
       const nextScore = quizScoreRef.current + (isCorrect ? 1 : 0);
       setQuizScore(nextScore);
@@ -581,14 +601,20 @@ export function ListenModeClient() {
       const ok = await speakLines([`${feedback}${lineNote}`], "quiz_speaking");
       if (ok) {
         await askQuizQuestion(qs, idx + 1);
+      } else {
+        setPhase("ready");
       }
     },
-    [announce, askQuizQuestion, speakLines, strings.rightPrefix, strings.wrongPrefix]
+    [announce, askQuizQuestion, repeatCurrentQuizQuestion, speakLines, strings.rightPrefix, strings.wrongPrefix]
   );
 
   const onRecordingComplete = useCallback(
     async (blob: Blob, intent: ListenRecordingIntent) => {
       if (!heardSpeechRef.current || speechMsRef.current < MIN_SPEECH_DURATION_MS) {
+        if (intent === "quiz" && quizQsRef.current[quizIdxRef.current]) {
+          await repeatCurrentQuizQuestion(quizQsRef.current, quizIdxRef.current);
+          return;
+        }
         setPhase("ready");
         announce(strings.noSpeech);
         await speakFeedbackAndReset([strings.noSpeech]);
@@ -609,6 +635,10 @@ export function ListenModeClient() {
 
         if (result.status === "no_speech") {
           setPendingConfirm(null);
+          if (intent === "quiz" && quizQsRef.current[quizIdxRef.current]) {
+            await repeatCurrentQuizQuestion(quizQsRef.current, quizIdxRef.current);
+            return;
+          }
           setPhase("ready");
           announce(result.message);
           await speakFeedbackAndReset([result.message]);
@@ -653,6 +683,7 @@ export function ListenModeClient() {
       gradeQuizVoiceAnswer,
       langOpt.ttsLanguageCode,
       parsed.languageId,
+      repeatCurrentQuizQuestion,
       speakFeedbackAndReset,
       strings.noSpeech,
     ]

@@ -365,3 +365,61 @@ test("F09: ListenLinkModal separates draft init from focus/keyboard effects, use
   assert.ok(composerSrc.includes("const handleCloseListenLink = useCallback(() => setListenLinkOpen(false), []);"));
   assert.ok(composerSrc.includes("onClose={handleCloseListenLink}"));
 });
+
+test("F10: all nine Idgah answer texts resolve to exact indices, commands work, and unclear/silent replies repeat without scoring", async () => {
+  const { IDGAH_TOUR_QUIZ } = await import("../lib/judge-tour.ts");
+
+  // Rotate options across positions so each answer text is verified at its own non-trivial index
+  assert.equal(IDGAH_TOUR_QUIZ.length, 3);
+  for (let qi = 0; qi < IDGAH_TOUR_QUIZ.length; qi++) {
+    const opts = IDGAH_TOUR_QUIZ[qi].options;
+    assert.equal(opts.length, 3);
+    for (let targetIdx = 0; targetIdx < opts.length; targetIdx++) {
+      assert.equal(
+        matchVoiceQuizOption(opts[targetIdx], opts),
+        targetIdx,
+        `Q${qi} option "${opts[targetIdx]}" should resolve to index ${targetIdx}`
+      );
+    }
+  }
+
+  // Specific regression cases: "Three paise" vs "One rupee", whole commands, ambiguous, silence
+  const q0 = ["Three paise", "Ten paise", "One rupee"];
+  assert.equal(matchVoiceQuizOption("Three paise", q0), 0);
+  assert.equal(matchVoiceQuizOption("One rupee", q0), 2);
+  assert.equal(matchVoiceQuizOption("one", q0), 0);
+  assert.equal(matchVoiceQuizOption("option 2", q0), 1);
+  assert.equal(matchVoiceQuizOption("one or two", q0), null);
+  assert.equal(matchVoiceQuizOption("unclear mumble", q0), null);
+  assert.equal(matchVoiceQuizOption("", q0), null);
+
+  // Verify index & score stay unchanged on unclear/silent reply and advance only on matched answer
+  const simulate = (state, transcript) => {
+    const picked = matchVoiceQuizOption(transcript, q0);
+    if (picked === null) return { ...state, repeated: true };
+    return {
+      index: state.index + 1,
+      score: state.score + (picked === 0 ? 1 : 0),
+      repeated: false,
+    };
+  };
+  const s0 = { index: 0, score: 0, repeated: false };
+  const sUnclear = simulate(s0, "maybe the first or third");
+  assert.deepEqual(sUnclear, { index: 0, score: 0, repeated: true });
+  const sSilence = simulate(sUnclear, "   ");
+  assert.deepEqual(sSilence, { index: 0, score: 0, repeated: true });
+  const sWrong = simulate(sSilence, "One rupee");
+  assert.deepEqual(sWrong, { index: 1, score: 0, repeated: false });
+  const sRight = simulate({ index: 0, score: 0, repeated: false }, "Three paise");
+  assert.deepEqual(sRight, { index: 1, score: 1, repeated: false });
+
+  // Localized repeat prompt exists and ListenModeClient wires repeat + stale-Pause reset
+  assert.ok(getListenStrings("en-IN").repeatQuizPrompt.length > 10);
+  assert.ok(getListenStrings("hi-IN").repeatQuizPrompt.length > 10);
+  assert.ok(getListenStrings("te-IN").repeatQuizPrompt.length > 10);
+
+  const listenSrc = readFileSync("components/ListenModeClient.tsx", "utf8");
+  assert.ok(listenSrc.includes("repeatCurrentQuizQuestion("));
+  assert.ok(listenSrc.includes("if (picked === null)"));
+  assert.ok(listenSrc.includes('else if (phaseRef.current === "paused")'));
+});
