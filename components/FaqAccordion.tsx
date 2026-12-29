@@ -15,7 +15,7 @@ const FAQS = [
   },
   {
     q: "Is my photo stored?",
-    a: "Raw image bytes are never saved to disk or logged by our server, and nothing is sold or shared. When you upload a photo or PDF, we compute a SHA-256 hash and cache only the extracted OCR text in bounded session state (up to 5 extractions per session, expiring after 30 minutes of inactivity in server memory, or optional Upstash Redis TTL when configured). Click 'Clear context' or 'New session' anytime to wipe it.",
+    a: "Raw image bytes and voice recordings are never saved to disk or logged by our app server. Uploaded images/PDFs are sent to Sarvam AI for OCR, and extracted text is cached in session state (30-minute TTL) and a global OCR cache (7-day TTL) in server memory or optional Upstash Redis. Your Reading Trail, saved words, review deck, and shelf search vectors stay in browser localStorage. Vercel Web Analytics tracks aggregate page views. Click 'Clear context' or 'New chat' anytime to clear active session state.",
   },
   {
     q: "What kinds of images work best?",

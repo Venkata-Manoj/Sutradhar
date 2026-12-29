@@ -3146,4 +3146,126 @@ test("F04: judge tour snapshots/restores state, keeps receipt & words in memory,
   assert.ok(btnSrc.includes("isJudgeTourComplete()"));
 });
 
+test("F05: family card excludes child name from outgoing payload, prompt, logs, and signed voice text; privacy & FAQ are accurate", async () => {
+  const { existsSync, readFileSync } = await import("node:fs");
+  const { registerHooks } = await import("node:module");
+  const pathMod = await import("node:path");
+  const { fileURLToPath, pathToFileURL } = await import("node:url");
+
+  const panelSrc = readFileSync("components/FamilyCardPanel.tsx", "utf8");
+  assert.ok(!panelSrc.includes("childName"));
+  assert.ok(!panelSrc.includes("First name (stays local)"));
+
+  const privacySrc = readFileSync("app/privacy/page.tsx", "utf8");
+  assert.ok(privacySrc.includes("Upstash Redis"));
+  assert.ok(privacySrc.includes("localStorage"));
+  assert.ok(privacySrc.includes("Vercel Web Analytics"));
+  assert.ok(privacySrc.includes("/v2/embeddings"));
+  assert.ok(privacySrc.includes("cloud speech services"));
+  assert.ok(privacySrc.includes("each provider"));
+
+  const faqSrc = readFileSync("components/FaqAccordion.tsx", "utf8");
+  assert.ok(faqSrc.includes("7-day TTL"));
+  assert.ok(faqSrc.includes("Vercel Web Analytics"));
+  assert.ok(faqSrc.includes("localStorage"));
+
+  // Invoke real POST /api/family-card with a fictitious marker name and assert zero leakage
+  const repoRoot = pathMod.resolve(pathMod.dirname(fileURLToPath(import.meta.url)), "..");
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === "server-only") {
+        return { url: "data:text/javascript,export {}", shortCircuit: true };
+      }
+      if (specifier === "next/server") {
+        return nextResolve("next/server.js", context);
+      }
+      if (specifier.startsWith("@/")) {
+        const base = pathMod.join(repoRoot, specifier.slice(2));
+        for (const cand of [base, `${base}.ts`, `${base}.tsx`, pathMod.join(base, "index.ts")]) {
+          if (existsSync(cand)) return nextResolve(pathToFileURL(cand).href, context);
+        }
+      }
+      if (
+        (specifier.startsWith("./") || specifier.startsWith("../")) &&
+        context.parentURL?.startsWith("file:") &&
+        !context.parentURL.includes("/node_modules/")
+      ) {
+        const parentDir = pathMod.dirname(fileURLToPath(context.parentURL));
+        const base = pathMod.resolve(parentDir, specifier);
+        if (!existsSync(base)) {
+          for (const cand of [`${base}.ts`, `${base}.tsx`, `${base}.js`, pathMod.join(base, "index.ts")]) {
+            if (existsSync(cand)) return nextResolve(pathToFileURL(cand).href, context);
+          }
+        }
+      }
+      return nextResolve(specifier, context);
+    },
+  });
+
+  const { POST } = await import("../app/api/family-card/route.ts");
+  const prevFetch = globalThis.fetch;
+  const prevKey = process.env.SARVAM_API_KEY;
+  const prevPass = process.env.DEMO_PASSCODE;
+  const prevSite = process.env.NEXT_PUBLIC_SITE_URL;
+  process.env.SARVAM_API_KEY = "test-secret-key-f05";
+  process.env.DEMO_PASSCODE = "";
+  process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+
+  let sentBody = "";
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes("/v2/chat/completions")) {
+      sentBody = String(init?.body || "");
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  summary: "Today's reading was Idgah.",
+                  dinnerQuestion: "Why did Hamid buy iron tongs?",
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    throw new Error(`Unexpected fetch: ${String(url)}`);
+  };
+
+  try {
+    const marker = "PRIVACY_MARKER_9917";
+    const req = new Request("http://localhost:3000/api/family-card", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        origin: "http://localhost:3000",
+        "x-forwarded-for": "203.0.113.55",
+      },
+      body: JSON.stringify({
+        title: "Idgah",
+        sampleId: "sample-premchand",
+        familyLanguageId: "en-IN",
+        kidMode: true,
+        childName: marker,
+      }),
+    });
+    const res = await POST(req);
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.ok(!sentBody.includes(marker), "Marker name leaked into outgoing LLM prompt");
+    assert.ok(!JSON.stringify(json).includes(marker), "Marker name leaked into response/cardText");
+    assert.ok(json.cardToken && json.cardText);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = prevKey;
+    if (prevPass === undefined) delete process.env.DEMO_PASSCODE;
+    else process.env.DEMO_PASSCODE = prevPass;
+    if (prevSite === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = prevSite;
+  }
+});
+
 

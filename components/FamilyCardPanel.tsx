@@ -45,7 +45,6 @@ export function FamilyCardPanel({
   onClose: () => void;
 }) {
   const [familyLangId, setFamilyLangId] = useState(DEFAULT_FAMILY_LANGUAGE_ID);
-  const [childName, setChildName] = useState("");
   const [content, setContent] = useState<
     (FamilyCardContent & {
       cardText?: string;
@@ -389,7 +388,6 @@ export function FamilyCardPanel({
           wpmTrend,
           familyLanguageId: familyLangId,
           kidMode,
-          childName: kidMode ? childName.trim() : "",
         }),
       });
       if (res.status === 401) {
@@ -524,7 +522,7 @@ export function FamilyCardPanel({
         <div>
           <h4 className="text-sm font-semibold text-[var(--ink-primary)]">For family</h4>
           <p className="text-[11px] text-[var(--ink-secondary)]">
-            Built from local Reading Trail data only. Nothing about the learner is stored on our server.
+            No child&apos;s name is sent to our server or AI provider. Card text is generated via Sarvam 105B and not stored in a database.
           </p>
         </div>
         <button
@@ -554,16 +552,6 @@ export function FamilyCardPanel({
             ))}
           </select>
         </label>
-        {kidMode && (
-          <input
-            type="text"
-            value={childName}
-            onChange={(e) => setChildName(e.target.value.slice(0, 24))}
-            placeholder="First name (stays local)"
-            aria-label="First name (stays in your browser)"
-            className="w-full min-w-0 max-w-full rounded-full border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-1 text-xs sm:w-auto"
-          />
-        )}
         <button
           type="button"
           disabled={loading}
@@ -670,7 +658,7 @@ export function FamilyCardPanel({
               <span className="min-w-0 break-words">{VOICE_CLONE_CONSENT_LABEL}</span>
             </label>
             <p className="text-[11px] text-[var(--ink-muted)]">
-              Record 10 to 15 seconds (&ldquo;Hi, I&apos;m Amma, reading with you&rdquo;). Kept in memory only; never saved on any server.
+              Record 10 to 15 seconds (&ldquo;Hi, I&apos;m Amma, reading with you&rdquo;). Sent over HTTPS to Sarvam AI to synthesize this card only; not saved by our app.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {!cloneRecording ? (

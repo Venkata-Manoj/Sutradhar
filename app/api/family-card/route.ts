@@ -62,7 +62,6 @@ export async function POST(request: Request) {
       wpmTrend?: number[];
       familyLanguageId?: string;
       kidMode?: boolean;
-      childName?: string;
     } | null;
 
     let pageText = "";
@@ -86,6 +85,7 @@ export async function POST(request: Request) {
         : DEFAULT_FAMILY_LANGUAGE_ID;
     const langOpt = getOutputLanguage(familyLanguageId);
 
+    // Never forward any child or learner name to the AI provider prompt or signed voice text.
     const hint = buildFamilyPromptHint({
       title,
       quizScoreLabel: body?.quizScoreLabel,
@@ -97,13 +97,9 @@ export async function POST(request: Request) {
         : [],
       familyLanguageId,
       kidMode: Boolean(body?.kidMode),
-      childName: typeof body?.childName === "string" ? body.childName.slice(0, 24) : "",
     });
 
-    const cleanChild = typeof body?.childName === "string" ? body.childName.trim().slice(0, 24) : "";
-    const subjectLine = cleanChild
-      ? `Write from the family's side in third person (e.g. "${cleanChild} read ${title} today"), NEVER "we read".`
-      : `Write from the family's side (e.g. "Today's reading was ${title}"), NEVER "we read".`;
+    const subjectLine = `Write from the family's side (e.g. "Today's reading was ${title}"), NEVER "we read". Do not invent or include any child's name.`;
 
     const prompt = [
       `Write a short, warm family reading update (2 sentences max) plus ONE specific question to ask at dinner.`,
