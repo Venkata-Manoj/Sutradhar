@@ -3561,4 +3561,61 @@ test("F07 acceptance: mocked library page buffers & truncates unrelated cricket 
   assert.ok(listenSrc.includes("clampToLocalizedRefusal("));
 });
 
+test("F08: blank Idgah Compare reuses saved Hamid trio (0 chat requests); new question supersedes default; Page Talk stops on language change", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { resolveCompareQuery } = await import("../lib/sample-inputs.ts");
+  const { lookupCachedSampleAnswer } = await import("../lib/sample-cache.ts");
+
+  // 1. Blank Idgah Compare selects defaultQuery and hits all 3 cached Hamid answers
+  const blankIdgah = resolveCompareQuery({
+    currentQuestion: "",
+    activeSampleId: "sample-premchand",
+    guideMode: "book",
+    hasVisualContext: true,
+    sourceType: "text",
+  });
+  assert.equal(blankIdgah.usesSampleDefault, true);
+  assert.match(blankIdgah.query, /Hamid/i);
+
+  const bundle = JSON.parse(readFileSync("public/cache/samples.json", "utf8"));
+  for (const pid of ["expert_guide", "simple_explainer", "storyteller"]) {
+    const hit = lookupCachedSampleAnswer(bundle, "sample-premchand", pid, "en-IN");
+    assert.ok(hit?.replyText, `Expected cached Idgah ${pid} en-IN answer`);
+    assert.match(hit.replyText, /Hamid/i);
+  }
+
+  // 2. Switching sources and entering a new question supersedes the default
+  const custom = resolveCompareQuery({
+    currentQuestion: "What happened to the lion at the well?",
+    activeSampleId: "sample-panchatantra",
+    guideMode: "book",
+    hasVisualContext: true,
+    sourceType: "text",
+  });
+  assert.equal(custom.usesSampleDefault, false);
+  assert.equal(custom.query, "What happened to the lion at the well?");
+
+  // 3. Book fallback uses book-specific wording (no exhibit/plaque)
+  const bookFallback = resolveCompareQuery({
+    currentQuestion: "   ",
+    activeSampleId: null,
+    guideMode: "book",
+    hasVisualContext: true,
+    sourceType: "pdf",
+  });
+  assert.equal(bookFallback.query, "Explain the main idea of this page.");
+  assert.ok(!/exhibit|plaque/i.test(bookFallback.query));
+
+  // 4. OmniComposer wiring checks
+  const composer = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composer.includes("resolveCompareQuery("));
+  assert.ok(composer.includes("compareScope"));
+  assert.ok(composer.includes("setLastSubmitText(\"\")"));
+  assert.ok(composer.includes('"Record question"'));
+  assert.ok(composer.includes("pageTalkLanguageId"));
+  assert.ok(!composer.includes('"Explain this exhibit context."'));
+  assert.ok(!composer.includes('"Explain this plaque."'));
+  assert.ok(composer.includes('getOutputLanguage(pageTalkLanguageId || outputLanguageId).label'));
+});
+
 

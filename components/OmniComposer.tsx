@@ -234,7 +234,11 @@ import {
   lookupCachedSampleAnswer,
   type SampleCacheBundle,
 } from "@/lib/sample-cache";
-import { SAMPLE_INPUTS, type SampleInput } from "@/lib/sample-inputs";
+import {
+  resolveCompareQuery,
+  SAMPLE_INPUTS,
+  type SampleInput,
+} from "@/lib/sample-inputs";
 import { chunkTextForTts } from "@/lib/tts-utils";
 import type {
   ConversationTurn,
@@ -434,6 +438,10 @@ export function OmniComposer() {
   const [compareResults, setCompareResults] = useState<
     Array<{ personaId: PersonaId; label: string; text: string; cached: boolean; error?: string }>
   >([]);
+  const [compareScope, setCompareScope] = useState<{
+    sourceId: string;
+    languageId: string;
+  } | null>(null);
   const [comparing, setComparing] = useState(false);
   const [guideMode, setGuideMode] = useState<"plaque" | "book">("book");
   const [readingLevel, setReadingLevel] = useState<ReadingLevel>("standard");
@@ -515,6 +523,7 @@ export function OmniComposer() {
   const [pageTalkLoading, setPageTalkLoading] = useState(false);
   const [pageTalkError, setPageTalkError] = useState<string | null>(null);
   const [pageTalkCached, setPageTalkCached] = useState(false);
+  const [pageTalkLanguageId, setPageTalkLanguageId] = useState<string>("en-IN");
   const [pageSaysByMsgId, setPageSaysByMsgId] = useState<Record<string, PageSaysResult>>({});
   const [pageSaysLoadingId, setPageSaysLoadingId] = useState<string | null>(null);
   const [lastTeachBack, setLastTeachBack] = useState<TeachBackResult | null>(null);
@@ -1166,10 +1175,13 @@ export function OmniComposer() {
     setPageTalkOpen(false);
     setPageTalkTurns([]);
     setPageTalkError(null);
+    setPageTalkLanguageId(outputLanguageId);
     setActiveReceipt(null);
     setTeachBackOpen(false);
     setFamilyCardOpen(false);
     setCompareResults([]);
+    setCompareScope(null);
+    setLastSubmitText("");
     setQuizQuestions([]);
     setQuizError(null);
     setHighlightedLineIndex(null);
@@ -1870,8 +1882,10 @@ export function OmniComposer() {
       const displayQuery =
         trimmed ||
         (activeCtx && activeCtx.sourceType !== "text"
-          ? "Explain what is in this uploaded image."
-          : "Explain this exhibit context.");
+          ? "Explain what is in this uploaded item."
+          : guideMode === "book"
+            ? "Explain the main idea of this page."
+            : "Explain this text.");
 
       setStage("generating");
       if (!turnHadFallback) setApiStatus("generating");
@@ -2149,6 +2163,7 @@ export function OmniComposer() {
         if (cachedTurns?.length) {
           setPageTalkTurns(cachedTurns);
           setPageTalkCached(true);
+          setPageTalkLanguageId(outputLanguageId);
           setPageTalkLoading(false);
           return;
         }
@@ -2185,6 +2200,7 @@ export function OmniComposer() {
       }
       setPageTalkTurns(data.turns);
       setPageTalkCached(Boolean(data.cached));
+      setPageTalkLanguageId(outputLanguageId);
     } catch (err) {
       setPageTalkError(err instanceof Error ? err.message : "Could not load Page Talk.");
     } finally {
@@ -2460,6 +2476,7 @@ export function OmniComposer() {
       if (preloaded?.length) {
         setPageTalkTurns(preloaded);
         setPageTalkCached(true);
+        setPageTalkLanguageId("en-IN");
         setPageTalkLoading(false);
         return;
       }
@@ -2476,6 +2493,7 @@ export function OmniComposer() {
         if (tourStepRef.current === 2) {
           setPageTalkTurns(cachedTurns);
           setPageTalkCached(true);
+          setPageTalkLanguageId("en-IN");
         }
       } catch (err) {
         if (tourStepRef.current === 2) {
@@ -3597,20 +3615,48 @@ export function OmniComposer() {
     setWhatIReadOpenKey((k) => k + 1);
   }
 
+  // Stop/clear Page Talk and scope compare results when output language changes
+  useEffect(() => {
+    if (pageTalkTurns.length > 0 && pageTalkLanguageId && pageTalkLanguageId !== outputLanguageId) {
+      audioControllerRef.current?.cancel("cancelled");
+      setReadAlongState((prev) =>
+        prev?.targetId.startsWith("ptalk:") ? null : prev
+      );
+      const nextLangLabel = getOutputLanguage(outputLanguageId).label;
+      setPageTalkTurns([]);
+      setPageTalkCached(false);
+      setPageTalkError(
+        `Language changed to ${nextLangLabel}. Tap "Listen to two friends talk" again to load it in ${nextLangLabel}.`
+      );
+    }
+    if (compareScope && compareScope.languageId !== outputLanguageId) {
+      setCompareResults([]);
+      setCompareScope(null);
+    }
+  }, [outputLanguageId, pageTalkTurns.length, pageTalkLanguageId, compareScope]);
+
   async function handleCompareAll3() {
-    const query =
-      question.trim() ||
-      lastSubmitText.trim() ||
-      (visualContext?.sourceType !== "text" && visualContext
-        ? "Explain what is in this uploaded item."
-        : "");
-    if (!query && !visualContext) {
-      setError("Pick a sample, upload a plaque/document, or type a question first.");
+    const resolved = resolveCompareQuery({
+      currentQuestion: question,
+      activeSampleId,
+      guideMode,
+      hasVisualContext: Boolean(visualContext),
+      sourceType: visualContext?.sourceType,
+    });
+    if (!resolved.query) {
+      setError("Pick a story, upload a page/PDF, or type a question first.");
       return;
     }
 
+    const mySourceRev = sourceRevRef.current;
+    const mySourceId = visualContext?.imageHash || activeSampleId || "none";
+    const myLangId = outputLanguageId;
+    const mySampleId = activeSampleId;
+    const effectiveQuery = resolved.query;
+
     setError(null);
     setComparing(true);
+    setCompareScope({ sourceId: mySourceId, languageId: myLangId });
     setCompareResults(
       PERSONA_LIST.map((p) => ({
         personaId: p.id,
@@ -3620,32 +3666,38 @@ export function OmniComposer() {
       }))
     );
 
-    const effectiveQuery = query || "Explain this plaque.";
+    // Ensure static sample bundle is loaded before checking the saved trio
+    if (mySampleId && !sampleCacheRef.current) {
+      try {
+        const res = await fetch("/cache/samples.json");
+        if (res.ok) {
+          sampleCacheRef.current = (await res.json()) as SampleCacheBundle;
+        }
+      } catch {
+        // fall through to live calls only if static cache fails
+      }
+    }
+
     await Promise.all(
       PERSONA_LIST.map(async (p) => {
-        // 1. Reuse static sample cache whenever possible (0 API calls)
-        if (activeSampleId) {
-          const sampleMeta = SAMPLE_INPUTS.find((s) => s.id === activeSampleId);
-          const isDefault =
-            sampleMeta &&
-            effectiveQuery.trim().toLowerCase() === sampleMeta.defaultQuery.trim().toLowerCase();
-          if (isDefault) {
-            const hit = lookupCachedSampleAnswer(
-              sampleCacheRef.current,
-              activeSampleId,
-              p.id,
-              outputLanguageId
+        // 1. Reuse static sample cache whenever query uses/matches sample default (0 API calls)
+        if (mySampleId && resolved.usesSampleDefault) {
+          const hit = lookupCachedSampleAnswer(
+            sampleCacheRef.current,
+            mySampleId,
+            p.id,
+            myLangId
+          );
+          if (hit) {
+            if (mySourceRev !== sourceRevRef.current) return;
+            setCompareResults((prev) =>
+              prev.map((item) =>
+                item.personaId === p.id
+                  ? { ...item, text: hit.replyText, cached: true }
+                  : item
+              )
             );
-            if (hit) {
-              setCompareResults((prev) =>
-                prev.map((item) =>
-                  item.personaId === p.id
-                    ? { ...item, text: hit.replyText, cached: true }
-                    : item
-                )
-              );
-              return;
-            }
+            return;
           }
         }
 
@@ -3658,11 +3710,11 @@ export function OmniComposer() {
               sessionId: sessionIdRef.current || undefined,
               activeSourceHash: visualContext?.imageHash || undefined,
               userMessage: effectiveQuery,
-              sampleId: activeSampleId ?? undefined,
+              sampleId: mySampleId ?? undefined,
               overridePersonaId: p.id,
               personaLocked: true,
               languageLocked: true,
-              outputLanguageId,
+              outputLanguageId: myLangId,
               guideMode,
             }),
           });
@@ -3692,6 +3744,7 @@ export function OmniComposer() {
               }
             }
           }
+          if (mySourceRev !== sourceRevRef.current) return;
           setCompareResults((prev) =>
             prev.map((item) =>
               item.personaId === p.id ? { ...item, text: reply, cached: false } : item
@@ -4689,7 +4742,7 @@ export function OmniComposer() {
                   error={pageTalkError}
                   cached={pageTalkCached}
                   dataSaver={userSettings.dataSaver}
-                  languageLabel={selectedLangOption.label}
+                  languageLabel={getOutputLanguage(pageTalkLanguageId || outputLanguageId).label}
                   readAlong={readAlongState}
                   targetId={`ptalk:${visualContext.imageHash}`}
                   onPlayAll={(startIdx = 0) => {
@@ -5340,7 +5393,7 @@ export function OmniComposer() {
                     aria-label={
                       sttStatus === "recording"
                         ? "Stop recording question"
-                        : "Ask by voice"
+                        : "Ask by voice (single recording)"
                     }
                     className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors disabled:opacity-55 ${
                       sttStatus === "recording"
@@ -5354,7 +5407,7 @@ export function OmniComposer() {
                         ? "Recording… Stop"
                         : sttStatus === "transcribing"
                           ? "Transcribing…"
-                          : "Talk"}
+                          : "Record question"}
                     </span>
                   </button>
                 </div>
@@ -5372,7 +5425,7 @@ export function OmniComposer() {
                     void submitTurn(question);
                   }
                 }}
-                placeholder='Ask about this exhibit, or say "Explain more simply in Telugu."'
+                placeholder='Ask about this page, or say "Explain more simply in Telugu."'
                 className="w-full resize-y rounded-[12px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3.5 py-2.5 text-base leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--sarvam-blue)] focus:outline-none sm:text-[14px]"
               />
 
@@ -5524,12 +5577,15 @@ export function OmniComposer() {
         </div>
       </div>
 
-      {/* Side-by-side "Compare all 3" view (Ask tab only, stacked on mobile) */}
-      {compareResults.length > 0 && (
+      {/* Side-by-side "Compare all 3" view (Ask tab only, scoped to active source & language) */}
+      {compareResults.length > 0 &&
+        (!compareScope ||
+          (compareScope.languageId === outputLanguageId &&
+            compareScope.sourceId === (visualContext?.imageHash || activeSampleId || "none"))) && (
         <section className={`paper-card space-y-3 rounded-[16px] border border-[var(--border-hairline)] p-4 sm:p-5 ${activeTab === "ask" ? "" : "hidden"}`}>
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
-              Compare all 3 voices ({selectedLangOption.label})
+              Compare all 3 voices ({getOutputLanguage(compareScope?.languageId || outputLanguageId).label})
             </h3>
             <button
               type="button"

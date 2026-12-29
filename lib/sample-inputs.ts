@@ -108,3 +108,51 @@ export const SAMPLE_INPUTS_BY_ID: Record<string, SampleInput> = SAMPLE_INPUTS.re
   },
   {} as Record<string, SampleInput>
 );
+
+/**
+ * Resolves the prompt used by "Compare the 3 styles":
+ * 1. Explicit current question (always supersedes sample defaults and prior turns)
+ * 2. Active sample's default query (hits the pre-cached trio with 0 API calls)
+ * 3. Source-specific prompt (book-first wording, never stale exhibit/plaque fallback in book mode)
+ */
+export function resolveCompareQuery(params: {
+  currentQuestion?: string;
+  activeSampleId?: string | null;
+  guideMode?: "plaque" | "book";
+  hasVisualContext?: boolean;
+  sourceType?: "text" | "image" | "pdf";
+}): { query: string; usesSampleDefault: boolean } {
+  const trimmed = (params.currentQuestion || "").trim();
+  if (trimmed) {
+    const sampleMeta = params.activeSampleId
+      ? SAMPLE_INPUTS_BY_ID[params.activeSampleId]
+      : undefined;
+    const matchesDefault = Boolean(
+      sampleMeta &&
+        trimmed.toLowerCase() === sampleMeta.defaultQuery.trim().toLowerCase()
+    );
+    return { query: trimmed, usesSampleDefault: matchesDefault };
+  }
+
+  if (params.activeSampleId && params.activeSampleId in SAMPLE_INPUTS_BY_ID) {
+    return {
+      query: SAMPLE_INPUTS_BY_ID[params.activeSampleId].defaultQuery,
+      usesSampleDefault: true,
+    };
+  }
+
+  if (params.hasVisualContext) {
+    if (params.guideMode === "book") {
+      return { query: "Explain the main idea of this page.", usesSampleDefault: false };
+    }
+    return {
+      query:
+        params.sourceType === "text"
+          ? "Explain this text."
+          : "Explain what is in this uploaded item.",
+      usesSampleDefault: false,
+    };
+  }
+
+  return { query: "", usesSampleDefault: false };
+}
