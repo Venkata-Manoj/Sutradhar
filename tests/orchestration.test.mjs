@@ -3779,4 +3779,44 @@ test("F15: quiz validates exact count, unique options, integer index, real page 
   assert.ok(receiptCardSrc.includes("NO_VERIFIED_LINE_LABEL"));
 });
 
+test("F16: all 9 book sample audio entries classify as complete or excerpt; UI labels excerpts and avoids overlapping players", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { classifySampleAudioCoverage } = await import("../lib/sample-cache.ts");
+  const bundle = JSON.parse(readFileSync("public/cache/samples.json", "utf8"));
+
+  const bookIds = ["sample-premchand", "sample-panchatantra", "sample-tagore"];
+  let checked = 0;
+  for (const sid of bookIds) {
+    const sample = bundle.samples[sid];
+    assert.ok(sample, `Missing sample ${sid}`);
+    for (const [key, ans] of Object.entries(sample.answers)) {
+      if (!ans.audioUrl) continue;
+      checked += 1;
+      const coverage = classifySampleAudioCoverage(ans.replyText, ans.audioUrl, ans.audioCoverage);
+      assert.ok(
+        coverage === "complete" || coverage === "excerpt",
+        `Expected complete or excerpt for ${sid}/${key}, got ${coverage}`
+      );
+      if (sid === "sample-premchand") {
+        assert.equal(coverage, "complete", `Idgah ${key} should fit in 1 complete chunk`);
+      } else {
+        assert.equal(coverage, "excerpt", `${sid} ${key} (>1 chunk) must be labeled excerpt`);
+      }
+    }
+  }
+  assert.equal(checked, 9, `Expected all 9 book sample audio entries, checked ${checked}`);
+
+  const msgSrc = readFileSync("components/MessageList.tsx", "utf8");
+  assert.ok(msgSrc.includes("Audio excerpt"));
+  assert.ok(msgSrc.includes("not sentence-synced"));
+
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composerSrc.includes("classifySampleAudioCoverage("));
+  assert.ok(composerSrc.includes("audioControllerRef.current?.cancel(\"cancelled\");\n          const audio = audioRef.current ?? new Audio();") || composerSrc.includes("Stop any active controller/read-along narration first"));
+  assert.ok(composerSrc.includes("audioRef.current.removeAttribute(\"src\");"));
+
+  const precacheSrc = readFileSync("scripts/precache-samples.ts", "utf8");
+  assert.ok(precacheSrc.includes("audioCoverage = totalChunkCount > 1 ? \"excerpt\" : \"complete\""));
+});
+
 

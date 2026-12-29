@@ -42,6 +42,7 @@ export interface MessageItem {
   readingLevel?: ReadingLevel;
   showCitations?: boolean;
   cachedAudioUrl?: string;
+  audioCoverage?: "complete" | "excerpt" | "none";
   stats?: TurnLatencyStats;
   evaluation?: EvaluationResult | null;
 }
@@ -394,8 +395,17 @@ export function MessageList({
                 <p className="pt-1.5 text-[11px] text-[var(--ink-muted)]">
                   {dataSaver
                     ? "Data saver is on: audio read-along is paused. Tap a sentence to highlight its source line."
-                    : msgUi.tapAnySentence}
+                    : msg.cachedAudioUrl && msg.audioCoverage === "excerpt" && readAlong?.targetId !== msg.id
+                      ? "Audio excerpt (first part only, plain MP3 — not sentence-synced). Tap a sentence to highlight its source line."
+                      : msg.cachedAudioUrl && readAlong?.targetId !== msg.id
+                        ? "Saved audio clip (plain MP3 — not sentence-synced). Tap a sentence to highlight its source line."
+                        : msgUi.tapAnySentence}
                 </p>
+                {msg.cachedAudioUrl && msg.audioCoverage === "excerpt" && (
+                  <p className="mt-1 inline-flex rounded-full border border-[var(--turmeric-border)] bg-[var(--turmeric-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--turmeric-text)]">
+                    Audio excerpt
+                  </p>
+                )}
               </div>
             ) : (
               <p

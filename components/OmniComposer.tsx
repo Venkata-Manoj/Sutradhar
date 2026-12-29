@@ -231,6 +231,7 @@ import {
 import { getOutputLanguage, isAllowedLanguageId, OUTPUT_LANGUAGES } from "@/lib/languages";
 import { isValidPersonaId, PERSONA_LIST, PERSONAS_BY_ID } from "@/lib/personas-meta";
 import {
+  classifySampleAudioCoverage,
   lookupCachedSampleAnswer,
   type SampleCacheBundle,
 } from "@/lib/sample-cache";
@@ -1511,6 +1512,11 @@ export function OmniComposer() {
           sourceTitle: sample.title,
           sourceOcrText: sample.text,
           cachedAudioUrl: cachedAnswer.audioUrl,
+          audioCoverage: classifySampleAudioCoverage(
+            cachedAnswer.replyText,
+            cachedAnswer.audioUrl,
+            cachedAnswer.audioCoverage
+          ),
           stats: { ingestMs: 0, routeMs: 0, ttftMs: 0, totalMs: 0 },
         };
         setMessages((prev) => {
@@ -1568,7 +1574,11 @@ export function OmniComposer() {
         setManualOverridePending(null);
         setApiStatus("ok");
         if (voiceEnabled && userInteractedRef.current && cachedAnswer.audioUrl) {
+          // Stop any active controller/read-along narration first so two players never overlap
+          audioControllerRef.current?.cancel("cancelled");
           const audio = audioRef.current ?? new Audio();
+          audio.pause();
+          audio.removeAttribute("src");
           audioRef.current = audio;
           audio.src = cachedAnswer.audioUrl;
           setTtsStatus("playing");
@@ -5625,7 +5635,11 @@ export function OmniComposer() {
                 {ttsStatus === "synthesizing" && (
                   <button
                     type="button"
-                    onClick={() => audioControllerRef.current?.pause()}
+                    onClick={() => {
+                      audioRef.current?.pause();
+                      audioControllerRef.current?.pause();
+                      setTtsStatus("paused");
+                    }}
                     className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
                   >
                     <PauseIcon className="h-3 w-3" />
@@ -5635,7 +5649,11 @@ export function OmniComposer() {
                 {ttsStatus === "playing" && (
                   <button
                     type="button"
-                    onClick={() => audioControllerRef.current?.pause()}
+                    onClick={() => {
+                      audioRef.current?.pause();
+                      audioControllerRef.current?.pause();
+                      setTtsStatus("paused");
+                    }}
                     className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
                   >
                     <PauseIcon className="h-3 w-3" />
@@ -5657,7 +5675,15 @@ export function OmniComposer() {
                   ttsStatus === "paused") && (
                   <button
                     type="button"
-                    onClick={() => audioControllerRef.current?.cancel("cancelled")}
+                    onClick={() => {
+                      if (audioRef.current) {
+                        audioRef.current.pause();
+                        audioRef.current.removeAttribute("src");
+                        audioRef.current.load();
+                      }
+                      audioControllerRef.current?.cancel("cancelled");
+                      setTtsStatus("cancelled");
+                    }}
                     className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
                   >
                     <StopIcon className="h-3 w-3" />

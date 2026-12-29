@@ -215,11 +215,16 @@ async function main() {
         answerCount += 1;
 
         let audioUrl: string | undefined;
+        let audioCoverage: "complete" | "excerpt" | "none" = "none";
+        let audioChunkCount = 0;
+        const totalChunkCount = chunkTextForTts(replyText).length;
         const shouldAudio =
           !SKIP_AUDIO && (ALL_AUDIO || personaId === sample.personaId);
 
         if (shouldAudio) {
           try {
+            // Note: single-chunk pre-cache produces an excerpt when totalChunkCount > 1.
+            // Full timed multi-segment playback requires approved segmented assets with offsets.
             const mp3 = await generateAudio({
               base,
               apiKey,
@@ -230,8 +235,10 @@ async function main() {
             const fileName = `${sample.id}_${personaId}_${lang.id}.mp3`;
             fs.writeFileSync(path.join(audioDir, fileName), mp3);
             audioUrl = `/cache/audio/${fileName}`;
+            audioChunkCount = 1;
+            audioCoverage = totalChunkCount > 1 ? "excerpt" : "complete";
             audioCount += 1;
-            process.stdout.write(`OK (${replyText.length}c, ${(mp3.length / 1024).toFixed(0)}KB)\n`);
+            process.stdout.write(`OK (${replyText.length}c, ${(mp3.length / 1024).toFixed(0)}KB, ${audioCoverage})\n`);
           } catch (err) {
             audioSkipped += 1;
             process.stdout.write(`OK text, audio skip (${err instanceof Error ? err.message : "err"})\n`);
@@ -248,6 +255,9 @@ async function main() {
           voicePreset: spk,
           replyText,
           audioUrl,
+          audioCoverage,
+          audioChunkCount,
+          totalChunkCount,
           generatedAt: new Date().toISOString(),
         };
       }

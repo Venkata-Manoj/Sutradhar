@@ -1,4 +1,7 @@
+import { chunkTextForTts } from "./tts-utils.ts";
 import type { PersonaId, VisualContext } from "./types.ts";
+
+export type SampleAudioCoverage = "complete" | "excerpt" | "none";
 
 export interface CachedSampleAnswer {
   sampleId: string;
@@ -8,7 +11,28 @@ export interface CachedSampleAnswer {
   voicePreset: string;
   replyText: string;
   audioUrl?: string;
+  audioCoverage?: SampleAudioCoverage;
+  audioChunkCount?: number;
+  totalChunkCount?: number;
   generatedAt: string;
+}
+
+/**
+ * Classifies whether a cached sample MP3 covers the entire reply text or only the
+ * first chunk (`excerpt`). Never claims full coverage for multi-chunk replies
+ * synthesized from chunk [0] alone.
+ */
+export function classifySampleAudioCoverage(
+  replyText: string,
+  audioUrl?: string,
+  explicit?: SampleAudioCoverage
+): SampleAudioCoverage {
+  if (!audioUrl) return "none";
+  if (explicit === "complete" || explicit === "excerpt" || explicit === "none") {
+    return explicit;
+  }
+  const chunks = chunkTextForTts(replyText || "");
+  return chunks.length > 1 ? "excerpt" : "complete";
 }
 
 export interface SampleCacheBundle {
