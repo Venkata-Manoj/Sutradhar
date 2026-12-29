@@ -11,6 +11,7 @@ import {
 } from "@sarvam/voice-agents-sdk/browser";
 import {
   buildReadingBuddyVariables,
+  formatRedactedBuddyTelemetry,
   mapLanguageIdToVoiceAgentName,
   VOICE_AGENT_MAX_DURATION_SEC,
   type ReadingBuddyQuizItem,
@@ -86,12 +87,15 @@ export function ReadingBuddyCard({
   const timerRef = useRef<number | null>(null);
   const connectTimeoutRef = useRef<number | null>(null);
   const connectedRef = useRef(false);
+  const hasConnectedRef = useRef(false);
   const startedAtRef = useRef<number>(0);
   const userTurnsRef = useRef<number>(0);
   const endedReportedRef = useRef(false);
   const stepRef = useRef<"idle" | "signed_url" | "mic" | "worklet" | "websocket">("idle");
 
-  function pushDevLog(line: string) {
+  function pushRedactedLog(stage: string, code: string) {
+    const duration = startedAtRef.current > 0 ? Date.now() - startedAtRef.current : 0;
+    const line = formatRedactedBuddyTelemetry({ stage, duration, code });
     console.warn("[reading-buddy]", line);
     setDevLogs((prev) => [...prev.slice(-11), `${new Date().toLocaleTimeString()} ${line}`]);
   }
@@ -118,7 +122,9 @@ export function ReadingBuddyCard({
         // ignore teardown errors
       }
     }
+    const wasConnected = hasConnectedRef.current;
     connectedRef.current = false;
+    hasConnectedRef.current = false;
     stepRef.current = "idle";
     setMicPrompting(false);
     setCallState(AgentState.IDLE);
@@ -126,12 +132,18 @@ export function ReadingBuddyCard({
     setMuted(false);
     onStatusChange?.("idle");
 
-    if (reportResult && startedAtRef.current > 0 && !endedReportedRef.current) {
+    if (startedAtRef.current > 0 && !endedReportedRef.current) {
       endedReportedRef.current = true;
       const durationSec = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
       const questionsAnswered = Math.min(3, Math.max(0, userTurnsRef.current));
-      startedAtRef.current = 0;
-      onCallEnded({ questionsAnswered, durationSec });
+      if (reportResult && wasConnected) {
+        pushRedactedLog("completed", "call_ended");
+        startedAtRef.current = 0;
+        onCallEnded({ questionsAnswered, durationSec });
+      } else {
+        pushRedactedLog("websocket", "early_disconnect");
+        startedAtRef.current = 0;
+      }
     }
   }
 
@@ -163,6 +175,7 @@ export function ReadingBuddyCard({
     setStarting(true);
     setMicPrompting(true);
     connectedRef.current = false;
+    hasConnectedRef.current = false;
     endedReportedRef.current = false;
     userTurnsRef.current = 0;
     const maxSec = config.maxDurationSec || VOICE_AGENT_MAX_DURATION_SEC;
@@ -179,10 +192,10 @@ export function ReadingBuddyCard({
     } catch {
       micState = "unknown";
     }
-    pushDevLog(`start mic_permission=${micState}`);
+    pushRedactedLog("mic", `mic_permission=${micState}`);
     if (micState === "denied") {
       stepRef.current = "mic";
-      pushDevLog(`step=mic name=PermissionDenied msg=Microphone permission denied mic=${micState}`);
+      pushRedactedLog("mic", "permission_denied");
       onStatusChange?.("error");
       setMicPrompting(false);
       setStarting(false);
@@ -224,7 +237,7 @@ export function ReadingBuddyCard({
           agent_variables: variables,
         },
         stateCallback: (next) => {
-          pushDevLog(`step=${stepRef.current} state=${next} mic=${micState}`);
+          pushRedactedLog(stepRef.current, `state_${next}`);
           setCallState(next);
           if (
             next === AgentState.CONNECTED ||
@@ -232,6 +245,7 @@ export function ReadingBuddyCard({
             next === AgentState.SPEAKING
           ) {
             connectedRef.current = true;
+            hasConnectedRef.current = true;
             setMicPrompting(false);
             clearConnectTimeout();
             onStatusChange?.("active");
@@ -239,7 +253,7 @@ export function ReadingBuddyCard({
             clearConnectTimeout();
             setMicPrompting(false);
             onStatusChange?.("error");
-            pushDevLog(`step=${stepRef.current} name=AgentStateError msg=SDK entered error state mic=${micState}`);
+            pushRedactedLog(stepRef.current, "agent_state_error");
             setError(
               micState === "denied"
                 ? "Microphone is off. Allow it in your browser and try again."
@@ -264,11 +278,12 @@ export function ReadingBuddyCard({
             evt.name.includes("error") ||
             evt.name.includes("fail")
           ) {
-            const closeCode = props.code !== undefined ? ` ws_code=${String(props.code)}` : "";
-            const reason = props.reason !== undefined ? ` reason=${String(props.reason)}` : "";
-            pushDevLog(
-              `step=${stepRef.current} telemetry=${evt.name}${closeCode}${reason} mic=${micState} props=${JSON.stringify(props)}`
-            );
+            // Redact SDK telemetry strictly to stage, duration, and short code (never raw props)
+            const code =
+              props.code !== undefined
+                ? `ws_code=${String(props.code)}`
+                : evt.name;
+            pushRedactedLog(stepRef.current, code);
             if (evt.name === "ws_disconnected" && !connectedRef.current) {
               clearConnectTimeout();
               setMicPrompting(false);
@@ -308,7 +323,7 @@ export function ReadingBuddyCard({
 
       connectTimeoutRef.current = window.setTimeout(() => {
         if (!connectedRef.current) {
-          pushDevLog(`connect_timeout after ${READING_BUDDY_CONNECT_TIMEOUT_MS}ms state=${agent?.getState() ?? "none"}`);
+          pushRedactedLog(stepRef.current, "connect_timeout");
           setError("Reading Buddy couldn't connect. Try again or use Quiz me.");
           void stopCall(false);
         }
@@ -345,7 +360,7 @@ export function ReadingBuddyCard({
       const reasonMatch = msg.match(/"reason"\s*:\s*"([a-z_]+)"/i);
       const reason = reasonMatch?.[1] || "upstream";
       onStatusChange?.("error");
-      pushDevLog(`step=${inferredStep} error=${reason} name=${errName} msg=${msg} mic=${micState}`);
+      pushRedactedLog(inferredStep, reason);
       if (
         errName === "NotAllowedError" ||
         errName === "PermissionDeniedError" ||

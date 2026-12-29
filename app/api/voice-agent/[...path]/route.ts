@@ -13,6 +13,7 @@ import {
   getVoiceAgentDailyCap,
   getVoiceAgentServerConfig,
   isAllowedVoiceAgentProxyPath,
+  isReadingBuddyFeatureEnabled,
   VOICE_AGENT_BASE_URL,
   VOICE_AGENT_PER_IP_DAILY_CAP,
 } from "@/lib/voice-agent";
@@ -33,6 +34,12 @@ export async function GET(
   context: { params: Promise<{ path: string[] }> }
 ) {
   const correlationId = crypto.randomUUID().slice(0, 8);
+  if (!isReadingBuddyFeatureEnabled()) {
+    return NextResponse.json(
+      { error: "Reading Buddy is disabled.", reason: "disabled", correlationId },
+      { status: 404 }
+    );
+  }
   const cfg = getVoiceAgentServerConfig();
   if (!cfg) {
     return NextResponse.json(
@@ -143,8 +150,8 @@ export async function GET(
     if (!res.ok) {
       const rawErr = (await res.text().catch(() => "")).slice(0, 300);
       const reason = classifyVoiceAgentFailureReason(res.status, rawErr);
-      // Never log the API key or any signed URL
-      console.error("[voice-agent]", correlationId, "HTTP", res.status, "reason:", reason, "body:", rawErr);
+      // Never log raw upstream response bodies, API keys, or signed URLs
+      console.error("[voice-agent]", correlationId, "HTTP", res.status, "reason:", reason);
       await refundBoth();
       return NextResponse.json(
         {
@@ -191,7 +198,9 @@ export async function GET(
       }
     );
   } catch (err) {
-    console.error("[voice-agent]", correlationId, err);
+    // Never log raw exception objects that could carry headers, URLs, or payloads
+    const errName = err instanceof Error ? err.name : "UnknownError";
+    console.error("[voice-agent]", correlationId, "reason:", "upstream", "error:", errName);
     await refundBoth();
     return NextResponse.json(
       {

@@ -3268,4 +3268,57 @@ test("F05: family card excludes child name from outgoing payload, prompt, logs, 
   }
 });
 
+test("F06: Reading Buddy is gated by NEXT_PUBLIC_READING_BUDDY=off, redacts telemetry, and separates early disconnects", async () => {
+  const { readFileSync } = await import("node:fs");
+  const {
+    formatRedactedBuddyTelemetry,
+    isReadingBuddyFeatureEnabled,
+  } = await import("../lib/voice-agent.ts");
+
+  const prevFlag = process.env.NEXT_PUBLIC_READING_BUDDY;
+  try {
+    delete process.env.NEXT_PUBLIC_READING_BUDDY;
+    assert.equal(isReadingBuddyFeatureEnabled(), false);
+    process.env.NEXT_PUBLIC_READING_BUDDY = "off";
+    assert.equal(isReadingBuddyFeatureEnabled(), false);
+    process.env.NEXT_PUBLIC_READING_BUDDY = "on";
+    assert.equal(isReadingBuddyFeatureEnabled(), true);
+  } finally {
+    if (prevFlag === undefined) delete process.env.NEXT_PUBLIC_READING_BUDDY;
+    else process.env.NEXT_PUBLIC_READING_BUDDY = prevFlag;
+  }
+
+  const redacted = formatRedactedBuddyTelemetry({
+    stage: "websocket",
+    duration: 4231.6,
+    code: "1006",
+  });
+  assert.equal(redacted, "stage=websocket duration=4232ms code=1006");
+
+  const proxySrc = readFileSync("app/api/voice-agent/[...path]/route.ts", "utf8");
+  assert.ok(proxySrc.includes("if (!isReadingBuddyFeatureEnabled())"));
+  assert.ok(!proxySrc.includes('"body:", rawErr'));
+  assert.ok(!proxySrc.includes('console.error("[voice-agent]", correlationId, err)'));
+
+  const statusSrc = readFileSync("app/api/voice-agent/status/route.ts", "utf8");
+  assert.ok(statusSrc.includes("if (!isReadingBuddyFeatureEnabled())"));
+
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composerSrc.includes("isReadingBuddyFeatureEnabled() && readingBuddyConfig?.configured"));
+  assert.ok(composerSrc.includes("if (readingBuddyEnabled)"));
+
+  const listenSrc = readFileSync("components/ListenModeClient.tsx", "utf8");
+  assert.ok(listenSrc.includes("if (isReadingBuddyFeatureEnabled())"));
+  assert.ok(listenSrc.includes("isReadingBuddyFeatureEnabled() && buddyConfig?.configured"));
+
+  const rbSrc = readFileSync("components/ReadingBuddyCard.tsx", "utf8");
+  assert.ok(!rbSrc.includes("JSON.stringify(props)"));
+  assert.ok(rbSrc.includes("formatRedactedBuddyTelemetry("));
+  assert.ok(rbSrc.includes("hasConnectedRef"));
+  assert.ok(rbSrc.includes("early_disconnect"));
+
+  const envSrc = readFileSync(".env.example", "utf8");
+  assert.ok(envSrc.includes("NEXT_PUBLIC_READING_BUDDY=off"));
+});
+
 

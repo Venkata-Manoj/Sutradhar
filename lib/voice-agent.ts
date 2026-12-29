@@ -11,6 +11,33 @@ export const VOICE_AGENT_DAILY_CAP_DEFAULT = 25;
 export const VOICE_AGENT_MAX_DURATION_SEC = 180; // 3:00
 export const VOICE_AGENT_BASE_URL = "https://apps.sarvam.ai/api/app-runtime/";
 
+/**
+ * Feature flag for Reading Buddy (default OFF unless NEXT_PUBLIC_READING_BUDDY=on).
+ * Referenced statically so Next.js inlines it in client bundles.
+ */
+export function isReadingBuddyFeatureEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_READING_BUDDY?.trim().toLowerCase() === "on";
+}
+
+export interface RedactedVoiceAgentTelemetry {
+  stage: string;
+  duration: number;
+  code: string;
+}
+
+/**
+ * Redacts SDK telemetry and error logs strictly to stage, duration (ms), and code.
+ * Never logs raw event properties, response bodies, signed URLs, or exception stacks.
+ */
+export function formatRedactedBuddyTelemetry(
+  entry: RedactedVoiceAgentTelemetry
+): string {
+  const safeStage = String(entry.stage || "idle").replace(/[^a-z0-9_-]/gi, "_").slice(0, 32);
+  const safeDuration = Number.isFinite(entry.duration) && entry.duration >= 0 ? Math.round(entry.duration) : 0;
+  const safeCode = String(entry.code || "unknown").replace(/[^a-z0-9_.:-]/gi, "_").slice(0, 40);
+  return `stage=${safeStage} duration=${safeDuration}ms code=${safeCode}`;
+}
+
 export interface VoiceAgentServerConfig {
   orgId: string;
   workspaceId: string;

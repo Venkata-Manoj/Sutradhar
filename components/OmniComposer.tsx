@@ -101,6 +101,7 @@ const ReadingBuddyCard = dynamic(
   () => import("./ReadingBuddyCard").then((m) => m.ReadingBuddyCard),
   { ssr: false }
 );
+import { isReadingBuddyFeatureEnabled } from "@/lib/voice-agent";
 import type { ReadingBuddyStatusConfig } from "./ReadingBuddyCard";
 import type { PageTalkTurn } from "@/lib/page-talk";
 import type { PageSaysResult } from "@/lib/page-says";
@@ -1043,14 +1044,17 @@ export function OmniComposer() {
     window.addEventListener("online", syncOnline);
     window.addEventListener("offline", syncOnline);
 
-    void fetch("/api/voice-agent/status")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: ReadingBuddyStatusConfig | null) => {
-        if (d?.configured) setReadingBuddyConfig(d);
-      })
-      .catch(() => {
-        // leave hidden when offline or unconfigured
-      });
+    const readingBuddyEnabled = isReadingBuddyFeatureEnabled();
+    if (readingBuddyEnabled) {
+      void fetch("/api/voice-agent/status")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: ReadingBuddyStatusConfig | null) => {
+          if (d?.configured) setReadingBuddyConfig(d);
+        })
+        .catch(() => {
+          // leave hidden when offline or unconfigured
+        });
+    }
 
     return () => {
       window.removeEventListener("omni:load-sample", onLoadSample);
@@ -4822,7 +4826,7 @@ export function OmniComposer() {
                     Practice reading aloud
                   </button>
 
-                  {readingBuddyConfig?.configured && (
+                  {isReadingBuddyFeatureEnabled() && readingBuddyConfig?.configured && (
                     <button
                       type="button"
                       disabled={!isOnline}
@@ -4881,7 +4885,7 @@ export function OmniComposer() {
                 </div>
               )}
 
-              {readingBuddyOpen && readingBuddyConfig?.configured && (
+              {isReadingBuddyFeatureEnabled() && readingBuddyOpen && readingBuddyConfig?.configured && (
                 <ReadingBuddyCard
                   key={`${visualContext?.imageHash || "none"}_${readingBuddyRunId}`}
                   config={readingBuddyConfig}

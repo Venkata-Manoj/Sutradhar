@@ -25,6 +25,7 @@ import {
   SILENCE_RMS_THRESHOLD,
   SILENCE_TIMEOUT_MS,
 } from "@/lib/talk-mode";
+import { isReadingBuddyFeatureEnabled } from "@/lib/voice-agent";
 import type { ReadingBuddyStatusConfig } from "./ReadingBuddyCard";
 
 const ReadingBuddyCard = dynamic(
@@ -737,12 +738,14 @@ export function ListenModeClient() {
     let active = true;
     stopAudio();
 
-    void fetch("/api/voice-agent/status")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: ReadingBuddyStatusConfig | null) => {
-        if (active && d?.configured) setBuddyConfig(d);
-      })
-      .catch(() => {});
+    if (isReadingBuddyFeatureEnabled()) {
+      void fetch("/api/voice-agent/status")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: ReadingBuddyStatusConfig | null) => {
+          if (active && d?.configured) setBuddyConfig(d);
+        })
+        .catch(() => {});
+    }
 
     const sourceId = parsed.sourceId;
     if (!sourceId) {
@@ -1002,8 +1005,8 @@ export function ListenModeClient() {
         </button>
       </div>
 
-      {/* Optional small 4th button only when Reading Buddy is configured */}
-      {buddyConfig?.configured && (
+      {/* Optional small 4th button only when Reading Buddy flag is on and configured */}
+      {isReadingBuddyFeatureEnabled() && buddyConfig?.configured && (
         <div className="px-3 pb-3">
           {!buddyOpen ? (
             <button
