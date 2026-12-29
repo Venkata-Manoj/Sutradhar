@@ -4041,16 +4041,25 @@ export function OmniComposer() {
                 setActiveTab("practice");
                 void handleStartQuiz(chapterMeta ? { questionCount: 5 } : undefined);
               }}
-              className="btn-sutra-secondary min-h-[44px] flex-1 cursor-pointer rounded-full px-4 text-xs font-semibold sm:flex-initial"
+              className="btn-sutra-secondary min-h-[44px] flex-1 cursor-pointer rounded-full px-4 text-sm font-semibold sm:flex-initial"
             >
               Quiz me
             </button>
+            {(Boolean(activeReceipt) || messages.some((m) => m.role === "assistant")) && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("share")}
+                className="btn-sutra-secondary min-h-[44px] flex-1 cursor-pointer rounded-full px-4 text-sm font-semibold sm:flex-initial"
+              >
+                Share
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      {/* Unified Sarvam Studio Split-Pane Workspace */}
-      <div className="overflow-hidden rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]">
+      {/* Unified Sarvam Studio Split-Pane Workspace (reserves space above mobile tab bar + safe area) */}
+      <div className="overflow-hidden rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
         {/* Studio Top Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)] px-4 py-2.5 sm:px-5">
           <div className="flex flex-wrap items-center gap-3">
@@ -4756,7 +4765,7 @@ export function OmniComposer() {
             {/* Output Thread / Empty State Stage (tab-isolated with CSS hidden so state persists) */}
             <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
               {/* READ TAB: answer thread, Read-only actions, Page Talk */}
-              <div data-tab-panel="read" className={activeTab === "read" ? "space-y-4" : "hidden"}>
+              <div id="panel-read" role="tabpanel" aria-labelledby="tab-read" data-tab-panel="read" className={activeTab === "read" ? "space-y-4" : "hidden"}>
               {messages.length === 0 && !streamingText && !isBusy ? (
                 <div className="flex h-full min-h-[240px] flex-col items-start justify-center space-y-4 rounded-[12px] border border-dashed border-[var(--border-hairline)] bg-[var(--surface-canvas)]/55 p-6">
                   <div className="max-w-[46ch] space-y-1.5">
@@ -5025,13 +5034,13 @@ export function OmniComposer() {
               </div>
 
               {/* ASK TAB: past Q&A summary for the active page (composer & compare sit right below) */}
-              <div data-tab-panel="ask" className={activeTab === "ask" ? "space-y-3" : "hidden"}>
+              <div id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" data-tab-panel="ask" className={activeTab === "ask" ? "space-y-3" : "hidden"}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
                     Ask about {visualContext?.fileName || "this page"}
                   </h3>
-                  <span className="text-[11px] text-[var(--ink-muted)]">
-                    Type, tap Talk, or compare all 3 styles
+                  <span className="text-sm text-[var(--ink-muted)]">
+                    Type, use Ask by voice, or Hands-free conversation
                   </span>
                 </div>
                 {(() => {
@@ -5046,7 +5055,7 @@ export function OmniComposer() {
                   if (pageQa.length === 0) {
                     return (
                       <p className="rounded-[12px] border border-dashed border-[var(--border-hairline)] bg-[var(--surface-canvas)]/60 p-4 text-xs text-[var(--ink-secondary)]">
-                        No questions yet for this page. Ask below or tap Talk to speak out loud.
+                        No questions yet for this page. Type below, use Ask by voice, or start a Hands-free conversation.
                       </p>
                     );
                   }
@@ -5073,7 +5082,7 @@ export function OmniComposer() {
               </div>
 
               {/* PRACTICE TAB: Quiz, Explain it in your words, Practice reading aloud, Reading Buddy, Word game */}
-              <div data-tab-panel="practice" className={activeTab === "practice" ? "space-y-4" : "hidden"}>
+              <div id="panel-practice" role="tabpanel" aria-labelledby="tab-practice" data-tab-panel="practice" className={activeTab === "practice" ? "space-y-4" : "hidden"}>
               {guideMode === "book" && visualContext?.ocrText?.trim() && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
@@ -5483,7 +5492,8 @@ export function OmniComposer() {
             </div>
 
             {/* Persistent Share tab quick actions + Family card (keeps state across switches) */}
-            <div data-tab-panel="share" className={activeTab === "share" ? "space-y-4 border-t border-[var(--border-hairline)] bg-[var(--surface-panel)] p-4 sm:px-6" : "hidden"}>
+            {/* SHARE TAB */}
+            <div id="panel-share" role="tabpanel" data-tab-panel="share" className={activeTab === "share" ? "space-y-4 border-t border-[var(--border-hairline)] bg-[var(--surface-panel)] p-4 sm:px-6" : "hidden"}>
                 <p className="text-xs font-semibold text-[var(--ink-primary)]">
                   Save &amp; share
                 </p>
@@ -5638,7 +5648,7 @@ export function OmniComposer() {
                         ? "Recording… Stop"
                         : sttStatus === "transcribing"
                           ? "Transcribing…"
-                          : "Record question"}
+                          : "Ask by voice"}
                     </span>
                   </button>
                 </div>
@@ -5692,32 +5702,44 @@ export function OmniComposer() {
               </form>
             </div>
 
-            {/* Slim Ghungroo Audio Dock (visible on Read tab or whenever audio is active) */}
-            <div className={`flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-rail)]/75 px-4 py-2.5 text-xs sm:px-6 ${activeTab === "read" || ttsStatus === "playing" || ttsStatus === "synthesizing" || ttsStatus === "paused" ? "" : "hidden"}`}>
-              <div className="flex flex-wrap items-center gap-2.5">
+            {/* Single playback bar: reading title, language, play/pause, repeat, stop */}
+            <div
+              role="region"
+              aria-label="Audio playback controls"
+              className={`flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-rail)]/80 px-4 py-3 text-sm sm:px-6 ${activeTab === "read" || ttsStatus === "playing" || ttsStatus === "synthesizing" || ttsStatus === "paused" ? "" : "hidden"}`}
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                 <AudioWaveform
                   active={ttsStatus === "playing"}
                   synthesizing={ttsStatus === "synthesizing"}
                   color={activeTheme.accentColor}
                 />
-                <span className="font-medium text-[var(--ink-primary)]">
-                  {ttsStatus === "idle" && "Audio ready · switches between replies"}
-                  {ttsStatus === "synthesizing" && "Preparing voice…"}
-                  {ttsStatus === "playing" &&
-                    `Playing ${Math.max(1, ttsProgress.current)} of ${Math.max(1, ttsProgress.total)}`}
-                  {ttsStatus === "paused" && "Playback paused"}
-                  {ttsStatus === "done" && "Playback complete"}
-                  {ttsStatus === "cancelled" && "Playback stopped"}
-                  {ttsStatus === "fallback" && "Text-only fallback active"}
-                </span>
-                {ttsFirstAudioMs !== null && (
-                  <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
+                <div className="min-w-0 leading-tight">
+                  <p className="truncate font-semibold text-[var(--ink-primary)]">
+                    {visualContext?.fileName || "Current reading"}
+                    <span className="ml-1.5 font-normal text-[var(--ink-muted)]">
+                      · {selectedLangOption.nativeLabel}
+                    </span>
+                  </p>
+                  <p aria-live="polite" className="text-sm text-[var(--ink-secondary)]">
+                    {ttsStatus === "idle" && "Ready to listen"}
+                    {ttsStatus === "synthesizing" && "Preparing voice…"}
+                    {ttsStatus === "playing" &&
+                      `Playing ${Math.max(1, ttsProgress.current)} of ${Math.max(1, ttsProgress.total)}`}
+                    {ttsStatus === "paused" && "Playback paused"}
+                    {ttsStatus === "done" && "Playback complete"}
+                    {ttsStatus === "cancelled" && "Playback stopped"}
+                    {ttsStatus === "fallback" && "Text-only fallback active"}
+                  </p>
+                </div>
+                {ttsFirstAudioMs !== null && showDevTools && (
+                  <span className="font-mono-data text-xs text-[var(--ink-muted)]">
                     {ttsFirstAudioMs}ms first audio
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {readAlongState && readAlongState.totalSentences > 0 && (
                   <>
                     <button
@@ -5725,7 +5747,7 @@ export function OmniComposer() {
                       disabled={readAlongState.sentenceIndex <= 0}
                       onClick={() => stepReadAlongSentence(-1)}
                       aria-label="Previous sentence"
-                      className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex min-h-[40px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 text-sm font-medium text-[var(--ink-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Prev
                     </button>
@@ -5733,22 +5755,37 @@ export function OmniComposer() {
                       type="button"
                       onClick={() => stepReadAlongSentence(0)}
                       aria-label="Repeat sentence"
-                      className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)]"
+                      className="inline-flex min-h-[40px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 text-sm font-medium text-[var(--ink-secondary)]"
                     >
-                      Repeat sentence
+                      Repeat
                     </button>
                     <button
                       type="button"
                       disabled={readAlongState.sentenceIndex >= readAlongState.totalSentences - 1}
                       onClick={() => stepReadAlongSentence(1)}
                       aria-label="Next sentence"
-                      className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 text-[11px] font-medium text-[var(--ink-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex min-h-[40px] cursor-pointer items-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 text-sm font-medium text-[var(--ink-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Next
                     </button>
                   </>
                 )}
-                {ttsStatus === "synthesizing" && (
+                {ttsStatus === "idle" &&
+                  (messages.some((m) => m.role === "assistant") || Boolean(visualContext?.ocrText?.trim())) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+                        if (lastAssistant) handleSpeakMessage(lastAssistant);
+                        else handleReadPageAloud(0);
+                      }}
+                      className="btn-sutra-primary inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-medium"
+                    >
+                      <PlayIcon className="h-3.5 w-3.5" />
+                      <span>Play</span>
+                    </button>
+                  )}
+                {(ttsStatus === "synthesizing" || ttsStatus === "playing") && (
                   <button
                     type="button"
                     onClick={() => {
@@ -5756,23 +5793,9 @@ export function OmniComposer() {
                       audioControllerRef.current?.pause();
                       setTtsStatus("paused");
                     }}
-                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
+                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3.5 text-sm font-medium text-[var(--ink-primary)]"
                   >
-                    <PauseIcon className="h-3 w-3" />
-                    <span>Pause</span>
-                  </button>
-                )}
-                {ttsStatus === "playing" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      audioRef.current?.pause();
-                      audioControllerRef.current?.pause();
-                      setTtsStatus("paused");
-                    }}
-                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
-                  >
-                    <PauseIcon className="h-3 w-3" />
+                    <PauseIcon className="h-3.5 w-3.5" />
                     <span>Pause</span>
                   </button>
                 )}
@@ -5780,9 +5803,9 @@ export function OmniComposer() {
                   <button
                     type="button"
                     onClick={() => void audioControllerRef.current?.resume()}
-                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
+                    className="btn-sutra-primary inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-medium"
                   >
-                    <PlayIcon className="h-3 w-3" />
+                    <PlayIcon className="h-3.5 w-3.5" />
                     <span>Resume</span>
                   </button>
                 )}
@@ -5800,9 +5823,9 @@ export function OmniComposer() {
                       audioControllerRef.current?.cancel("cancelled");
                       setTtsStatus("cancelled");
                     }}
-                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
+                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3.5 text-sm font-medium text-[var(--ink-primary)]"
                   >
-                    <StopIcon className="h-3 w-3" />
+                    <StopIcon className="h-3.5 w-3.5" />
                     <span>Stop</span>
                   </button>
                 )}
@@ -5812,10 +5835,10 @@ export function OmniComposer() {
                     <button
                       type="button"
                       onClick={() => void audioControllerRef.current?.replay()}
-                      className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3 text-[11px] font-medium text-[var(--ink-primary)]"
+                      className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--surface-panel)] px-3.5 text-sm font-medium text-[var(--ink-primary)]"
                     >
-                      <ReplayIcon className="h-3 w-3" />
-                      <span>Replay</span>
+                      <ReplayIcon className="h-3.5 w-3.5" />
+                      <span>Repeat</span>
                     </button>
                   )}
               </div>

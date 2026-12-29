@@ -3611,7 +3611,9 @@ test("F08: blank Idgah Compare reuses saved Hamid trio (0 chat requests); new qu
   assert.ok(composer.includes("resolveCompareQuery("));
   assert.ok(composer.includes("compareScope"));
   assert.ok(composer.includes("setLastSubmitText(\"\")"));
-  assert.ok(composer.includes('"Record question"'));
+  assert.ok(composer.includes('"Ask by voice"'));
+  const talkSrc = readFileSync("components/TalkModeButton.tsx", "utf8");
+  assert.ok(talkSrc.includes("Hands-free conversation"));
   assert.ok(composer.includes("pageTalkLanguageId"));
   assert.ok(!composer.includes('"Explain this exhibit context."'));
   assert.ok(!composer.includes('"Explain this plaque."'));

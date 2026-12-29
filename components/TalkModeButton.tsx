@@ -191,7 +191,7 @@ export function TalkModeButton({
   }, [armMaxDurationTimer, clearMaxTimer, setState]);
 
   const handleNoSpeech = useCallback(
-    (message = "No speech heard. Tap Talk and speak clearly.") => {
+    (message = "No speech heard. Tap Hands-free conversation to try again, or type below.") => {
       emptyTurnsRef.current += 1;
       setErrorMsg(message);
       setState("error");
@@ -207,8 +207,14 @@ export function TalkModeButton({
   const startListening = useCallback(async () => {
     setErrorMsg(null);
     setPendingTranscript(null);
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setErrorMsg("Offline right now. Voice needs internet, so please type your question below.");
+      setState("error");
+      resetAutoSendOff();
+      return;
+    }
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setErrorMsg("Microphone is not supported in this browser.");
+      setErrorMsg("Voice is unavailable in this browser. You can still type your question below.");
       setState("error");
       resetAutoSendOff();
       return;
@@ -338,10 +344,13 @@ export function TalkModeButton({
             };
             if (!res.ok) {
               if (data.noSpeech) {
-                handleNoSpeech(data.error || "No speech heard. Tap Talk to try again.");
+                handleNoSpeech(data.error || "No speech heard. Tap Retry or type your question below.");
                 return;
               }
-              throw new Error(data.error || "Could not transcribe audio.");
+              if (res.status === 429) {
+                throw new Error("Daily voice limit reached. Saved stories and typing still work.");
+              }
+              throw new Error(data.error || "Could not transcribe audio. Try again or type below.");
             }
             if (cancelledRef.current) return;
 
@@ -389,7 +398,9 @@ export function TalkModeButton({
       armMaxDurationTimer();
     } catch {
       cleanupMedia();
-      setErrorMsg("Microphone access was denied. Allow mic permission and tap Talk to retry.");
+      setErrorMsg(
+        "Microphone permission was denied. Allow mic access to use voice, or type your question below."
+      );
       setState("error");
       resetAutoSendOff();
     }
@@ -502,8 +513,10 @@ export function TalkModeButton({
           : isThinking || talkState === "thinking"
             ? "Thinking…"
             : isSpeaking || talkState === "speaking"
-              ? "Speaking… tap Talk to interrupt"
-              : "Hands-free Talk";
+              ? "Speaking… tap to interrupt"
+              : disabledOffline
+                ? "Offline · voice unavailable (typing still works)"
+                : "Hands-free conversation";
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--surface-panel)] p-3">
@@ -522,25 +535,25 @@ export function TalkModeButton({
           title={disabledOffline ? "Needs internet" : undefined}
           aria-label={
             disabledOffline
-              ? "Talk mode needs internet"
+              ? "Hands-free conversation needs internet"
               : isRecordingPhase
                 ? autoSend
                   ? "Stop listening and send"
                   : "Stop listening and put text in box"
-                : "Start hands-free Talk mode"
+                : "Hands-free conversation"
           }
           className={`relative flex h-16 w-16 min-h-[64px] min-w-[64px] shrink-0 cursor-pointer items-center justify-center rounded-full text-xs font-semibold shadow-sm transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${
             talkState === "listening"
               ? "bg-[#b81514] text-white"
               : talkState === "paused"
                 ? "bg-[#a5460f] text-white"
-                : "bg-[#4250d5] text-white hover:bg-[#3333cc]"
+                : "bg-[#4250d5] text-white hover:bg-[#3340b8]"
           }`}
         >
           <span className="flex flex-col items-center gap-0.5 leading-none">
             <MicIcon className="h-5 w-5" />
-            <span className="text-[10px]">
-              {disabledOffline ? "Offline" : isRecordingPhase ? (autoSend ? "Send" : "Done") : "Talk"}
+            <span className="text-[11px]">
+              {disabledOffline ? "Offline" : isRecordingPhase ? (autoSend ? "Send" : "Done") : "Converse"}
             </span>
           </span>
         </button>
@@ -548,7 +561,7 @@ export function TalkModeButton({
 
       <div className="min-w-[160px] flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-[var(--ink-primary)]" aria-live="polite">
+          <span className="text-sm font-semibold text-[var(--ink-primary)]" role="status" aria-live="polite">
             {statusLabel}
           </span>
 
@@ -659,17 +672,31 @@ export function TalkModeButton({
         {errorMsg && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--error-border)] bg-[var(--error-soft)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--error-text)]"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--error-border)] bg-[var(--error-soft)] px-3 py-2 text-sm font-medium text-[var(--error-text)]"
           >
-            <span>{errorMsg}</span>
-            <button
-              type="button"
-              aria-label="Dismiss microphone error"
-              onClick={() => setErrorMsg(null)}
-              className="cursor-pointer rounded-full p-0.5 text-[var(--error-text)] hover:bg-[var(--surface-panel)]/50"
-            >
-              <CloseIcon className="h-3.5 w-3.5" />
-            </button>
+            <span className="min-w-0 flex-1">{errorMsg}</span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {!disabledOffline && (
+                <button
+                  type="button"
+                  onClick={() => void startListening()}
+                  className="min-h-[36px] cursor-pointer rounded-full border border-[var(--error-accent)] bg-[var(--surface-panel)] px-3 text-sm font-medium text-[var(--error-text)]"
+                >
+                  Retry
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Dismiss microphone error"
+                onClick={() => {
+                  setErrorMsg(null);
+                  setState("idle");
+                }}
+                className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-full p-1 text-[var(--error-text)] hover:bg-[var(--surface-panel)]/50"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         )}
       </div>

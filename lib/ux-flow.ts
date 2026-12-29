@@ -22,9 +22,15 @@ export const GUIDE_STEPS = [
 export const STUDIO_TABS: ReadonlyArray<{ id: StudioTab; label: string }> = [
   { id: "read", label: "Read" },
   { id: "ask", label: "Ask" },
-  { id: "practice", label: "Practice" },
+  { id: "practice", label: "Practise" },
   { id: "shelf", label: "My shelf" },
   { id: "share", label: "Share" },
+];
+
+export const PRIMARY_STUDIO_TABS: ReadonlyArray<{ id: StudioTab; label: string }> = [
+  { id: "read", label: "Read" },
+  { id: "ask", label: "Ask" },
+  { id: "practice", label: "Practise" },
 ];
 
 export function computeCurrentGuideStep(params: {

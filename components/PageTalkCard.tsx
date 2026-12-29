@@ -42,29 +42,29 @@ export function PageTalkCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
         <div>
-          <h4 className="text-sm font-semibold text-[var(--ink-primary)]">
-            Page Talk · Acharya &amp; Mitra
+          <h4 className="text-base font-semibold text-[var(--ink-primary)]">
+            Two friends talk about this page
           </h4>
-          <p className="text-[11px] text-[var(--ink-secondary)]">
-            {languageLabel} · tap any line to jump to the page
-            {cached ? " · cached (0 credits)" : ""}
+          <p className="text-sm text-[var(--ink-secondary)]">
+            Acharya &amp; Mitra · {languageLabel} · tap any line to jump to the page
+            {cached ? " · saved copy" : ""}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {turns.length > 0 && !dataSaver && (
             <button
               type="button"
               onClick={() => onPlayAll(0)}
-              className="btn-sutra-primary inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-medium"
+              className="btn-sutra-primary inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm font-medium"
             >
-              <PlayIcon className="h-3 w-3" />
+              <PlayIcon className="h-3.5 w-3.5" />
               <span>{isPlaying ? "Playing…" : "Play conversation"}</span>
             </button>
           )}
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-full border border-[var(--border-hairline)] px-3 py-1 text-[11px] text-[var(--ink-secondary)]"
+            className="min-h-[44px] cursor-pointer rounded-full border border-[var(--border-hairline)] px-4 text-sm text-[var(--ink-secondary)]"
           >
             Close
           </button>
