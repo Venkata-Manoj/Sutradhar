@@ -1,44 +1,125 @@
-# Sutradhar (सूत्रधार)
+# Sutradhar
 
-*Sutradhar: the narrator in Sanskrit theatre who holds the threads of the story.*
+Read any book page, PDF or photo in 13 Indian languages, then remember it.
 
-**Sarvam AI Year-End Hackathon · Track: Read More Books**
+Snap a page, upload a PDF or paste notes.
+Sarvam Vision reads the text once.
+Sutradhar explains it as a Teacher, Friend or Storyteller in your language.
+Bulbul reads it aloud with sentence highlights.
+Then you take a short quiz built only from that page. It never answers from outside the page.
 
-Live demo: [https://sutradhar-alpha.vercel.app](https://sutradhar-alpha.vercel.app)
-
-## Screenshots & Demo Video
-
-
-
-https://github.com/user-attachments/assets/7a7ed47d-bfee-4d50-85a8-20fadfa2eff2
-
-
+Links:
+- Live app: https://sutradhar-alpha.vercel.app
+- Listen mode demo: https://sutradhar-alpha.vercel.app/listen?s=sample_sample-premchand&lang=en-IN&lv=easy
+- Real user test video (Drive): PASTE_LINK
+- Promo video (generated promo video, not a user test) (Drive): PASTE_LINK
+- Earlier demo clip: https://github.com/user-attachments/assets/7a7ed47d-bfee-4d50-85a8-20fadfa2eff2
 
 ![Dark theme](public/dark.png)
 
----
+## Index
 
-## What It Does
+- [Try it in 60 seconds](#try-it-in-60-seconds)
+- [What it does](#what-it-does)
+- [Coming next: for blind and low-vision readers](#coming-next-for-blind-and-low-vision-readers)
+- [Sarvam products used](#sarvam-products-used)
+- [How it works](#how-it-works)
+- [Testing and feedback](#testing-and-feedback)
+- [Day by day build log](#day-by-day-build-log)
+  - [Dec 29, 2026](#dec-29-2026)
+  - [Dec 28, 2026](#dec-28-2026)
+  - [Dec 27, 2026](#dec-27-2026)
+  - [Dec 26, 2026](#dec-26-2026)
+  - [Dec 25, 2026](#dec-25-2026)
+- [Known limits](#known-limits)
+- [Run it locally](#run-it-locally)
+- [Privacy and security](#privacy-and-security)
+- [Credits](#credits)
 
-Snap a book page, upload a PDF chapter, or paste notes and hear it explained by **Acharya · आचार्य** (the scholar), **Mitra · मित्र** (the friend) or **Kathakaar · कथाकार** (the storyteller) across **13 language modes** (`39` voice × language combinations) without losing context. Plaques and signs work too.
+## Try it in 60 seconds
 
-**Try it in 60 seconds:**
-1. Pick **Idgah** from the bookshelf to load the sample instantly (0 API calls).
-2. Listen with read-along highlighting or tap **Retell in Hindi / Telugu**.
-3. Open **Page Talk** to hear Acharya and Mitra discuss the passage line by line.
-4. Tap **Quiz me**, check answers, and open the **Reading receipt** and **For family** card.
+1. Click **Try Idgah** on the home screen. It opens a saved copy right away with 0 API calls.
+2. **Read**: tap Play to hear it with sentence highlights, or check the original page beside the explanation.
+3. **Ask**: type a question, use Ask by voice, or switch between Teacher, Friend and Storyteller without losing the page.
+4. **Practise**: take the 3-question quiz, read your score card, and try any question you missed.
 
-For judges: add **`?dev=1`** to the URL to show advanced routing controls, OCR codes, model names, and the Developer/Trace panel (hidden by default for students).
+Add `?dev=1` to the URL (or turn on **Settings > Show how it works (for developers)**) to see routing, model names, and timings.
 
-| Display Name | Devanagari | Subtitle | Internal ID | Sarvam Ramp |
-| --- | --- | --- | --- | --- |
-| **Acharya** | आचार्य | The scholar | `expert_guide` | Indigo (`#4250d5`) |
-| **Mitra** | मित्र | The friend | `simple_explainer` | Green (`#496d21`) |
-| **Kathakaar** | कथाकार | The storyteller | `storyteller` | Orange (`#a5460f` / `#e96c2f`) |
+## What it does
 
----
+- Reads book pages, PDF chapters (up to 10 pages, with page selection and text review before loading), photos, signs, and pasted notes.
+- Explains the same page in 3 styles (**Acharya / Teacher**, **Mitra / Friend**, **Kathakaar / Storyteller**) across 13 language modes (39 voice and language pairs).
+- Reads answers and original pages aloud with sentence highlights and Prev / Repeat / Next controls.
+- Shows two languages side by side (with optional sound hints in your own script) so you can follow along.
+- Lets you ask by typing, **Ask by voice**, or **Hands-free conversation** with silence checks.
+- Checks every answer against the page. Off-page questions get a plain localized refusal, and PDF page questions stay scoped to the page you asked about.
+- Gives you a 3-question or 5-question quiz only from that page, then shows **Got it**, **Missed**, and **Mixed up** lines you can open back on the page.
+- Adds missed quiz questions to a local **Revise later** deck (days 1, 3, 7, 14) with streak tracking in your browser.
+- Includes **Explain it in your words**, **Practice reading aloud**, **Two friends talk about this page**, **Word help**, a **Word bank game**, **For family** cards, and shareable **Challenge a friend** links.
+- Ships with saved stories (Idgah, The Lion and the Rabbit, Gitanjali 35) and plaques so anyone can test without using credits.
 
-## New Updates
+## Coming next: for blind and low-vision readers
+
+This part is not finished yet. It is an early demo.
+
+I want Sutradhar to work for people who can't see the page. Listen mode is the first small demo of that. A helper sets up the page and sends a link. The reader opens it and everything works by voice and big buttons: it reads the page aloud, they can ask questions by voice, and do the quiz by voice. It hasn't been tested with blind users yet. Next I want to test it with screen reader users, add full TalkBack and VoiceOver support, and make it work without a helper.
+
+Demo link: [Try Listen mode on Idgah](https://sutradhar-alpha.vercel.app/listen?s=sample_sample-premchand&lang=en-IN&lv=easy)
+
+## Sarvam products used
+
+### Inside the app
+
+Only what the code actually calls:
+
+| Product | Model / Endpoint | What it does | Where in code |
+| --- | --- | --- | --- |
+| **Sarvam Vision (Document AI)** | `POST /doc-ai/v1/job/parse` | Reads scanned pages, PDFs, and photos (cached 7 days by SHA-256) | `lib/sarvam-client.ts`, `app/api/ingest/route.ts` |
+| **Sarvam 105B** | `POST /v2/chat/completions` (`sarvam-105b-conversations`) | Page-grounded answers, quizzes, 3 things to remember, Teach it back, Page Talk, Page says checks, word help, and family cards | `app/api/chat/route.ts`, `app/api/quiz/route.ts`, `app/api/remember/route.ts`, `app/api/teach-back/route.ts`, `app/api/word-help/route.ts`, `app/api/page-talk/route.ts`, `app/api/page-says/route.ts`, `app/api/family-card/route.ts` |
+| **Prism routing** | `POST /v2/systemone` (`sarvam-prism`) | Routes style switches (with locks, cooldowns, and confidence thresholds) and post-turn checks | `lib/server-router.ts`, `lib/evaluator.ts`, `app/api/evaluate/route.ts` |
+| **Bulbul** | `POST /text-to-speech/stream` (`bulbul:v4-pro`) | Reads answers, pages, slow word hints, Page Talk, Listen mode, and family cards aloud | `app/api/tts/route.ts`, `lib/audio-queue.ts` |
+| **Saaras** | `POST /speech-to-text` (`saaras:v4`) | Speech-to-text for Ask by voice, Hands-free conversation, Listen mode, and Read-aloud coach | `app/api/stt/route.ts`, `components/ReadAloudCoachCard.tsx` |
+| **Mayura** | `POST /translate` (`mayura:v1`) | Side-by-side translation and "Translate this line" quotes | `app/api/translate/route.ts`, `components/WhatIReadPanel.tsx`, `components/ReadingReceiptCard.tsx` |
+| **Embeddings** | `POST /v2/embeddings` (`embeddinggemma-2`) | Shelf search vectors stored only in the browser | `app/api/embed/route.ts`, `lib/embeddings.ts` |
+| **Transliterate API** | `POST /transliterate` | Sound hints in your script for side-by-side reading | `app/api/transliterate/route.ts`, `lib/bridge.ts` |
+| **Dictate** | `POST /v2/dictate` | Short voice answers (30 s or less) in Teach it back with key terms | `app/api/dictate/route.ts` |
+| **Voice cloning** | `POST /voices/clone` | Optional consent-gated family voice reading on the family card (memory only, signed text only) | `app/api/voice-clone/route.ts`, `lib/voice-clone.ts` |
+| **Voice Agents** | `@sarvam/voice-agents-sdk/browser` | Reading Buddy call code is in the repo, hidden while `NEXT_PUBLIC_READING_BUDDY` is off | `app/api/voice-agent/[...path]/route.ts`, `components/ReadingBuddyCard.tsx` |
+
+### Used while building
+
+- **Cowork** for searching ideas, brainstorming and gathering data from the web.
+- **Dictate** for translating text on the PDFs I tested with.
+- **Token Factory** for running LLMs and open source models that helped write the code.
+
+## How it works
+
+1. **Read once**: Text PDFs extract right in the browser after you review them. Photos and scanned pages go to Sarvam Vision, which marks each page as `[p.1]`, `[p.2]`, and so on. Everything is cached by file hash.
+2. **Keep it safe**: Extracted text is treated as untrusted data inside clear fences so text on a page cannot change system rules.
+3. **Pick the style**: Explicit requests, locks, and cooldown rules run first. When needed, Prism decides between Teacher, Friend, and Storyteller.
+4. **Answer from the page**: Sarvam 105B answers only from the active page (or only `[p.N]` if you ask about page N). If a page wasn't loaded, it tells you right away with 0 model calls. If a question is off-page, it returns a localized refusal and strips trailing refusal lines after real answers.
+5. **Speak cleanly**: Bulbul reads short, cleaned sentence chunks in order with highlights and stops old audio before starting new audio.
+6. **Remember it**: Quizzes check options and quotes strictly, grade right in your browser, save misses to your local deck, and let you review later.
+
+## Testing and feedback
+
+Real testers' quotes go here, word for word, first name only, only with their OK:
+
+PASTE_QUOTES
+
+## Day by day build log
+
+### Dec 29, 2026
+
+- Ran a full stress test and fixed what broke.
+- Off-page questions now get a clear "the page doesn't say this" in every language.
+- Listen mode works fully by voice.
+- Share links use random IDs and expire after 7 days.
+- The child's name on the family card stays on the phone.
+- Simpler first screen with Read, Ask, Practise.
+- PDF page questions now answer from the right page, and it tells you if that page wasn't loaded.
+
+### Dec 28, 2026
 
 ### Listen mode (blind and low-vision readers)
 
@@ -97,25 +178,15 @@ For judges: add **`?dev=1`** to the URL to show advanced routing controls, OCR c
 - **QA fixes, security, and sharing:** Isolated `/api/quiz` strictly to the active source (never falling back to an older upload), added durable Upstash fixed-window rate limits, the IST daily Sarvam cap (`DAILY_SARVAM_CALL_CAP`), Vercel IP resolution, `camera`/`microphone` `Permissions-Policy`, `robots.txt`, `sitemap.xml`, custom 404, desktop `getUserMedia` camera modal, staged upload progress (`Uploading -> Reading text -> Thinking -> Preparing voice`), per-source dividers, fixed audio status text, Web Share / WhatsApp / MP3 download, exhibit QR deep links (`/?sample=...&persona=...&lang=...`), 5 extra Indic languages (Bengali, Marathi, Gujarati, Odia, Punjabi), MIT `LICENSE`, and `@vercel/analytics`.
 - **Inline quiz, drag and drop, theme switcher, and motion:** Moved `BookQuizCard` inline directly below the quiz button with fresh state per run, Fisher-Yates shuffled options, same-type distractors, green/red per-option feedback, quoted source lines, retry-on-error, and `await`ed session persistence on ingest. Added full-page drag-and-drop overlay with file validation shake and clipboard paste (`Ctrl+V`). Added a Light/Dark/System theme switcher with a flash-free head script and dynamic `theme-color`. Added pure CSS motion (upload flight, scan line, weaving sutra thread, shimmer skeletons, quiz glow/shake, score count-up) respecting `prefers-reduced-motion`.
 
----
+## Known limits
 
-## Sarvam AI Products Used
+- Reading Buddy (Sarvam Voice Agents) is hidden for now while `NEXT_PUBLIC_READING_BUDDY` is off.
+- Offline use needs one online visit first so the service worker can cache the app shell and saved sample files.
+- `npm audit` still has open items in dependencies.
+- Low-vision support (Listen mode) is an early demo and has not been tested with blind or screen reader users yet.
+- Automated checks cover routes, state, and unit tests. Physical TalkBack, VoiceOver, and full mobile browser sweeps still need human testing.
 
-| Product | Model / Endpoint | What It Does | Where in Code |
-| --- | --- | --- | --- |
-| **Document AI** | `POST /doc-ai/v1/job/parse` | OCR for scanned pages, PDFs, and plaques (cached 7 days by SHA-256) | [lib/sarvam-client.ts](lib/sarvam-client.ts), [app/api/ingest/route.ts](app/api/ingest/route.ts), [lib/visual-context.ts](lib/visual-context.ts) |
-| **Prism** | `POST /v2/systemone` (`sarvam-prism`) | Intent routing (with cooldown/thresholds) and async post-turn evaluation | [lib/server-router.ts](lib/server-router.ts), [lib/evaluator.ts](lib/evaluator.ts), [app/api/evaluate/route.ts](app/api/evaluate/route.ts) |
-| **Sarvam 105B** | `POST /v2/chat/completions` (`sarvam-105b-conversations`) | Grounded answers, quizzes, 3 things to remember, Teach it back grading, Page Talk, Page says claim check, word help, and Family card | [app/api/chat/route.ts](app/api/chat/route.ts), [app/api/quiz/route.ts](app/api/quiz/route.ts), [app/api/remember/route.ts](app/api/remember/route.ts), [app/api/teach-back/route.ts](app/api/teach-back/route.ts), [app/api/word-help/route.ts](app/api/word-help/route.ts), [app/api/page-talk/route.ts](app/api/page-talk/route.ts), [app/api/page-says/route.ts](app/api/page-says/route.ts), [app/api/family-card/route.ts](app/api/family-card/route.ts) |
-| **Bulbul** | `POST /text-to-speech/stream` (`bulbul:v4-pro`) | Ordered Indic speech, dual-voice Page Talk, slow word coaching, and 30s family audio | [app/api/tts/route.ts](app/api/tts/route.ts), [lib/audio-queue.ts](lib/audio-queue.ts) |
-| **Saaras** | `POST /speech-to-text` (`saaras:v4`) | Hands-free Talk mode STT and verbatim Read-aloud coach transcription | [app/api/stt/route.ts](app/api/stt/route.ts), [components/ReadAloudCoachCard.tsx](components/ReadAloudCoachCard.tsx) |
-| **Mayura** | `POST /translate` (`mayura:v1`) | Batched Bridge translation and cached "Translate this line" quotes | [app/api/translate/route.ts](app/api/translate/route.ts), [components/WhatIReadPanel.tsx](components/WhatIReadPanel.tsx), [components/ReadingReceiptCard.tsx](components/ReadingReceiptCard.tsx) |
-| **Transliterate API** | `POST /transliterate` | English-to-Indic and Indic-to-English phonetic script hints in Bridge mode | [app/api/transliterate/route.ts](app/api/transliterate/route.ts), [lib/bridge.ts](lib/bridge.ts) |
-| **Voice Agents (Web SDK)** | `@sarvam/voice-agents-sdk/browser` + signed-URL proxy | Optional 3-minute Reading Buddy live oral quiz call (hidden unless configured) | [app/api/voice-agent/[...path]/route.ts](app/api/voice-agent/%5B...path%5D/route.ts), [components/ReadingBuddyCard.tsx](components/ReadingBuddyCard.tsx), [lib/voice-agent.ts](lib/voice-agent.ts) |
-| **Voice cloning (Content Studio voice library)** | `POST /voices/clone` | One-shot, consent-gated, memory-only family voice reading for the family card | [app/api/voice-clone/route.ts](app/api/voice-clone/route.ts), [lib/voice-clone.ts](lib/voice-clone.ts), [components/FamilyCardPanel.tsx](components/FamilyCardPanel.tsx) |
-
----
-
-## Local Setup
+## Run it locally
 
 ```bash
 npm install
@@ -126,41 +197,36 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-### Optional Reading Buddy (Sarvam Voice Agents)
-
-See [docs/reading-buddy-agent.md](docs/reading-buddy-agent.md) for the dashboard prompt and variable list. Set these optional env vars to show the `"Talk to Reading Buddy"` button:
-
-- `SARVAM_VA_ORG_ID`
-- `SARVAM_VA_WORKSPACE_ID`
-- `SARVAM_VA_APP_ID`
-- `SARVAM_VA_API_KEY` (optional; falls back to `SARVAM_API_KEY`)
-- `VOICE_AGENT_DAILY_CAP` (default `25`; per-IP cap is `2/day`)
-
-### Rate Limits & Global Daily Cap
-
-Per-IP hourly defaults (durable via Upstash Redis REST when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set, in-memory fallback otherwise):
-
-- Chat: `15/hr` · TTS: `30/hr` · Uploads: `15/hr` · Voice input: `25/hr` · Translate: `25/hr` · Quiz: `20/hr` · Word help: `40/hr` · Eval: `20/hr` · Route: `20/hr`
-- Per-IP daily cap: `PER_IP_DAILY_SARVAM_CALL_CAP` (default `60` calls per IST day).
-- Global daily cap: `DAILY_SARVAM_CALL_CAP` (default `400` outbound Sarvam calls per IST day), with `GLOBAL_CAP_RESERVED_PCT` (default `20`) reserved for requests carrying a valid demo passcode cookie. Pre-cached samples continue working with `0` API calls when the cap is reached.
-
-Vercel client IP resolution reads `x-vercel-forwarded-for`, then `x-real-ip` when `VERCEL` is set, and ignores `cf-connecting-ip` unless `TRUST_CF_HEADER=true`. Every POST route requires a matching `Origin` header (`Sec-Fetch-Site` alone is rejected). To give judges the reserved `20%` daily quota slice, set `DEMO_PASSCODE` and `PASSCODE_HMAC_SECRET` in Vercel and share the passcode so they can enter it in the unlock prompt.
-
----
-
-### Privacy
-
-- Voice clips recorded for Read it in a family voice stay in memory only and are never stored on disk, Redis, or logs.
-- Cloned audio is generated only for card text signed by the server (`POST /api/family-card` HMAC token, 30-min expiry). Free text is rejected with `403`.
-
-## Verification
+Checks:
 
 ```bash
-npm run typecheck
 npm test
+npx tsc --noEmit
 npm run build
 ```
 
-## License
+Optional environment settings (documented in `.env.example`):
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for shared sessions, 7-day Listen links, and durable rate limits (in-memory fallback if unset).
+- `DAILY_SARVAM_CALL_CAP` (default `400`), `PER_IP_DAILY_SARVAM_CALL_CAP` (default `60`), and `GLOBAL_CAP_RESERVED_PCT` (default `20`).
+- `DEMO_PASSCODE` and `PASSCODE_HMAC_SECRET` to let judges use the reserved daily slice.
+- `SARVAM_VA_ORG_ID`, `SARVAM_VA_WORKSPACE_ID`, `SARVAM_VA_APP_ID`, `SARVAM_VA_API_KEY`, and `NEXT_PUBLIC_READING_BUDDY=on` only if enabling Reading Buddy.
 
-[MIT](./LICENSE)
+## Privacy and security
+
+- Your Sarvam API key stays on the server and is never sent to the browser.
+- Every POST route checks the `Origin` header (`Sec-Fetch-Site` alone is rejected), per-IP hourly and daily limits, and the global IST daily cap.
+- Client IP lookup trusts `x-vercel-forwarded-for` (then `x-real-ip`) on Vercel and ignores spoofed `cf-connecting-ip` unless `TRUST_CF_HEADER=true`.
+- Extracted page text is fenced as untrusted data. Streamed replies strip leaked internal tags and any sentence mentioning "untrusted" before display and speech.
+- The child's name on the family card stays on the phone and is not sent to the server.
+- Voice clips for the optional family voice stay in memory only and never get saved to disk, Redis, or logs. Cloned audio only accepts server-signed card text (30-minute HMAC expiry).
+- Custom Listen mode share links use random UUIDs and expire after 7 days.
+- Saved reading trail, quiz scores, words, and revise-later cards stay in your browser unless you choose to share a link.
+- Read more: [Privacy Policy](https://sutradhar-alpha.vercel.app/privacy), [Terms & Conditions](https://sutradhar-alpha.vercel.app/terms), [AI Ethics & Limitations](https://sutradhar-alpha.vercel.app/ai-ethics).
+
+## Credits
+
+- Built for the Sarvam AI Year-End Hackathon (Track: Read More Books).
+- Built with Next.js, React, TypeScript, Tailwind CSS, `pdfjs-dist`, and Sarvam AI APIs.
+- Saved public-domain passages: *Idgah* (Munshi Premchand), *The Lion and the Rabbit* (Panchatantra), and *Gitanjali 35* (Rabindranath Tagore).
+- Inspired by retrieval practice research (Roediger and Karpicke, 2006).
+- License: [MIT](./LICENSE)
