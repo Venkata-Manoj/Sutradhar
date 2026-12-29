@@ -102,6 +102,7 @@ export function ReadingReceiptCard({
   outputLanguageId,
   rememberPoints,
   rememberLoading,
+  sampleLabel,
   onLoadRemember,
   onListenRemember,
   onRetryMissed,
@@ -114,6 +115,7 @@ export function ReadingReceiptCard({
   outputLanguageId: string;
   rememberPoints: string[];
   rememberLoading: boolean;
+  sampleLabel?: string;
   onLoadRemember: () => void;
   onListenRemember: (points: string[]) => void;
   onRetryMissed?: (focusLines: string[]) => void;
@@ -193,14 +195,22 @@ export function ReadingReceiptCard({
   return (
     <section
       aria-label="Reading receipt"
-      className="paper-card animate-stage-enter space-y-4 rounded-[16px] border border-[var(--border-strong)] p-4 sm:p-5"
+      data-tour-receipt="true"
+      className="paper-card animate-stage-enter space-y-4 rounded-[16px] border border-[var(--border-strong)] p-4 sm:p-5 focus-visible:outline-2 focus-visible:outline-[var(--neel-border)]"
     >
       <div className="space-y-3 border-b border-[var(--border-hairline)] pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
-              Your score card · {sourceTitle}
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+                Your score card · {sourceTitle}
+              </h3>
+              {sampleLabel && (
+                <span className="rounded-full border border-[var(--neel-border)] bg-[var(--neel-soft)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--neel-text)]">
+                  {sampleLabel}
+                </span>
+              )}
+            </div>
             <p className="text-xs font-medium text-[var(--leaf-text)]">
               Score: {receipt.score} / {receipt.total}
             </p>

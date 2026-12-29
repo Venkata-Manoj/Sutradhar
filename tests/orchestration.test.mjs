@@ -3105,4 +3105,45 @@ test("F01 & F02: hero deep links enhance after ready and source transitions clea
   assert.ok(finSlice.includes("clearFile();"));
 });
 
+test("F04: judge tour snapshots/restores state, keeps receipt & words in memory, and opens Practice receipt before focusing Play", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { isJudgeTourComplete } = await import("../lib/judge-tour.ts");
+  assert.equal(isJudgeTourComplete(), true);
+
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8").replace(/\r\n/g, "\n");
+  assert.ok(composerSrc.includes("tourSnapshotRef.current = {"));
+  assert.ok(composerSrc.includes("exitJudgeTourRef.current = exitJudgeTour;"));
+  assert.ok(composerSrc.includes("exitJudgeTourRef.current?.()"));
+  assert.ok(composerSrc.includes("tourPreviewWords"));
+  assert.ok(composerSrc.includes("Sample tour result (not saved)"));
+  assert.ok(composerSrc.includes("waitForVisibleTourTarget('[data-tour-receipt=\"true\"]'"));
+  assert.ok(composerSrc.includes("waitForVisibleTourTarget('[data-tour-play=\"true\"]'"));
+
+  const step4Idx = composerSrc.indexOf("if (nextStep === 4)");
+  const step5Idx = composerSrc.indexOf("if (nextStep === 5)");
+  assert.ok(step4Idx > 0 && step5Idx > step4Idx);
+  const step4Slice = composerSrc.slice(step4Idx, step5Idx);
+  assert.ok(step4Slice.includes('setActiveTab("practice")'));
+  assert.ok(step4Slice.includes("setFamilyCardOpen(false)"));
+  assert.ok(step4Slice.includes("isTourSample: true"));
+
+  const step5Slice = composerSrc.slice(step5Idx, step5Idx + 650);
+  assert.ok(!step5Slice.includes("SAVED_WORDS_KEY"));
+  assert.ok(step5Slice.includes("setTourPreviewWords(preview)"));
+
+  const qcIdx = composerSrc.indexOf("function handleQuizComplete(");
+  const qcSlice = composerSrc.slice(qcIdx, qcIdx + 1200);
+  assert.ok(qcSlice.includes("if (tourStepRef.current !== null)"));
+
+  const receiptSrc = readFileSync("components/ReadingReceiptCard.tsx", "utf8");
+  assert.ok(receiptSrc.includes('data-tour-receipt="true"'));
+  assert.ok(receiptSrc.includes("sampleLabel"));
+
+  const trailSrc = readFileSync("components/ReadingTrail.tsx", "utf8");
+  assert.ok(trailSrc.includes('data-tour-play="true"'));
+
+  const btnSrc = readFileSync("components/JudgeTourButton.tsx", "utf8");
+  assert.ok(btnSrc.includes("isJudgeTourComplete()"));
+});
+
 

@@ -485,6 +485,7 @@ export function ReadingTrail({
             {onWordGameMatch && onLoadStarterWords && (
               <button
                 type="button"
+                data-tour-play="true"
                 onClick={() => setWordGameOpen((v) => !v)}
                 className="btn-sutra-secondary min-h-[30px] cursor-pointer rounded-full border-[var(--neel-border)] bg-[var(--neel-soft)] px-3 text-[11px] font-semibold text-[var(--neel-text)]"
               >

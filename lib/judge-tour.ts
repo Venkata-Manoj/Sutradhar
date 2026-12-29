@@ -48,7 +48,61 @@ export const JUDGE_TOUR_STEPS = [
   "Loaded Idgah from cache (0 credits)",
   "Read-along on 2 sentences",
   "Opened Page Talk (Acharya & Mitra)",
-  "3-question quiz pre-picked — tap Check answers",
-  "Reading receipt, Challenge a friend & For family ready",
-  "Offline Word bank game loaded with 5 Idgah starter words (0 credits)",
+  "3-question quiz pre-picked — tap Check answers (not saved)",
+  "Sample score card ready on Practice (not saved)",
+  "5 Idgah starter words ready in memory — tap Play",
 ];
+
+/**
+ * Returns true only when all 6 tour steps and sample quiz/remember fixtures are complete.
+ * Used to hide the tour launcher instead of starting a broken walkthrough.
+ */
+export function isJudgeTourComplete(): boolean {
+  return (
+    JUDGE_TOUR_STEPS.length === 6 &&
+    IDGAH_TOUR_QUIZ.length === 3 &&
+    IDGAH_TOUR_QUIZ.every(
+      (q) =>
+        Boolean(q.question?.trim()) &&
+        Array.isArray(q.options) &&
+        q.options.length >= 2 &&
+        q.correctIndex >= 0 &&
+        q.correctIndex < q.options.length &&
+        Boolean(q.sourceLine?.trim())
+    ) &&
+    IDGAH_TOUR_REMEMBER_POINTS.length === 3
+  );
+}
+
+/**
+ * Waits until a matching target element is rendered and visible (non-zero rect),
+ * then optionally scrolls it into view and focuses it.
+ */
+export async function waitForVisibleTourTarget(
+  selector: string,
+  opts?: { timeoutMs?: number; focus?: boolean; scroll?: boolean }
+): Promise<HTMLElement | null> {
+  if (typeof document === "undefined") return null;
+  const timeoutMs = opts?.timeoutMs ?? 2_000;
+  const start = Date.now();
+  while (Date.now() - start <= timeoutMs) {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        if (opts?.scroll !== false) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        if (opts?.focus) {
+          if (!el.hasAttribute("tabindex") && !["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA"].includes(el.tagName)) {
+            el.setAttribute("tabindex", "-1");
+          }
+          el.focus({ preventScroll: true });
+        }
+        return el;
+      }
+    }
+    await new Promise((r) => window.setTimeout(r, 60));
+  }
+  return null;
+}

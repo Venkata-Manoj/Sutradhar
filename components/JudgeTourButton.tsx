@@ -1,6 +1,10 @@
 "use client";
 
+import { isJudgeTourComplete } from "@/lib/judge-tour";
+
 export function JudgeTourButton() {
+  if (!isJudgeTourComplete()) return null;
+
   return (
     <button
       type="button"

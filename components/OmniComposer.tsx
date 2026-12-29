@@ -140,7 +140,9 @@ import {
   IDGAH_TOUR_PRESELECTED,
   IDGAH_TOUR_QUIZ,
   IDGAH_TOUR_REMEMBER_POINTS,
+  isJudgeTourComplete,
   JUDGE_TOUR_STEPS,
+  waitForVisibleTourTarget,
 } from "@/lib/judge-tour";
 import {
   DEFAULT_USER_SETTINGS,
@@ -443,14 +445,52 @@ export function OmniComposer() {
     sourceHash: string;
     sourceTitle: string;
     receipt: ReadingReceiptSummary;
+    isTourSample?: boolean;
   } | null>(null);
   const [rememberPoints, setRememberPoints] = useState<string[]>([]);
   const [rememberLoading, setRememberLoading] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
+  const [tourPreviewWords, setTourPreviewWords] = useState<SavedWord[]>([]);
   const [quizInitialSelected, setQuizInitialSelected] = useState<
     Record<number, number> | undefined
   >(undefined);
+  const tourStepRef = useRef<number | null>(null);
   const tourTimerRef = useRef<number | null>(null);
+  const tourSnapshotRef = useRef<{
+    guideMode: "plaque" | "book";
+    activeTab: StudioTab;
+    selectedPersona: PersonaId;
+    outputLanguageId: string;
+    visualContext: VisualContext | null;
+    activeSampleId: string | null;
+    messages: MessageItem[];
+    quizQuestions: QuizQuestionItem[];
+    quizInitialSelected: Record<number, number> | undefined;
+    quizError: string | null;
+    quizLoading: boolean;
+    activeQuizHash: string | null;
+    quizRunId: number;
+    activeReceipt: {
+      sourceHash: string;
+      sourceTitle: string;
+      receipt: ReadingReceiptSummary;
+      isTourSample?: boolean;
+    } | null;
+    rememberPoints: string[];
+    pageTalkOpen: boolean;
+    pageTalkTurns: PageTalkTurn[];
+    pageTalkCached: boolean;
+    pageTalkError: string | null;
+    familyCardOpen: boolean;
+    highlightedLineIndex: number | null;
+    readAlongState: ReadAlongState | null;
+    question: string;
+    lastRouting: RoutingDecision | null;
+    lastStats: TurnLatencyStats | null;
+    activeMeta: StreamMetaPayload | null;
+    notice: string | null;
+  } | null>(null);
+  const exitJudgeTourRef = useRef<(() => void) | null>(null);
   const startJudgeTourRef = useRef<(() => void) | null>(null);
   const applySampleRef = useRef<
     ((sample: SampleInput, opts?: { autoAsk?: boolean; overridePersona?: PersonaId; overrideLang?: string; fromDeepLink?: boolean }) => void) | null
@@ -1031,16 +1071,12 @@ export function OmniComposer() {
   }, []);
 
   useEffect(() => {
+    tourStepRef.current = tourStep;
     if (tourStep === null) return;
     const onKeyDown = (evt: KeyboardEvent) => {
       if (evt.key === "Escape") {
-        if (tourTimerRef.current !== null) {
-          window.clearTimeout(tourTimerRef.current);
-          tourTimerRef.current = null;
-        }
-        setTourStep(null);
-        setQuizInitialSelected(undefined);
-        setReadAlongState(null);
+        evt.preventDefault();
+        exitJudgeTourRef.current?.();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -2265,10 +2301,45 @@ export function OmniComposer() {
       window.clearTimeout(tourTimerRef.current);
       tourTimerRef.current = null;
     }
+    const snap = tourSnapshotRef.current;
+    tourSnapshotRef.current = null;
+    tourStepRef.current = null;
     setTourStep(null);
-    setQuizInitialSelected(undefined);
+    setTourPreviewWords([]);
     setReadAlongState(null);
+
+    if (snap) {
+      setGuideMode(snap.guideMode);
+      setActiveTab(snap.activeTab);
+      setSelectedPersona(snap.selectedPersona);
+      setOutputLanguageId(snap.outputLanguageId);
+      setVisualContext(snap.visualContext);
+      setActiveSampleId(snap.activeSampleId);
+      setMessages(snap.messages);
+      setQuizQuestions(snap.quizQuestions);
+      setQuizInitialSelected(snap.quizInitialSelected);
+      setQuizError(snap.quizError);
+      setQuizLoading(snap.quizLoading);
+      setActiveQuizHash(snap.activeQuizHash);
+      setQuizRunId(snap.quizRunId);
+      setActiveReceipt(snap.activeReceipt);
+      setRememberPoints(snap.rememberPoints);
+      setPageTalkOpen(snap.pageTalkOpen);
+      setPageTalkTurns(snap.pageTalkTurns);
+      setPageTalkCached(snap.pageTalkCached);
+      setPageTalkError(snap.pageTalkError);
+      setFamilyCardOpen(snap.familyCardOpen);
+      setHighlightedLineIndex(snap.highlightedLineIndex);
+      setQuestion(snap.question);
+      setLastRouting(snap.lastRouting);
+      setLastStats(snap.lastStats);
+      setActiveMeta(snap.activeMeta);
+      setNotice(snap.notice);
+    } else {
+      setQuizInitialSelected(undefined);
+    }
   }
+  exitJudgeTourRef.current = exitJudgeTour;
 
   async function runJudgeTourStep(nextStep: number) {
     if (tourTimerRef.current !== null) {
@@ -2276,10 +2347,47 @@ export function OmniComposer() {
       tourTimerRef.current = null;
     }
     const idgah = SAMPLE_INPUTS.find((s) => s.id === "sample-premchand");
-    if (!idgah) return;
+    if (!idgah || !isJudgeTourComplete()) {
+      exitJudgeTour();
+      return;
+    }
 
     if (nextStep === 0) {
-      selectGuideMode("book");
+      if (!tourSnapshotRef.current) {
+        tourSnapshotRef.current = {
+          guideMode,
+          activeTab,
+          selectedPersona,
+          outputLanguageId,
+          visualContext,
+          activeSampleId,
+          messages,
+          quizQuestions,
+          quizInitialSelected,
+          quizError,
+          quizLoading,
+          activeQuizHash,
+          quizRunId,
+          activeReceipt,
+          rememberPoints,
+          pageTalkOpen,
+          pageTalkTurns,
+          pageTalkCached,
+          pageTalkError,
+          familyCardOpen,
+          highlightedLineIndex,
+          readAlongState,
+          question,
+          lastRouting,
+          lastStats,
+          activeMeta,
+          notice,
+        };
+      }
+      tourStepRef.current = 0;
+      setTourStep(0);
+      setTourPreviewWords([]);
+      setGuideMode("book");
       setActiveTab("read");
       setQuizInitialSelected(undefined);
       // Prefetch static Page Talk bundle immediately so tour step 3 opens instantly (0 credits)
@@ -2299,11 +2407,15 @@ export function OmniComposer() {
         overridePersona: "simple_explainer",
         fromDeepLink: true,
       });
-      setTourStep(0);
+      void waitForVisibleTourTarget(`[data-sample-source="sample_${idgah.id}"]`, {
+        timeoutMs: 2500,
+        scroll: true,
+      });
       return;
     }
 
     if (nextStep === 1) {
+      tourStepRef.current = 1;
       setTourStep(1);
       setActiveTab("read");
       setWhatIReadOpenKey((k) => k + 1);
@@ -2320,6 +2432,7 @@ export function OmniComposer() {
         reducedMotion,
       });
       tourTimerRef.current = window.setTimeout(() => {
+        if (tourStepRef.current !== 1) return;
         setHighlightedLineIndex(1);
         setReadAlongState({
           targetId: `page:sample_${idgah.id}`,
@@ -2333,6 +2446,7 @@ export function OmniComposer() {
     }
 
     if (nextStep === 2) {
+      tourStepRef.current = 2;
       setTourStep(2);
       setActiveTab("read");
       setReadAlongState(null);
@@ -2355,17 +2469,24 @@ export function OmniComposer() {
         if (cachedTurns.length === 0) {
           throw new Error("Cached Page Talk script for Idgah was not found.");
         }
-        setPageTalkTurns(cachedTurns);
-        setPageTalkCached(true);
+        if (tourStepRef.current === 2) {
+          setPageTalkTurns(cachedTurns);
+          setPageTalkCached(true);
+        }
       } catch (err) {
-        setPageTalkError(err instanceof Error ? err.message : "Could not load cached Page Talk.");
+        if (tourStepRef.current === 2) {
+          setPageTalkError(err instanceof Error ? err.message : "Could not load cached Page Talk.");
+        }
       } finally {
-        setPageTalkLoading(false);
+        if (tourStepRef.current === 2) {
+          setPageTalkLoading(false);
+        }
       }
       return;
     }
 
     if (nextStep === 3) {
+      tourStepRef.current = 3;
       setTourStep(3);
       setActiveTab("practice");
       setQuizError(null);
@@ -2378,8 +2499,11 @@ export function OmniComposer() {
     }
 
     if (nextStep === 4) {
+      tourStepRef.current = 4;
       setTourStep(4);
-      setActiveTab("share");
+      // Keep the sample score card in Practice and label it clearly; never open real family/progress stores.
+      setActiveTab("practice");
+      setFamilyCardOpen(false);
       const receipt = buildReadingReceipt({
         questions: IDGAH_TOUR_QUIZ,
         selected: IDGAH_TOUR_PRESELECTED,
@@ -2391,28 +2515,32 @@ export function OmniComposer() {
         sourceHash: `sample_${idgah.id}`,
         sourceTitle: idgah.title,
         receipt,
+        isTourSample: true,
       });
-      setFamilyCardOpen(true);
+      await waitForVisibleTourTarget('[data-tour-receipt="true"]', {
+        timeoutMs: 2500,
+        scroll: true,
+        focus: true,
+      });
       return;
     }
 
     if (nextStep === 5) {
-      setTourStep(5);
+      tourStepRef.current = 5;
       setActiveTab("shelf");
-      setSavedWords((prev) => {
-        if (prev.length >= 4) return prev;
-        let next = [...prev];
-        for (const sw of IDGAH_STARTER_WORDS) {
-          next = upsertSavedWord(next, sw);
-        }
-        try {
-          window.localStorage.setItem(SAVED_WORDS_KEY, JSON.stringify(next));
-        } catch {
-          // ignore storage quota errors
-        }
-        return next;
+      // Build 5 Idgah starter words strictly in memory (never write to savedWords localStorage)
+      let preview: SavedWord[] = [];
+      for (const sw of IDGAH_STARTER_WORDS) {
+        preview = upsertSavedWord(preview, sw);
+      }
+      setTourPreviewWords(preview);
+      setTourStep(5);
+      await waitForVisibleTourTarget('[data-tour-play="true"]', {
+        timeoutMs: 2500,
+        scroll: true,
+        focus: true,
       });
-      showToast("5 Idgah starter words ready in My words — tap Play!");
+      showToast("5 Idgah starter words ready in memory — tap Play!");
       return;
     }
 
@@ -3097,6 +3225,18 @@ export function OmniComposer() {
       selected: selectedAnswers,
       pageText,
     });
+    // During the Judge Tour, keep preselected quiz results strictly in memory (never touch real progress stores)
+    if (tourStepRef.current !== null) {
+      receipt.rememberPoints = IDGAH_TOUR_REMEMBER_POINTS;
+      setRememberPoints(IDGAH_TOUR_REMEMBER_POINTS);
+      setActiveReceipt({
+        sourceHash: hash,
+        sourceTitle,
+        receipt,
+        isTourSample: true,
+      });
+      return;
+    }
     setActiveReceipt({ sourceHash: hash, sourceTitle, receipt });
     setRememberPoints([]);
 
@@ -4908,6 +5048,11 @@ export function OmniComposer() {
                   sourceTitle={activeReceipt.sourceTitle}
                   outputLanguageId={outputLanguageId}
                   challengeQuestions={quizQuestions.slice(0, 3)}
+                  sampleLabel={
+                    activeReceipt.isTourSample
+                      ? "Sample tour result (not saved)"
+                      : undefined
+                  }
                   rememberPoints={
                     rememberPoints.length > 0
                       ? rememberPoints
@@ -5436,14 +5581,14 @@ export function OmniComposer() {
       )}
 
       {/* Reading Trail (kept mounted; highlighted on My shelf tab) */}
-      {(readingTrail.length > 0 || reviewDeck.length > 0 || savedWords.length > 0) && (
+      {(readingTrail.length > 0 || reviewDeck.length > 0 || savedWords.length > 0 || (tourStep !== null && tourPreviewWords.length > 0)) && (
         <div className={activeTab === "shelf" ? "block" : "hidden"}>
         <ReadingTrail
           entries={readingTrail}
           reviewDays={reviewDays}
           reviewDeck={reviewDeck}
           deckCount={reviewDeck.length}
-          savedWords={savedWords}
+          savedWords={tourStep !== null && tourPreviewWords.length > 0 ? tourPreviewWords : savedWords}
           onQuizAgain={(entry) => {
             selectGuideMode("book");
             void handleStartQuiz({
@@ -5463,6 +5608,7 @@ export function OmniComposer() {
           onAddWordToReview={handleAddWordToReview}
           onRemoveWord={handleRemoveWord}
           onWordGameMatch={(word, isCorrect) => {
+            if (tourStepRef.current !== null) return;
             setReviewDeck((prev) => {
               const next = applyWordMatchToDeck(prev, word, isCorrect);
               try {
@@ -5474,6 +5620,15 @@ export function OmniComposer() {
             });
           }}
           onLoadStarterWords={() => {
+            if (tourStepRef.current !== null) {
+              let preview: SavedWord[] = [];
+              for (const sw of IDGAH_STARTER_WORDS) {
+                preview = upsertSavedWord(preview, sw);
+              }
+              setTourPreviewWords(preview);
+              showToast("Loaded 5 starter words from Idgah in memory.");
+              return;
+            }
             setSavedWords((prev) => {
               let next = [...prev];
               for (const sw of IDGAH_STARTER_WORDS) {
