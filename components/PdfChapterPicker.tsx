@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  assessPdfTextQuality,
   MAX_CHAPTER_PAGES,
   parsePageRangeInput,
-  shouldUseOcrForPage,
+  reconstructPdfLinesFromItems,
   validateChapterSelection,
+  type PdfTextItemLike,
+  type PdfTextQuality,
 } from "@/lib/pdf-chapter";
 import { CloseIcon } from "./Icons";
 
@@ -13,6 +16,7 @@ export interface PdfPagePreview {
   pageNumber: number;
   thumbUrl: string;
   textLayer: string;
+  quality: PdfTextQuality;
   needsOcr: boolean;
 }
 
@@ -42,6 +46,10 @@ export function PdfChapterPicker({
   const [selected, setSelected] = useState<number[]>([]);
   const [rangeInput, setRangeInput] = useState("");
   const [preparing, setPreparing] = useState(false);
+  const [step, setStep] = useState<"select" | "review">("select");
+  const [editedTextByPage, setEditedTextByPage] = useState<Record<number, string>>({});
+  const [ocrOptInByPage, setOcrOptInByPage] = useState<Record<number, boolean>>({});
+  const [reviewedByPage, setReviewedByPage] = useState<Record<number, boolean>>({});
   const pdfRef = useRef<{
     getPage: (n: number) => Promise<{
       getViewport: (o: { scale: number }) => { width: number; height: number };
@@ -50,7 +58,7 @@ export function PdfChapterPicker({
         canvasContext: CanvasRenderingContext2D;
         viewport: { width: number; height: number };
       }) => { promise: Promise<void> };
-      getTextContent: () => Promise<{ items: Array<{ str?: string }> }>;
+      getTextContent: () => Promise<{ items: PdfTextItemLike[] }>;
     }>;
   } | null>(null);
 
@@ -63,6 +71,10 @@ export function PdfChapterPicker({
     setPages([]);
     setSelected([]);
     setRangeInput("");
+    setStep("select");
+    setEditedTextByPage({});
+    setOcrOptInByPage({});
+    setReviewedByPage({});
 
     void (async () => {
       try {
@@ -89,11 +101,10 @@ export function PdfChapterPicker({
         const renderOne = async (pageNum: number): Promise<PdfPagePreview> => {
           const page = await doc.getPage(pageNum);
           const textContent = await page.getTextContent();
-          const textLayer = (textContent.items as Array<{ str?: string }>)
-            .map((it) => it.str || "")
-            .join(" ")
-            .replace(/\s+/g, " ")
-            .trim();
+          const textLayer = reconstructPdfLinesFromItems(
+            textContent.items as PdfTextItemLike[]
+          );
+          const quality = assessPdfTextQuality(textLayer);
 
           const vp = page.getViewport({ scale: 0.35 });
           const canvas = document.createElement("canvas");
@@ -107,7 +118,8 @@ export function PdfChapterPicker({
             pageNumber: pageNum,
             thumbUrl: canvas.toDataURL("image/jpeg", 0.7),
             textLayer,
-            needsOcr: shouldUseOcrForPage(textLayer),
+            quality,
+            needsOcr: quality.status !== "clean",
           };
         };
 
@@ -182,6 +194,30 @@ export function PdfChapterPicker({
     setSelected(result.pages);
   }
 
+  function handleEnterReview() {
+    const validationErr = validateChapterSelection(selected);
+    if (validationErr) {
+      setError(validationErr);
+      return;
+    }
+    const nextEdits: Record<number, string> = {};
+    const nextOcr: Record<number, boolean> = {};
+    const nextReviewed: Record<number, boolean> = {};
+    for (const num of selected) {
+      const p = pages.find((x) => x.pageNumber === num);
+      if (!p) continue;
+      nextEdits[num] = editedTextByPage[num] ?? p.textLayer;
+      // Never auto-spend OCR credits — require explicit user opt-in on every page
+      nextOcr[num] = ocrOptInByPage[num] ?? false;
+      nextReviewed[num] = reviewedByPage[num] ?? (p.quality.status === "clean");
+    }
+    setEditedTextByPage(nextEdits);
+    setOcrOptInByPage(nextOcr);
+    setReviewedByPage(nextReviewed);
+    setError(null);
+    setStep("review");
+  }
+
   async function handleConfirm() {
     const validationErr = validateChapterSelection(selected);
     if (validationErr) {
@@ -192,6 +228,23 @@ export function PdfChapterPicker({
     const currentFile = file;
     if (!doc || !currentFile) return;
 
+    // Gate unsupported / flagged pages until explicitly reviewed, corrected, or opted into OCR
+    for (const pageNum of [...selected].sort((a, b) => a - b)) {
+      const preview = pages.find((p) => p.pageNumber === pageNum);
+      if (!preview) continue;
+      const optInOcr = Boolean(ocrOptInByPage[pageNum]);
+      const edited = (editedTextByPage[pageNum] ?? preview.textLayer).normalize("NFC").trim();
+      const approved = Boolean(reviewedByPage[pageNum]);
+      if (!optInOcr && preview.quality.status !== "clean" && !approved) {
+        setError(`Review page ${pageNum} (tick "I checked this text" or opt into OCR) before loading.`);
+        return;
+      }
+      if (!optInOcr && !edited) {
+        setError(`Page ${pageNum} has no text. Paste/type text, opt into OCR, or go back and uncheck it.`);
+        return;
+      }
+    }
+
     setPreparing(true);
     setError(null);
     try {
@@ -200,16 +253,19 @@ export function PdfChapterPicker({
         const preview = pages.find((p) => p.pageNumber === pageNum);
         if (!preview) continue;
 
-        if (!preview.needsOcr) {
+        const useOcr = Boolean(ocrOptInByPage[pageNum]);
+        const reviewedText = (editedTextByPage[pageNum] ?? preview.textLayer).normalize("NFC").trim();
+
+        if (!useOcr) {
           prepared.push({
             pageNumber: pageNum,
-            textLayer: preview.textLayer,
+            textLayer: reviewedText,
             needsOcr: false,
           });
           continue;
         }
 
-        // Render scanned page to JPEG safely under Vercel 4.5 MB body limit
+        // Render scanned/flagged page to JPEG safely under Vercel 4.5 MB body limit
         const page = await doc.getPage(pageNum);
         let blob: Blob | null = null;
         for (const [scale, quality] of [
@@ -249,6 +305,15 @@ export function PdfChapterPicker({
   const totalSlots = skeletonCount || pages.length;
   const remainingSkeletons = Math.max(0, totalSlots - pages.length);
   const allReadyForSelection = selected.every((n) => pages.some((p) => p.pageNumber === n));
+  const reviewBlockingCount = [...selected].filter((num) => {
+    const p = pages.find((x) => x.pageNumber === num);
+    if (!p) return false;
+    const useOcr = Boolean(ocrOptInByPage[num]);
+    if (useOcr) return false;
+    const txt = (editedTextByPage[num] ?? p.textLayer).trim();
+    if (!txt) return true;
+    return p.quality.status !== "clean" && !reviewedByPage[num];
+  }).length;
 
   return (
     <div
@@ -281,8 +346,8 @@ export function PdfChapterPicker({
           </button>
         </div>
 
-        {/* Select all / Clear + page range quick input */}
-        {totalSlots > 0 && (
+        {/* Select all / Clear + page range quick input (selection step only) */}
+        {step === "select" && totalSlots > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)]/60 px-4 py-2 sm:px-5">
             <button
               type="button"
@@ -335,7 +400,7 @@ export function PdfChapterPicker({
             </div>
           )}
 
-          {totalSlots > 0 && (
+          {step === "select" && totalSlots > 0 && (
             <div
               aria-busy={loading || remainingSkeletons > 0}
               className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5"
@@ -365,12 +430,18 @@ export function PdfChapterPicker({
                       </span>
                       <span
                         className={`rounded-full px-1.5 py-0.5 font-medium ${
-                          p.needsOcr
+                          p.quality.status === "scan"
                             ? "bg-[var(--kumkum-soft)] text-[var(--kumkum-text)]"
-                            : "bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
+                            : p.quality.status === "needs_review"
+                              ? "bg-[var(--turmeric-soft)] text-[var(--turmeric-text)]"
+                              : "bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
                         }`}
                       >
-                        {p.needsOcr ? "OCR" : "Text"}
+                        {p.quality.status === "scan"
+                          ? "Scan"
+                          : p.quality.status === "needs_review"
+                            ? "Review"
+                            : "Text"}
                       </span>
                     </div>
                   </button>
@@ -387,6 +458,110 @@ export function PdfChapterPicker({
               ))}
             </div>
           )}
+
+          {step === "review" && (
+            <div className="space-y-4">
+              <p className="text-xs text-[var(--ink-secondary)]">
+                Review extracted text before loading. OCR credits are never spent unless you tick the opt-in box for a page.
+              </p>
+              {[...selected].sort((a, b) => a - b).map((num) => {
+                const p = pages.find((x) => x.pageNumber === num);
+                if (!p) return null;
+                const useOcr = Boolean(ocrOptInByPage[num]);
+                const val = editedTextByPage[num] ?? p.textLayer;
+                const flagged = p.quality.status !== "clean";
+                return (
+                  <div
+                    key={num}
+                    data-pdf-review-page={num}
+                    className={`space-y-2 rounded-[12px] border p-3 ${
+                      flagged && !useOcr && !reviewedByPage[num]
+                        ? "border-[var(--turmeric-border)] bg-[var(--turmeric-soft)]/35"
+                        : "border-[var(--border-hairline)] bg-[var(--surface-canvas)]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono-data text-xs font-semibold text-[var(--ink-primary)]">
+                        [p.{num}]
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          p.quality.status === "scan"
+                            ? "bg-[var(--kumkum-soft)] text-[var(--kumkum-text)]"
+                            : p.quality.status === "needs_review"
+                              ? "bg-[var(--turmeric-soft)] text-[var(--turmeric-text)]"
+                              : "bg-[var(--leaf-soft)] text-[var(--leaf-text)]"
+                        }`}
+                      >
+                        {p.quality.status === "scan"
+                          ? "Scan — needs review or OCR"
+                          : p.quality.status === "needs_review"
+                            ? "Needs review"
+                            : "Clean text layer"}
+                      </span>
+                    </div>
+
+                    {p.quality.reasons.length > 0 && (
+                      <ul className="list-disc pl-5 text-[11px] text-[var(--turmeric-text)]">
+                        {p.quality.reasons.map((r) => (
+                          <li key={r}>{r}</li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {!useOcr && (
+                      <textarea
+                        rows={4}
+                        aria-label={`Extracted text for page ${num}`}
+                        value={val}
+                        onChange={(e) => {
+                          const next = e.target.value.normalize("NFC");
+                          setEditedTextByPage((prev) => ({ ...prev, [num]: next }));
+                          if (next.trim().length > 0) {
+                            setReviewedByPage((prev) => ({ ...prev, [num]: true }));
+                          }
+                        }}
+                        placeholder="No text layer found. Type/paste text here, or tick OCR below."
+                        className="w-full resize-y rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-panel)] p-2.5 text-xs leading-relaxed text-[var(--ink-primary)] focus:border-[var(--sarvam-blue)] focus:outline-none"
+                      />
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-4 text-[11px] text-[var(--ink-secondary)]">
+                      {flagged && (
+                        <label className="flex cursor-pointer items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                          <input
+                            type="checkbox"
+                            checked={useOcr}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setOcrOptInByPage((prev) => ({ ...prev, [num]: checked }));
+                              setError(null);
+                            }}
+                            className="accent-[#4250d5]"
+                          />
+                          <span>Send page {num} to Document AI OCR (opt-in, uses credits)</span>
+                        </label>
+                      )}
+                      {flagged && !useOcr && (
+                        <label className="flex cursor-pointer items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(reviewedByPage[num])}
+                            onChange={(e) => {
+                              setReviewedByPage((prev) => ({ ...prev, [num]: e.target.checked }));
+                              setError(null);
+                            }}
+                            className="accent-[#4250d5]"
+                          />
+                          <span>I checked this text</span>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-rail)] px-4 py-3 sm:px-5">
@@ -394,6 +569,19 @@ export function PdfChapterPicker({
             {file.name} · max 40,000 chars total
           </span>
           <div className="flex items-center gap-2">
+            {step === "review" && (
+              <button
+                type="button"
+                disabled={preparing}
+                onClick={() => {
+                  setError(null);
+                  setStep("select");
+                }}
+                className="btn-sutra-secondary min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-medium"
+              >
+                Back
+              </button>
+            )}
             <button
               type="button"
               disabled={preparing}
@@ -402,18 +590,31 @@ export function PdfChapterPicker({
             >
               Cancel
             </button>
-            <button
-              type="button"
-              disabled={loading || preparing || selected.length === 0 || !allReadyForSelection}
-              onClick={() => void handleConfirm()}
-              className="btn-sutra-primary min-h-[38px] cursor-pointer rounded-full px-5 text-xs font-medium disabled:opacity-50"
-            >
-              {preparing
-                ? "Preparing pages…"
-                : !allReadyForSelection && selected.length > 0
+            {step === "select" ? (
+              <button
+                type="button"
+                disabled={loading || selected.length === 0 || !allReadyForSelection}
+                onClick={handleEnterReview}
+                className="btn-sutra-primary min-h-[38px] cursor-pointer rounded-full px-5 text-xs font-medium disabled:opacity-50"
+              >
+                {!allReadyForSelection && selected.length > 0
                   ? "Rendering pages…"
-                  : `Load ${selected.length} ${selected.length === 1 ? "page" : "pages"}`}
-            </button>
+                  : `Review ${selected.length} ${selected.length === 1 ? "page" : "pages"}`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={preparing || selected.length === 0 || reviewBlockingCount > 0}
+                onClick={() => void handleConfirm()}
+                className="btn-sutra-primary min-h-[38px] cursor-pointer rounded-full px-5 text-xs font-medium disabled:opacity-50"
+              >
+                {preparing
+                  ? "Loading pages…"
+                  : reviewBlockingCount > 0
+                    ? `Review ${reviewBlockingCount} remaining`
+                    : `Use ${selected.length} reviewed ${selected.length === 1 ? "page" : "pages"}`}
+              </button>
+            )}
           </div>
         </div>
       </div>

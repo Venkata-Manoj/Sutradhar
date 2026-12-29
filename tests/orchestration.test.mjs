@@ -3618,4 +3618,67 @@ test("F08: blank Idgah Compare reuses saved Hamid trio (0 chat requests); new qu
   assert.ok(composer.includes('getOutputLanguage(pageTalkLanguageId || outputLanguageId).label'));
 });
 
+test("F11: PDF line reconstruction preserves Devanagari matras, flags broken/scan pages without trusting length alone, and gates OCR opt-in", async () => {
+  const { readFileSync } = await import("node:fs");
+  const {
+    assessPdfTextQuality,
+    buildChapterCombinedText,
+    reconstructPdfLinesFromItems,
+  } = await import("../lib/pdf-chapter.ts");
+
+  // 1. Devanagari PDF headed "गाँव की छोटी लाइब्रेरी" and "शनिवार की बैठक"
+  const hiItems = [
+    { str: "गाँव की छोटी लाइब्रेरी", hasEOL: true, transform: [1, 0, 0, 1, 10, 700] },
+    { str: "शनिवार की बैठक शाम चार बजे होगी और सभी पाठक पुस्तकें वापस लाएंगे।", hasEOL: true, transform: [1, 0, 0, 1, 10, 680] },
+  ];
+  const hiText = reconstructPdfLinesFromItems(hiItems);
+  assert.ok(hiText.includes("गाँव की छोटी लाइब्रेरी"));
+  assert.ok(hiText.includes("शनिवार की बैठक"));
+  assert.equal(hiText, hiText.normalize("NFC"));
+  assert.equal(assessPdfTextQuality(hiText).status, "clean");
+
+  // Page markers preserved across chapters
+  const chapter = buildChapterCombinedText([
+    { pageNumber: 1, text: hiText },
+    { pageNumber: 2, text: "The village library welcomes all students every Saturday afternoon for group reading." },
+  ]);
+  assert.ok(chapter.combined.includes("[p.1]\nगाँव की छोटी लाइब्रेरी"));
+  assert.ok(chapter.combined.includes("[p.2]\nThe village library welcomes"));
+
+  // 2. Clean Latin PDF passes cleanly
+  const latinQuality = assessPdfTextQuality(
+    "This chapter explains how coastal trade connected historic ports with inland market towns."
+  );
+  assert.equal(latinQuality.status, "clean");
+  assert.equal(latinQuality.suggestOcr, false);
+
+  // 3. Scan (short/empty text layer) flagged for review/opt-in OCR
+  const scanQuality = assessPdfTextQuality("Page 1");
+  assert.equal(scanQuality.status, "scan");
+  assert.equal(scanQuality.suggestOcr, true);
+
+  // 4. Long broken Devanagari (detached matras / cid codes) MUST NOT pass on length alone
+  const brokenDevanagari =
+    "ग ाँव क ी छ ोटी ल ाइब्र ेरी श न िव ार क ी ब ैठक में सभी पाठक आए थे (cid:12) यह परीक्षण लंबा पाठ है।";
+  const brokenQuality = assessPdfTextQuality(brokenDevanagari);
+  assert.equal(brokenQuality.status, "needs_review");
+  assert.equal(brokenQuality.suggestOcr, true);
+  assert.ok(brokenQuality.reasons.length >= 1);
+
+  // 5. Picker enforces review step, unchecked opt-in OCR, and clean Cancel without replacing prior page
+  const pickerSrc = readFileSync("components/PdfChapterPicker.tsx", "utf8");
+  assert.ok(pickerSrc.includes("reconstructPdfLinesFromItems("));
+  assert.ok(pickerSrc.includes("assessPdfTextQuality("));
+  assert.ok(pickerSrc.includes("nextOcr[num] = ocrOptInByPage[num] ?? false;"));
+  assert.ok(pickerSrc.includes("opt-in, uses credits"));
+  assert.ok(pickerSrc.includes("I checked this text"));
+  assert.ok(pickerSrc.includes('step === "review"'));
+
+  const composerSrc = readFileSync("components/OmniComposer.tsx", "utf8");
+  assert.ok(composerSrc.includes("if (!Array.isArray(pages) || pages.length === 0) return;"));
+  const closeIdx = composerSrc.indexOf("<PdfChapterPicker");
+  const closeSlice = composerSrc.slice(closeIdx, closeIdx + 400);
+  assert.ok(!closeSlice.includes("invalidateInFlightForNewSource"));
+});
+
 

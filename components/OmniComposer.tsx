@@ -3481,6 +3481,7 @@ export function OmniComposer() {
   }
 
   async function handleChapterConfirm(pages: PreparedChapterPage[], fileName: string) {
+    if (!Array.isArray(pages) || pages.length === 0) return;
     setError(null);
     setWarning(null);
     setNotice(null);

@@ -8,8 +8,110 @@ export interface ChapterPageInput {
   usedOcr?: boolean;
 }
 
+export interface PdfTextItemLike {
+  str?: string;
+  hasEOL?: boolean;
+  transform?: number[];
+}
+
+export interface PdfTextQuality {
+  status: "clean" | "needs_review" | "scan";
+  reasons: string[];
+  suggestOcr: boolean;
+}
+
+/**
+ * Reconstructs readable lines from pdf.js text items using EOL flags and baseline Y positions,
+ * normalizing output to NFC so Indic matras (e.g. गाँव, शनिवार, बैठक) stay intact.
+ */
+export function reconstructPdfLinesFromItems(items: readonly PdfTextItemLike[]): string {
+  if (!Array.isArray(items) || items.length === 0) return "";
+  const lines: string[] = [];
+  let current = "";
+  let lastY: number | null = null;
+
+  for (const item of items) {
+    const raw = typeof item?.str === "string" ? item.str : "";
+    const y =
+      Array.isArray(item?.transform) && typeof item.transform[5] === "number"
+        ? item.transform[5]
+        : null;
+
+    if (lastY !== null && y !== null && Math.abs(y - lastY) > 4 && current.trim()) {
+      lines.push(current.replace(/[ \t]{2,}/g, " ").trim());
+      current = "";
+    }
+
+    if (raw) {
+      // Avoid inserting a space right before a combining mark / Devanagari matra cluster
+      const startsWithCombining = /^\p{M}/u.test(raw);
+      if (current && !current.endsWith(" ") && !raw.startsWith(" ") && !startsWithCombining) {
+        current += " ";
+      }
+      current += raw;
+    }
+
+    if (item?.hasEOL && current.trim()) {
+      lines.push(current.replace(/[ \t]{2,}/g, " ").trim());
+      current = "";
+      lastY = null;
+    } else if (y !== null) {
+      lastY = y;
+    }
+  }
+
+  if (current.trim()) {
+    lines.push(current.replace(/[ \t]{2,}/g, " ").trim());
+  }
+
+  return lines.join("\n").normalize("NFC").trim();
+}
+
+/**
+ * Evaluates extracted PDF text quality without trusting character length alone.
+ * Flags scans, replacement/PUA glyphs, CID artifacts, and orphaned Indic combining marks.
+ */
+export function assessPdfTextQuality(extractedText: string): PdfTextQuality {
+  const normalized = (extractedText || "").normalize("NFC");
+  const compact = normalized.replace(/\s+/g, " ").trim();
+  if (compact.length < MIN_TEXT_LAYER_CHARS) {
+    return {
+      status: "scan",
+      reasons: ["Very little text layer found (looks like a scanned page)."],
+      suggestOcr: true,
+    };
+  }
+
+  const reasons: string[] = [];
+  if (compact.includes("\uFFFD")) {
+    reasons.push("Contains unreadable replacement characters ().");
+  }
+  if (/[\uE000-\uF8FF]/.test(compact)) {
+    reasons.push("Contains private-use font glyphs that may not decode cleanly.");
+  }
+  if (/\(cid:\d+\)/i.test(compact)) {
+    reasons.push("Contains unmapped PDF font codes (cid:).");
+  }
+  // Detect orphaned Devanagari / Indic dependent vowel signs (matras) at word boundaries
+  if (/(?:^|\s)[\u0900-\u0903\u093A-\u094F\u0962-\u0963\u0B82-\u0B83\u0BBE-\u0BCD\u0C00-\u0C03\u0C3E-\u0C56]/.test(compact)) {
+    reasons.push("Some Indic vowel marks (मात्रा) appear detached from their letters.");
+  }
+  // Detect fragmented single-letter Latin spacing (e.g. broken kerning: "t h e v i l l a g e")
+  const tokens = compact.split(" ").filter(Boolean);
+  const singleLatin = tokens.filter((t) => /^[A-Za-z]$/.test(t)).length;
+  if (tokens.length >= 12 && singleLatin / tokens.length > 0.45) {
+    reasons.push("Letters appear split apart across spaces.");
+  }
+
+  if (reasons.length > 0) {
+    return { status: "needs_review", reasons, suggestOcr: true };
+  }
+  return { status: "clean", reasons: [], suggestOcr: false };
+}
+
 /**
  * Routes a PDF page to Document AI OCR only if it lacks a usable text layer.
+ * Use `assessPdfTextQuality()` for full review gating and opt-in OCR UX.
  */
 export function shouldUseOcrForPage(extractedText: string): boolean {
   const compact = extractedText.replace(/\s+/g, " ").trim();
