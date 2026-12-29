@@ -12,7 +12,9 @@ import {
   matchVoiceQuizOption,
   parseListenSearchParams,
   playListenCue,
+  submitListenRecording,
   vibrateListenCue,
+  type ListenRecordingIntent,
 } from "@/lib/listen-mode";
 import { splitReadAlongSentences } from "@/lib/read-along";
 import { SAMPLE_INPUTS } from "@/lib/sample-inputs";
@@ -82,6 +84,11 @@ export function ListenModeClient() {
   const [quizScore, setQuizScore] = useState(0);
   const [buddyConfig, setBuddyConfig] = useState<ReadingBuddyStatusConfig | null>(null);
   const [buddyOpen, setBuddyOpen] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    intent: ListenRecordingIntent;
+    transcript: string;
+    languageCode: string;
+  } | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -262,12 +269,22 @@ export function ListenModeClient() {
         return mySeq === playingSeqRef.current;
       } catch (err) {
         if (mySeq !== playingSeqRef.current) return false;
-        setPhase("paused");
+        setPhase("ready");
         announce(err instanceof Error ? err.message : "Could not play audio.");
         return false;
       }
     },
     [announce, speakOne, stopAudio]
+  );
+
+  const speakFeedbackAndReset = useCallback(
+    async (lines: string[]): Promise<void> => {
+      const done = await speakLines(lines);
+      if (done && phaseRef.current !== "expired" && phaseRef.current !== "loading") {
+        setPhase("ready");
+      }
+    },
+    [speakLines]
   );
 
   const persistPos = useCallback(
@@ -325,6 +342,7 @@ export function ListenModeClient() {
 
   const handleTogglePlay = useCallback(() => {
     if (phaseRef.current === "expired" || phaseRef.current === "loading") return;
+    setPendingConfirm(null);
     if (phaseRef.current === "playing" || phaseRef.current === "synthesizing") {
       stopAudio();
       setPhase("paused");
@@ -336,11 +354,13 @@ export function ListenModeClient() {
 
   const handleRepeat = useCallback(() => {
     if (sentencesRef.current.length === 0) return;
+    setPendingConfirm(null);
     void playFromIndex(currentIdxRef.current);
   }, [playFromIndex]);
 
   const handleStop = useCallback(() => {
     cancelledRecRef.current = true;
+    setPendingConfirm(null);
     if (recorderRef.current && recorderRef.current.state !== "inactive") {
       recorderRef.current.stop();
     }
@@ -401,23 +421,22 @@ export function ListenModeClient() {
         stopThinkingTick();
         if (!shortReply) throw new Error("Could not build an answer from the page.");
         announce(`Answer ready. ${shortReply}`);
-        const done = await speakLines([shortReply, strings.askEnd]);
-        if (done) setPhase("ready");
+        await speakFeedbackAndReset([shortReply, strings.askEnd]);
       } catch (err) {
         stopThinkingTick();
         const msg = err instanceof Error ? err.message : "Could not answer right now.";
         announce(msg);
-        const done = await speakLines([msg, strings.askEnd]);
-        if (done) setPhase("ready");
+        await speakFeedbackAndReset([msg, strings.askEnd]);
       }
     },
-    [announce, parsed.languageId, parsed.level, parsed.sourceId, speakLines, startThinkingTick, stopThinkingTick, strings.askEnd]
+    [announce, parsed.languageId, parsed.level, parsed.sourceId, speakFeedbackAndReset, startThinkingTick, stopThinkingTick, strings.askEnd]
   );
 
   const startRecording = useCallback(
-    async (intent: "ask" | "quiz") => {
+    async (intent: ListenRecordingIntent) => {
       if (phaseRef.current === "expired" || phaseRef.current === "loading") return;
       stopAudio();
+      setPendingConfirm(null);
       cancelledRecRef.current = false;
       heardSpeechRef.current = false;
       speechMsRef.current = 0;
@@ -505,10 +524,10 @@ export function ListenModeClient() {
         setPhase("ready");
         const msg = "Microphone is off. Allow it in your browser and try again.";
         announce(msg);
-        await speakLines([msg]);
+        await speakFeedbackAndReset([msg]);
       }
     },
-    [announce, cleanupMic, speakLines, stopAudio]
+    [announce, cleanupMic, speakFeedbackAndReset, stopAudio]
   );
 
   const askQuizQuestion = useCallback(
@@ -535,66 +554,121 @@ export function ListenModeClient() {
     [announce, speakLines, startRecording, strings.optionWord, strings.scorePrefix]
   );
 
+  const gradeQuizVoiceAnswer = useCallback(
+    async (transcript: string) => {
+      const qs = quizQsRef.current;
+      const idx = quizIdxRef.current;
+      const q = qs[idx];
+      if (!q) {
+        setPhase("ready");
+        return;
+      }
+      const picked = matchVoiceQuizOption(transcript, q.options);
+      const isCorrect = picked === q.correctIndex;
+      const nextScore = quizScoreRef.current + (isCorrect ? 1 : 0);
+      setQuizScore(nextScore);
+      quizScoreRef.current = nextScore;
+      const feedback = isCorrect
+        ? `${strings.rightPrefix} ${q.options[q.correctIndex]}.`
+        : `${strings.wrongPrefix} ${q.options[q.correctIndex]}.`;
+      const lineNote = q.sourceLine ? ` From the page: ${q.sourceLine}` : "";
+      announce(`${feedback}${lineNote}`);
+      const ok = await speakLines([`${feedback}${lineNote}`], "quiz_speaking");
+      if (ok) {
+        await askQuizQuestion(qs, idx + 1);
+      }
+    },
+    [announce, askQuizQuestion, speakLines, strings.rightPrefix, strings.wrongPrefix]
+  );
+
   const onRecordingComplete = useCallback(
-    async (blob: Blob, intent: "ask" | "quiz") => {
+    async (blob: Blob, intent: ListenRecordingIntent) => {
       if (!heardSpeechRef.current || speechMsRef.current < MIN_SPEECH_DURATION_MS) {
         setPhase("ready");
         announce(strings.noSpeech);
-        await speakLines([strings.noSpeech]);
+        await speakFeedbackAndReset([strings.noSpeech]);
         return;
       }
       setPhase("transcribing");
       announce("Understanding your voice…");
       try {
-        const form = new FormData();
-        form.append("audio", blob, "voice.webm");
-        form.append("languageCode", langOpt.ttsLanguageCode);
-        const sttRes = await fetch("/api/stt", { method: "POST", body: form });
-        const sttData = (await sttRes.json()) as {
-          transcript?: string;
-          noSpeech?: boolean;
-          error?: string;
-        };
-        if (!sttRes.ok) throw new Error(sttData.error || "Could not understand audio.");
-        const transcript = (sttData.transcript || "").trim();
-        if (sttData.noSpeech || !transcript) {
+        const result = await submitListenRecording({
+          blob,
+          intent,
+          languageCode: langOpt.ttsLanguageCode,
+          currentLanguage: langOpt.ttsLanguageCode,
+          mode: parsed.languageId === "hinglish" ? "codemix" : "transcribe",
+          fileName: blob.type.includes("wav") ? "voice.wav" : "voice.webm",
+          noSpeechMessage: strings.noSpeech,
+        });
+
+        if (result.status === "no_speech") {
+          setPendingConfirm(null);
           setPhase("ready");
-          announce(strings.noSpeech);
-          await speakLines([strings.noSpeech]);
+          announce(result.message);
+          await speakFeedbackAndReset([result.message]);
           return;
         }
-        if (intent === "ask") {
-          await answerVoiceQuestion(transcript);
+        if (result.status === "error") {
+          setPendingConfirm(null);
+          setPhase("ready");
+          announce(result.message);
+          await speakFeedbackAndReset([result.message]);
           return;
         }
-        // Quiz voice answer grading (13-language option number + fuzzy option text)
-        const qs = quizQsRef.current;
-        const idx = quizIdxRef.current;
-        const q = qs[idx];
-        if (!q) return;
-        const picked = matchVoiceQuizOption(transcript, q.options);
-        const isCorrect = picked === q.correctIndex;
-        const nextScore = quizScoreRef.current + (isCorrect ? 1 : 0);
-        setQuizScore(nextScore);
-        quizScoreRef.current = nextScore;
-        const feedback = isCorrect
-          ? `${strings.rightPrefix} ${q.options[q.correctIndex]}.`
-          : `${strings.wrongPrefix} ${q.options[q.correctIndex]}.`;
-        const lineNote = q.sourceLine ? ` From the page: ${q.sourceLine}` : "";
-        announce(`${feedback}${lineNote}`);
-        const ok = await speakLines([`${feedback}${lineNote}`], "quiz_speaking");
-        if (ok) {
-          await askQuizQuestion(qs, idx + 1);
+        if (result.status === "low_confidence") {
+          setPendingConfirm({
+            intent: result.intent,
+            transcript: result.transcript,
+            languageCode: result.languageCode,
+          });
+          setPhase("ready");
+          announce(result.message);
+          await speakFeedbackAndReset([result.message]);
+          return;
         }
+
+        setPendingConfirm(null);
+        if (result.intent === "ask") {
+          await answerVoiceQuestion(result.transcript);
+          return;
+        }
+        await gradeQuizVoiceAnswer(result.transcript);
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Could not understand audio.";
+        setPendingConfirm(null);
         setPhase("ready");
         announce(msg);
-        await speakLines([msg]);
+        await speakFeedbackAndReset([msg]);
       }
     },
-    [announce, answerVoiceQuestion, askQuizQuestion, langOpt.ttsLanguageCode, speakLines, strings.noSpeech, strings.rightPrefix, strings.wrongPrefix]
+    [
+      announce,
+      answerVoiceQuestion,
+      gradeQuizVoiceAnswer,
+      langOpt.ttsLanguageCode,
+      parsed.languageId,
+      speakFeedbackAndReset,
+      strings.noSpeech,
+    ]
   );
+
+  const confirmPendingTranscript = useCallback(() => {
+    const pending = pendingConfirm;
+    if (!pending) return;
+    setPendingConfirm(null);
+    if (pending.intent === "ask") {
+      void answerVoiceQuestion(pending.transcript);
+    } else {
+      void gradeQuizVoiceAnswer(pending.transcript);
+    }
+  }, [answerVoiceQuestion, gradeQuizVoiceAnswer, pendingConfirm]);
+
+  const retryPendingTranscript = useCallback(() => {
+    const intent = pendingConfirm?.intent ?? "ask";
+    setPendingConfirm(null);
+    void startRecording(intent);
+  }, [pendingConfirm, startRecording]);
 
   const onRecordingCompleteRef = useRef(onRecordingComplete);
   useEffect(() => {
@@ -654,9 +728,9 @@ export function ListenModeClient() {
       const msg = err instanceof Error ? err.message : "Could not build quiz questions right now.";
       setPhase("ready");
       announce(msg);
-      await speakLines([msg]);
+      await speakFeedbackAndReset([msg]);
     }
-  }, [announce, askQuizQuestion, parsed.languageId, parsed.level, parsed.sourceId, speakLines, stopAudio]);
+  }, [announce, askQuizQuestion, parsed.languageId, parsed.level, parsed.sourceId, speakFeedbackAndReset, stopAudio]);
 
   // Load source text + optional Reading Buddy availability check
   useEffect(() => {
@@ -830,6 +904,35 @@ export function ListenModeClient() {
         <p className="truncate font-bold">{title || "Loading page…"}</p>
         <p className="mt-0.5 text-sm text-yellow-200">{statusMsg}</p>
       </div>
+
+      {/* Low-confidence transcript confirmation bar */}
+      {pendingConfirm && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="flex flex-wrap items-center justify-center gap-3 border-b border-yellow-400/50 bg-yellow-950 px-4 py-3 text-center text-white"
+        >
+          <p className="text-base font-semibold">
+            I heard &ldquo;{pendingConfirm.transcript}&rdquo;. Use this?
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={confirmPendingTranscript}
+              className="min-h-[44px] cursor-pointer rounded-xl border-2 border-white bg-emerald-700 px-5 text-base font-bold text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+            >
+              Confirm
+            </button>
+            <button
+              type="button"
+              onClick={retryPendingTranscript}
+              className="min-h-[44px] cursor-pointer rounded-xl border-2 border-white bg-zinc-800 px-5 text-base font-bold text-white focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Three huge plain stacked buttons (no hold or double-tap gestures for TalkBack/VoiceOver) */}
       <div className="grid flex-1 grid-rows-3 gap-3 p-3">

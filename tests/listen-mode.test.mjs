@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   buildListenPath,
+  buildSttFormData,
   capListenAnswerSentences,
   getListenStrings,
   isValidListenSourceId,
@@ -11,8 +15,82 @@ import {
   matchVoiceQuizOption,
   MAX_LISTEN_TEXT_CHARS,
   parseListenSearchParams,
+  parseListenSttResponse,
   sanitizeListenText,
+  submitListenRecording,
 } from "../lib/listen-mode.ts";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function makePcm16WavBlob({ durationSec = 0.8, sampleRate = 16000, amplitude = 0 } = {}) {
+  const numSamples = Math.floor(durationSec * sampleRate);
+  const dataSize = numSamples * 2;
+  const buf = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buf);
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, dataSize, true);
+  for (let i = 0; i < numSamples; i++) {
+    const sample = amplitude > 0 ? Math.round(amplitude * Math.sin((2 * Math.PI * 440 * i) / sampleRate)) : 0;
+    view.setInt16(44 + i * 2, sample, true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+let sttPostLoader;
+async function loadRealSttPost() {
+  if (sttPostLoader) return sttPostLoader;
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === "server-only") {
+        return { url: "data:text/javascript,export {}", shortCircuit: true };
+      }
+      if (specifier === "next/server") {
+        return nextResolve("next/server.js", context);
+      }
+      if (specifier.startsWith("@/")) {
+        const base = path.join(REPO_ROOT, specifier.slice(2));
+        for (const cand of [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")]) {
+          if (existsSync(cand)) {
+            return nextResolve(pathToFileURL(cand).href, context);
+          }
+        }
+      }
+      if (
+        (specifier.startsWith("./") || specifier.startsWith("../")) &&
+        context.parentURL?.startsWith("file:") &&
+        !context.parentURL.includes("/node_modules/")
+      ) {
+        const parentDir = path.dirname(fileURLToPath(context.parentURL));
+        const base = path.resolve(parentDir, specifier);
+        if (!existsSync(base)) {
+          for (const cand of [`${base}.ts`, `${base}.tsx`, `${base}.js`, path.join(base, "index.ts")]) {
+            if (existsSync(cand)) {
+              return nextResolve(pathToFileURL(cand).href, context);
+            }
+          }
+        }
+      }
+      return nextResolve(specifier, context);
+    },
+  });
+  const mod = await import("../app/api/stt/route.ts");
+  sttPostLoader = mod.POST;
+  return sttPostLoader;
+}
 
 test("L7: listen link build and parse validate hashes and sample IDs", () => {
   const validHash = "a".repeat(64);
@@ -100,4 +178,174 @@ test("L7: /listen guards against two audios playing at once and /api/listen-sour
   assert.ok(apiSrc.includes("isAllowedOrigin(request)"));
   assert.ok(apiSrc.includes("LISTEN_SAVE_PER_IP_DAILY_CAP"));
   assert.ok(apiSrc.includes("sanitizeListenText"));
+});
+
+test("F03: shared STT form builder appends nonempty file & languageCode and handles noSpeech before HTTP errors", () => {
+  const wav = makePcm16WavBlob({ durationSec: 0.8, amplitude: 8000 });
+  const form = buildSttFormData({
+    blob: wav,
+    languageCode: "te-IN",
+    currentLanguage: "te-IN",
+    fileName: "voice.wav",
+    mode: "transcribe",
+  });
+  const uploaded = form.get("file");
+  assert.ok(uploaded instanceof File);
+  assert.ok(uploaded.size > 44);
+  assert.equal(form.get("audio"), null);
+  assert.equal(form.get("languageCode"), "te-IN");
+  assert.equal(form.get("currentLanguage"), "te-IN");
+
+  // noSpeech returned with HTTP 400 MUST become status: "no_speech", not "error"
+  const silentRes = parseListenSttResponse({
+    ok: false,
+    status: 400,
+    data: { noSpeech: true, error: "Didn't catch that. Try again." },
+    intent: "ask",
+    noSpeechMessage: "Fallback no speech",
+  });
+  assert.equal(silentRes.status, "no_speech");
+  assert.equal(silentRes.intent, "ask");
+
+  // Low-confidence transcript asks confirmation instead of auto-sending
+  const lowConf = parseListenSttResponse({
+    ok: true,
+    status: 200,
+    data: { transcript: "ஆமாம்", languageCode: "ta-IN", lowConfidence: true },
+    intent: "quiz",
+    noSpeechMessage: "Fallback",
+  });
+  assert.equal(lowConf.status, "low_confidence");
+  assert.equal(lowConf.transcript, "ஆமாம்");
+});
+
+test("F03: real /api/stt route handles ask & quiz speech, silence (0 provider calls), and low confidence", async () => {
+  const realPost = await loadRealSttPost();
+  const prevFetch = globalThis.fetch;
+  const prevKey = process.env.SARVAM_API_KEY;
+  const prevPass = process.env.DEMO_PASSCODE;
+  const prevUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  process.env.SARVAM_API_KEY = "test-key-never-sent";
+  process.env.DEMO_PASSCODE = "";
+  process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+
+  let providerCalls = 0;
+  let mockReply = { transcript: "Why did Hamid buy tongs?", language_code: "en-IN" };
+  let lastProviderFile = null;
+
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes("speech-to-text")) {
+      providerCalls += 1;
+      if (init?.body instanceof FormData) {
+        lastProviderFile = init.body.get("file");
+      }
+      return new Response(JSON.stringify(mockReply), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    throw new Error(`Unexpected outbound fetch in test: ${u}`);
+  };
+
+  const invokeRoute = async (_url, init) => {
+    const req = new Request("http://localhost:3000/api/stt", {
+      method: "POST",
+      headers: {
+        origin: "http://localhost:3000",
+        "x-forwarded-for": "203.0.113.50",
+      },
+      body: init.body,
+    });
+    return realPost(req);
+  };
+
+  try {
+    // 1. Speech fixture for Ask intent
+    const speechWav = makePcm16WavBlob({ durationSec: 0.8, amplitude: 9000 });
+    const askOutcome = await submitListenRecording({
+      blob: speechWav,
+      intent: "ask",
+      languageCode: "en-IN",
+      currentLanguage: "en-IN",
+      fileName: "ask.wav",
+      noSpeechMessage: "No speech",
+      fetchImpl: invokeRoute,
+    });
+    assert.equal(askOutcome.status, "ok");
+    assert.equal(askOutcome.intent, "ask");
+    assert.equal(askOutcome.transcript, "Why did Hamid buy tongs?");
+    assert.equal(providerCalls, 1);
+    assert.ok(lastProviderFile instanceof Blob && lastProviderFile.size > 44);
+
+    // 2. Speech fixture for Quiz intent
+    mockReply = { transcript: "option one", language_code: "en-IN" };
+    const quizOutcome = await submitListenRecording({
+      blob: speechWav,
+      intent: "quiz",
+      languageCode: "en-IN",
+      currentLanguage: "en-IN",
+      fileName: "quiz.wav",
+      noSpeechMessage: "No speech",
+      fetchImpl: invokeRoute,
+    });
+    assert.equal(quizOutcome.status, "ok");
+    assert.equal(quizOutcome.intent, "quiz");
+    assert.equal(quizOutcome.transcript, "option one");
+    assert.equal(providerCalls, 2);
+
+    // 3. Silence fixture for BOTH intents -> no_speech with ZERO extra provider calls
+    const silentWav = makePcm16WavBlob({ durationSec: 1.0, amplitude: 0 });
+    const silentAsk = await submitListenRecording({
+      blob: silentWav,
+      intent: "ask",
+      languageCode: "en-IN",
+      currentLanguage: "en-IN",
+      fileName: "silent-ask.wav",
+      noSpeechMessage: "No speech",
+      fetchImpl: invokeRoute,
+    });
+    const silentQuiz = await submitListenRecording({
+      blob: silentWav,
+      intent: "quiz",
+      languageCode: "en-IN",
+      currentLanguage: "en-IN",
+      fileName: "silent-quiz.wav",
+      noSpeechMessage: "No speech",
+      fetchImpl: invokeRoute,
+    });
+    assert.equal(silentAsk.status, "no_speech");
+    assert.equal(silentQuiz.status, "no_speech");
+    assert.equal(providerCalls, 2);
+
+    // 4. Short cross-language transcript triggers low_confidence confirmation
+    mockReply = { transcript: "ஆமாம்", language_code: "ta-IN" };
+    const lowConfOutcome = await submitListenRecording({
+      blob: speechWav,
+      intent: "ask",
+      languageCode: "en-IN",
+      currentLanguage: "en-IN",
+      fileName: "low.wav",
+      noSpeechMessage: "No speech",
+      fetchImpl: invokeRoute,
+    });
+    assert.equal(lowConfOutcome.status, "low_confidence");
+    assert.equal(lowConfOutcome.transcript, "ஆமாம்");
+    assert.equal(providerCalls, 3);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = prevKey;
+    if (prevPass === undefined) delete process.env.DEMO_PASSCODE;
+    else process.env.DEMO_PASSCODE = prevPass;
+    if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = prevUrl;
+  }
+
+  // Verify ListenModeClient uses the shared contract and no longer sends "audio"
+  const listenSrc = readFileSync("components/ListenModeClient.tsx", "utf8");
+  assert.ok(listenSrc.includes("submitListenRecording("));
+  assert.ok(!listenSrc.includes('form.append("audio"'));
+  assert.ok(listenSrc.includes("speakFeedbackAndReset("));
+  assert.ok(listenSrc.includes("confirmPendingTranscript"));
 });

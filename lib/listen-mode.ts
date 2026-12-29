@@ -11,6 +11,148 @@ export type ListenShortcutAction =
   | "repeat"
   | "stop";
 
+export type ListenRecordingIntent = "ask" | "quiz";
+
+export interface ListenSttPayload {
+  transcript?: string;
+  languageCode?: string;
+  noSpeech?: boolean;
+  lowConfidence?: boolean;
+  error?: string;
+}
+
+export type ListenRecordingResult =
+  | {
+      status: "ok";
+      intent: ListenRecordingIntent;
+      transcript: string;
+      languageCode: string;
+    }
+  | {
+      status: "no_speech";
+      intent: ListenRecordingIntent;
+      message: string;
+    }
+  | {
+      status: "low_confidence";
+      intent: ListenRecordingIntent;
+      transcript: string;
+      languageCode: string;
+      message: string;
+    }
+  | {
+      status: "error";
+      intent: ListenRecordingIntent;
+      message: string;
+    };
+
+/**
+ * Shared FormData builder for /api/stt (`file` + `languageCode`).
+ * Ensures Listen Ask, Listen Quiz, and tests never drift on field names.
+ */
+export function buildSttFormData(params: {
+  blob: Blob;
+  languageCode: string;
+  currentLanguage?: string;
+  fileName?: string;
+  mode?: "transcribe" | "codemix" | "translate" | "translit" | "verbatim";
+}): FormData {
+  const form = new FormData();
+  form.append("file", params.blob, params.fileName || "voice.webm");
+  form.append("languageCode", params.languageCode || "unknown");
+  if (params.currentLanguage) {
+    form.append("currentLanguage", params.currentLanguage);
+  }
+  if (params.mode) {
+    form.append("mode", params.mode);
+  }
+  return form;
+}
+
+/**
+ * Normalizes an /api/stt response into a typed recording outcome.
+ * Checks `noSpeech` before generic HTTP errors because silence returns HTTP 400.
+ */
+export function parseListenSttResponse(params: {
+  ok: boolean;
+  status: number;
+  data: ListenSttPayload | null;
+  intent: ListenRecordingIntent;
+  noSpeechMessage: string;
+}): ListenRecordingResult {
+  const data = params.data;
+  if (data?.noSpeech) {
+    return {
+      status: "no_speech",
+      intent: params.intent,
+      message: data.error?.trim() || params.noSpeechMessage,
+    };
+  }
+  if (!params.ok) {
+    return {
+      status: "error",
+      intent: params.intent,
+      message: data?.error?.trim() || "Could not understand audio.",
+    };
+  }
+  const transcript = (data?.transcript || "").trim();
+  if (!transcript) {
+    return {
+      status: "no_speech",
+      intent: params.intent,
+      message: params.noSpeechMessage,
+    };
+  }
+  const languageCode = (data?.languageCode || "unknown").trim();
+  if (data?.lowConfidence) {
+    return {
+      status: "low_confidence",
+      intent: params.intent,
+      transcript,
+      languageCode,
+      message: `I heard "${transcript}". Tap Confirm to use it, or Retry.`,
+    };
+  }
+  return {
+    status: "ok",
+    intent: params.intent,
+    transcript,
+    languageCode,
+  };
+}
+
+/**
+ * Sends a recorded Ask or Quiz clip to /api/stt using the shared contract.
+ */
+export async function submitListenRecording(params: {
+  blob: Blob;
+  intent: ListenRecordingIntent;
+  languageCode: string;
+  currentLanguage?: string;
+  mode?: "transcribe" | "codemix" | "translate" | "translit" | "verbatim";
+  fileName?: string;
+  noSpeechMessage: string;
+  fetchImpl?: typeof fetch;
+}): Promise<ListenRecordingResult> {
+  const form = buildSttFormData({
+    blob: params.blob,
+    languageCode: params.languageCode,
+    currentLanguage: params.currentLanguage,
+    mode: params.mode,
+    fileName: params.fileName,
+  });
+  const fetchFn = params.fetchImpl ?? fetch;
+  const res = await fetchFn("/api/stt", { method: "POST", body: form });
+  const data = (await res.json().catch(() => null)) as ListenSttPayload | null;
+  return parseListenSttResponse({
+    ok: res.ok,
+    status: res.status,
+    data,
+    intent: params.intent,
+    noSpeechMessage: params.noSpeechMessage,
+  });
+}
+
 /**
  * Strips HTML tags, scripts/styles, zero-width chars, and unsafe control characters
  * while preserving readable line breaks. Caps at 6,000 characters.
