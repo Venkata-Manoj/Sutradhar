@@ -25,6 +25,7 @@ import {
   SILENCE_RMS_THRESHOLD,
   SILENCE_TIMEOUT_MS,
 } from "@/lib/talk-mode";
+import { clampToLocalizedRefusal } from "@/lib/visual-context";
 import { isReadingBuddyFeatureEnabled } from "@/lib/voice-agent";
 import type { ReadingBuddyStatusConfig } from "./ReadingBuddyCard";
 
@@ -418,11 +419,14 @@ export function ListenModeClient() {
             }
           }
         }
-        const shortReply = capListenAnswerSentences(replyText, 3);
+        const clamped = clampToLocalizedRefusal(replyText, parsed.languageId);
+        const shortReply = clamped.refused
+          ? clamped.text
+          : capListenAnswerSentences(clamped.text, 3);
         stopThinkingTick();
         if (!shortReply) throw new Error("Could not build an answer from the page.");
-        announce(`Answer ready. ${shortReply}`);
-        await speakFeedbackAndReset([shortReply, strings.askEnd]);
+        announce(clamped.refused ? shortReply : `Answer ready. ${shortReply}`);
+        await speakFeedbackAndReset(clamped.refused ? [shortReply] : [shortReply, strings.askEnd]);
       } catch (err) {
         stopThinkingTick();
         const msg = err instanceof Error ? err.message : "Could not answer right now.";

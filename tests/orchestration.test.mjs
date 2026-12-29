@@ -3324,13 +3324,241 @@ test("F06: Reading Buddy is gated by NEXT_PUBLIC_READING_BUDDY=off, redacts tele
 test("F07: chat OFF-PAGE RULE refuses with only localized prefix and Ask me something about this page (no general answer)", async () => {
   const { readFileSync } = await import("node:fs");
   const chatSrc = readFileSync("app/api/chat/route.ts", "utf8");
+  const uiStringsSrc = readFileSync("lib/ui-strings.ts", "utf8");
   assert.ok(chatSrc.includes("OFF-PAGE RULE:"));
-  assert.ok(chatSrc.includes('Ask me something about this page.'));
+  assert.ok(chatSrc.includes("buildLocalizedOffPageRefusal("));
+  assert.ok(uiStringsSrc.includes("Ask me something about this page."));
   assert.ok(chatSrc.includes("Do NOT give any general answer"));
   assert.ok(!chatSrc.includes("give a short general answer clearly marked as outside the page"));
   // Ensure untrusted OCR fencing remains intact
   assert.ok(chatSrc.includes("buildUntrustedVisualBlock(activeVisual)"));
   assert.ok(chatSrc.includes("<untrusted_image_data>"));
+});
+
+test("F07 acceptance: mocked library page buffers & truncates unrelated cricket refusals in EN and HI", async () => {
+  const { existsSync, readFileSync } = await import("node:fs");
+  const { registerHooks } = await import("node:module");
+  const pathMod = await import("node:path");
+  const { fileURLToPath, pathToFileURL } = await import("node:url");
+  const {
+    bindEvidenceQuoteToSource,
+    clampToLocalizedRefusal,
+    classifyStreamRefusalBuffer,
+    structureVisionOutput,
+  } = await import("../lib/visual-context.ts");
+  const { buildLocalizedOffPageRefusal } = await import("../lib/ui-strings.ts");
+
+  const libraryText =
+    "गाँव की छोटी लाइब्रेरी हर शनिवार को शाम चार बजे खुलती है। The small village library opens every Saturday at 4 pm.";
+  const libHash = "b".repeat(64);
+
+  // Evidence binding checks active source hash + normalized quote substring
+  assert.equal(
+    bindEvidenceQuoteToSource({
+      activeSourceHash: libHash,
+      quoteSourceHash: libHash,
+      sourceText: libraryText,
+      quote: "opens every Saturday at 4 pm",
+    }).valid,
+    true
+  );
+  assert.equal(
+    bindEvidenceQuoteToSource({
+      activeSourceHash: libHash,
+      quoteSourceHash: "c".repeat(64),
+      sourceText: libraryText,
+      quote: "opens every Saturday at 4 pm",
+    }).valid,
+    false
+  );
+  assert.equal(classifyStreamRefusalBuffer("The page doesn't"), "pending");
+  assert.equal(
+    classifyStreamRefusalBuffer("The page doesn't say this. India won in 2011."),
+    "refusal"
+  );
+  assert.equal(
+    clampToLocalizedRefusal("The page doesn't say this. Dhoni hit a six.", "en-IN").text,
+    buildLocalizedOffPageRefusal("en-IN")
+  );
+  assert.equal(
+    clampToLocalizedRefusal("यह पन्ने पर नहीं लिखा है। भारत ने 2011 क्रिकेट विश्व कप जीता।", "hi-IN").text,
+    buildLocalizedOffPageRefusal("hi-IN")
+  );
+
+  const repoRoot = pathMod.resolve(pathMod.dirname(fileURLToPath(import.meta.url)), "..");
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === "server-only") {
+        return { url: "data:text/javascript,export {}", shortCircuit: true };
+      }
+      if (specifier === "next/server") return nextResolve("next/server.js", context);
+      if (specifier.startsWith("@/")) {
+        const base = pathMod.join(repoRoot, specifier.slice(2));
+        for (const cand of [base, `${base}.ts`, `${base}.tsx`, pathMod.join(base, "index.ts")]) {
+          if (existsSync(cand)) return nextResolve(pathToFileURL(cand).href, context);
+        }
+      }
+      if (
+        (specifier.startsWith("./") || specifier.startsWith("../")) &&
+        context.parentURL?.startsWith("file:") &&
+        !context.parentURL.includes("/node_modules/")
+      ) {
+        const parentDir = pathMod.dirname(fileURLToPath(context.parentURL));
+        const base = pathMod.resolve(parentDir, specifier);
+        if (!existsSync(base)) {
+          for (const cand of [`${base}.ts`, `${base}.tsx`, `${base}.js`, pathMod.join(base, "index.ts")]) {
+            if (existsSync(cand)) return nextResolve(pathToFileURL(cand).href, context);
+          }
+        }
+      }
+      return nextResolve(specifier, context);
+    },
+  });
+
+  const { POST } = await import("../app/api/chat/route.ts");
+  const { saveGlobalOcrCacheAsync } = await import("../lib/session-store.ts");
+  await saveGlobalOcrCacheAsync(
+    structureVisionOutput({
+      imageHash: libHash,
+      fileName: "library.pdf",
+      sourceType: "pdf",
+      rawOcrText: libraryText,
+      latencyMs: 0,
+      visionStatus: "ok",
+    })
+  );
+
+  const prevFetch = globalThis.fetch;
+  const prevKey = process.env.SARVAM_API_KEY;
+  const prevPass = process.env.DEMO_PASSCODE;
+  const prevSite = process.env.NEXT_PUBLIC_SITE_URL;
+  process.env.SARVAM_API_KEY = "test-secret-f07";
+  process.env.DEMO_PASSCODE = "";
+  process.env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+
+  const makeMockSse = (chunks) =>
+    new ReadableStream({
+      start(controller) {
+        const enc = new TextEncoder();
+        for (const text of chunks) {
+          controller.enqueue(
+            enc.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`)
+          );
+        }
+        controller.enqueue(enc.encode("data: [DONE]\n\n"));
+        controller.close();
+      },
+    });
+
+  let nextChunks = [];
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("/v2/chat/completions")) {
+      return new Response(makeMockSse(nextChunks), {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    }
+    throw new Error(`Unexpected fetch: ${String(url)}`);
+  };
+
+  const readDone = async (res) => {
+    const raw = await res.text();
+    const doneChunk = raw.split("\n\n").find((c) => c.includes("event: done"));
+    const dataLine = doneChunk?.split(/\r?\n/).find((l) => l.startsWith("data:"));
+    return { raw, done: dataLine ? JSON.parse(dataLine.slice(5).trim()) : null };
+  };
+
+  try {
+    // 1. Supported EN question passes through with active evidence hash
+    nextChunks = ["The library opens ", "every Saturday at 4 pm."];
+    const okRes = await POST(
+      new Request("http://localhost:3000/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": "203.0.113.71",
+        },
+        body: JSON.stringify({
+          userMessage: "When does the library open?",
+          guideMode: "book",
+          activeSourceHash: libHash,
+          outputLanguageId: "en-IN",
+          overridePersonaId: "simple_explainer",
+          personaLocked: true,
+        }),
+      })
+    );
+    assert.equal(okRes.status, 200);
+    const okParsed = await readDone(okRes);
+    assert.equal(okParsed.done.replyText, "The library opens every Saturday at 4 pm.");
+    assert.equal(okParsed.done.offPageRefusal, false);
+    assert.equal(okParsed.done.evidenceSourceHash, libHash);
+
+    // 2. Unrelated EN cricket question split across chunks: outside facts MUST be dropped
+    nextChunks = ["The page doesn't ", "say this. ", "India won the 2011 Cricket World Cup!"];
+    const enRef = await POST(
+      new Request("http://localhost:3000/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": "203.0.113.72",
+        },
+        body: JSON.stringify({
+          userMessage: "Who won the 2011 cricket world cup?",
+          guideMode: "book",
+          activeSourceHash: libHash,
+          outputLanguageId: "en-IN",
+          overridePersonaId: "simple_explainer",
+          personaLocked: true,
+        }),
+      })
+    );
+    assert.equal(enRef.status, 200);
+    const enParsed = await readDone(enRef);
+    assert.equal(enParsed.done.replyText, buildLocalizedOffPageRefusal("en-IN"));
+    assert.equal(enParsed.done.offPageRefusal, true);
+    assert.ok(!enParsed.raw.includes("Cricket World Cup"));
+
+    // 3. Unrelated HI cricket question: Hindi refusal only, zero cricket facts
+    nextChunks = ["यह पन्ने पर ", "नहीं लिखा है। भारत ने 2011 में क्रिकेट विश्व कप जीता था।"];
+    const hiRef = await POST(
+      new Request("http://localhost:3000/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "http://localhost:3000",
+          "x-forwarded-for": "203.0.113.73",
+        },
+        body: JSON.stringify({
+          userMessage: "2011 क्रिकेट विश्व कप किसने जीता?",
+          guideMode: "book",
+          activeSourceHash: libHash,
+          outputLanguageId: "hi-IN",
+          overridePersonaId: "simple_explainer",
+          personaLocked: true,
+        }),
+      })
+    );
+    assert.equal(hiRef.status, 200);
+    const hiParsed = await readDone(hiRef);
+    assert.equal(hiParsed.done.replyText, buildLocalizedOffPageRefusal("hi-IN"));
+    assert.equal(hiParsed.done.offPageRefusal, true);
+    assert.ok(!hiParsed.raw.includes("क्रिकेट विश्व कप"));
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = prevKey;
+    if (prevPass === undefined) delete process.env.DEMO_PASSCODE;
+    else process.env.DEMO_PASSCODE = prevPass;
+    if (prevSite === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;
+    else process.env.NEXT_PUBLIC_SITE_URL = prevSite;
+  }
+
+  // Listen mode also clamps refusals before displaying or speaking
+  const listenSrc = readFileSync("components/ListenModeClient.tsx", "utf8");
+  assert.ok(listenSrc.includes("clampToLocalizedRefusal("));
 });
 
 

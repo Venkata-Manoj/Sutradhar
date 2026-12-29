@@ -1,4 +1,9 @@
 import type { VisionStatus, VisualContext } from "./types.ts";
+import {
+  ALL_OFF_PAGE_PREFIXES,
+  buildLocalizedOffPageRefusal,
+  matchOffPageRefusalPrefix,
+} from "./ui-strings.ts";
 
 const INJECTION_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   {
@@ -205,4 +210,76 @@ export function buildUntrustedVisualBlock(ctx: VisualContext, maxChars = 12_000)
     clipped || "[No readable text extracted]",
     "</untrusted_image_data>",
   ].join("\n");
+}
+
+const MAX_OFF_PAGE_PREFIX_LEN = ALL_OFF_PAGE_PREFIXES.reduce(
+  (max, p) => Math.max(max, p.length),
+  0
+);
+
+/**
+ * Classifies a buffered opening prefix from a Book/Listen answer stream.
+ * - "refusal": starts with a localized off-page refusal prefix (must truncate immediately, never append outside facts).
+ * - "pending": could still become a refusal prefix as more tokens arrive; keep buffering.
+ * - "supported": safe to release buffer and stream normally.
+ */
+export function classifyStreamRefusalBuffer(
+  rawOpening: string
+): "refusal" | "pending" | "supported" {
+  const trimmed = (rawOpening || "").trimStart();
+  if (!trimmed) return "pending";
+  if (matchOffPageRefusalPrefix(trimmed) !== null) return "refusal";
+  const lower = trimmed.toLowerCase();
+  const couldMatch = ALL_OFF_PAGE_PREFIXES.some((prefix) =>
+    prefix.toLowerCase().startsWith(lower)
+  );
+  if (couldMatch && lower.length <= MAX_OFF_PAGE_PREFIX_LEN) {
+    return "pending";
+  }
+  return "supported";
+}
+
+/**
+ * Ensures any answer that begins with a localized off-page refusal ends strictly
+ * at the localized refusal line + "Ask me something about this page." with zero outside facts.
+ */
+export function clampToLocalizedRefusal(
+  text: string,
+  languageId?: string
+): { text: string; refused: boolean } {
+  const trimmed = (text || "").trim();
+  if (!trimmed) return { text: "", refused: false };
+  if (matchOffPageRefusalPrefix(trimmed) !== null) {
+    return { text: buildLocalizedOffPageRefusal(languageId), refused: true };
+  }
+  return { text: trimmed, refused: false };
+}
+
+/**
+ * Verifies that an evidence quote belongs to the exact active source hash and OCR text.
+ */
+export function bindEvidenceQuoteToSource(params: {
+  activeSourceHash?: string | null;
+  sourceText: string;
+  quote?: string | null;
+  quoteSourceHash?: string | null;
+}): { valid: boolean; sourceHash: string | null } {
+  const activeHash = (params.activeSourceHash || "").trim().toLowerCase() || null;
+  const quoteHash = (params.quoteSourceHash || "").trim().toLowerCase() || null;
+  if (!activeHash || !quoteHash || activeHash !== quoteHash) {
+    return { valid: false, sourceHash: activeHash };
+  }
+  const norm = (s: string) =>
+    s
+      .replace(/\s+/g, " ")
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .trim()
+      .toLowerCase();
+  const q = norm(params.quote || "");
+  const src = norm(params.sourceText || "");
+  if (!q || !src || !src.includes(q)) {
+    return { valid: false, sourceHash: activeHash };
+  }
+  return { valid: true, sourceHash: activeHash };
 }

@@ -6,7 +6,7 @@ import { getOutputLanguage, isAllowedLanguageId } from "@/lib/languages";
 import { loadListenSourceAsync } from "@/lib/listen-store";
 import { SAMPLE_INPUTS_BY_ID } from "@/lib/sample-inputs";
 import { applySampleNameMap } from "@/lib/sample-names";
-import { getUiStrings } from "@/lib/ui-strings";
+import { buildLocalizedOffPageRefusal, getUiStrings } from "@/lib/ui-strings";
 import { callChatCompletionStream, type ChatMessage } from "@/lib/sarvam-client";
 import {
   DailyCapExceededError,
@@ -28,7 +28,12 @@ import {
 } from "@/lib/session-store";
 import { stripLeakedMetaHeader, stripLeadingInternalTag, stripUntrustedTags } from "@/lib/tts-utils";
 import type { ConversationTurn } from "@/lib/types";
-import { buildUntrustedVisualBlock, structureVisionOutput } from "@/lib/visual-context";
+import {
+  buildUntrustedVisualBlock,
+  clampToLocalizedRefusal,
+  classifyStreamRefusalBuffer,
+  structureVisionOutput,
+} from "@/lib/visual-context";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -197,8 +202,9 @@ export async function POST(request: Request) {
     activeVisual?.sourceType ?? "text"
   );
   const uiStrings = getUiStrings(langOption.id);
+  const localizedRefusal = buildLocalizedOffPageRefusal(langOption.id);
   const systemPrompt = activeVisual?.ocrText?.trim()
-    ? `${baseSystemPrompt}\nOFF-PAGE RULE: If the user asks something the provided page text does NOT cover, reply with ONLY "${uiStrings.offPagePrefix} Ask me something about this page." (keeping the exact localized prefix above) and NOTHING else. Do NOT give any general answer, outside facts, or speculation after it.`
+    ? `${baseSystemPrompt}\nOFF-PAGE RULE: If the user asks something the provided page text does NOT cover, reply with ONLY "${localizedRefusal}" (keeping the exact localized prefix "${uiStrings.offPagePrefix}") and NOTHING else. Do NOT give any general answer, outside facts, or speculation after it.`
     : baseSystemPrompt;
 
   const messages: ChatMessage[] = [{ role: "system", content: systemPrompt }];
@@ -315,12 +321,42 @@ export async function POST(request: Request) {
       let prefixBuffer = "";
       let prefixResolved = false;
       let tagTailBuffer = "";
+      let refusalBuffer = "";
+      let refusalGateResolved = !(
+        visualContextUsed &&
+        Boolean(activeVisual?.ocrText?.trim()) &&
+        body?.guideMode === "book"
+      );
+      let offPageRefused = false;
       let fullReply = "";
       let ttftMs = 0;
 
       const emitCleanText = (rawChunk: string) => {
+        if (offPageRefused) return;
         const cleaned = stripUntrustedTags(rawChunk);
         if (!cleaned) return;
+        if (!refusalGateResolved) {
+          refusalBuffer += cleaned;
+          const decision = classifyStreamRefusalBuffer(refusalBuffer);
+          if (decision === "pending") return;
+          if (decision === "refusal") {
+            offPageRefused = true;
+            refusalGateResolved = true;
+            refusalBuffer = "";
+            if (!ttftMs) ttftMs = Date.now() - start;
+            fullReply = localizedRefusal;
+            send("token", { text: localizedRefusal });
+            void reader.cancel().catch(() => {});
+            return;
+          }
+          refusalGateResolved = true;
+          const released = refusalBuffer;
+          refusalBuffer = "";
+          if (!ttftMs) ttftMs = Date.now() - start;
+          fullReply += released;
+          send("token", { text: released });
+          return;
+        }
         if (!ttftMs) ttftMs = Date.now() - start;
         fullReply += cleaned;
         send("token", { text: cleaned });
@@ -388,7 +424,7 @@ export async function POST(request: Request) {
       };
 
       try {
-        while (true) {
+        while (!offPageRefused) {
           if (request.signal.aborted) break;
           const { done, value } = await reader.read();
           if (done) break;
@@ -398,6 +434,7 @@ export async function POST(request: Request) {
           sseBuffer = lines.pop() ?? "";
 
           for (const rawLine of lines) {
+            if (offPageRefused) break;
             const line = rawLine.trim();
             if (!line.startsWith("data:")) continue;
             const dataStr = line.slice(5).trim();
@@ -417,18 +454,36 @@ export async function POST(request: Request) {
           }
         }
 
-        if (!prefixResolved && prefixBuffer) {
+        if (!offPageRefused && !prefixResolved && prefixBuffer) {
           emitToken(stripLeakedMetaHeader(prefixBuffer));
         }
-        if (tagTailBuffer) {
+        if (!offPageRefused && tagTailBuffer) {
           emitCleanText(tagTailBuffer);
           tagTailBuffer = "";
+        }
+        if (!offPageRefused && !refusalGateResolved && refusalBuffer) {
+          const clamped = clampToLocalizedRefusal(refusalBuffer, langOption.id);
+          refusalGateResolved = true;
+          refusalBuffer = "";
+          if (clamped.refused) {
+            offPageRefused = true;
+            fullReply = clamped.text;
+          } else {
+            fullReply += clamped.text;
+          }
+          if (!ttftMs) ttftMs = Date.now() - start;
+          send("token", { text: clamped.text });
         }
 
         if (request.signal.aborted) return;
 
         const totalMs = Date.now() - start;
-        const cleanFinal = stripLeakedMetaHeader(fullReply).trim();
+        const clampedFinal =
+          body?.guideMode === "book" && visualContextUsed
+            ? clampToLocalizedRefusal(stripLeakedMetaHeader(fullReply), langOption.id)
+            : { text: stripLeakedMetaHeader(fullReply).trim(), refused: false };
+        const cleanFinal = clampedFinal.text;
+        offPageRefused = offPageRefused || clampedFinal.refused;
 
         if (!cleanFinal) {
           send("error", { error: "Sarvam 105B completed without emitting text." });
@@ -493,6 +548,8 @@ export async function POST(request: Request) {
           routing,
           visualContextUsed,
           visionStatus: activeVisual?.visionStatus ?? "text_only",
+          evidenceSourceHash: activeVisual?.imageHash ?? null,
+          offPageRefusal: offPageRefused,
           replyText: cleanNormalizedFinal,
           ttftMs: ttftMs || totalMs,
           totalMs,
