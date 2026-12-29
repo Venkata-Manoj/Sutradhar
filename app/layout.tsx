@@ -30,6 +30,7 @@ const notoSerifDeva = Noto_Serif_Devanagari({
   subsets: ["devanagari"],
   variable: "--font-display-deva",
   display: "swap",
+  preload: false,
 });
 
 const notoSans = Noto_Sans({
@@ -42,54 +43,63 @@ const notoDeva = Noto_Sans_Devanagari({
   subsets: ["devanagari"],
   variable: "--font-deva",
   display: "swap",
+  preload: false,
 });
 
 const notoBengali = Noto_Sans_Bengali({
   subsets: ["bengali"],
   variable: "--font-bengali",
   display: "swap",
+  preload: false,
 });
 
 const notoGujarati = Noto_Sans_Gujarati({
   subsets: ["gujarati"],
   variable: "--font-gujarati",
   display: "swap",
+  preload: false,
 });
 
 const notoGurmukhi = Noto_Sans_Gurmukhi({
   subsets: ["gurmukhi"],
   variable: "--font-gurmukhi",
   display: "swap",
+  preload: false,
 });
 
 const notoOriya = Noto_Sans_Oriya({
   subsets: ["oriya"],
   variable: "--font-oriya",
   display: "swap",
+  preload: false,
 });
 
 const notoTamil = Noto_Sans_Tamil({
   subsets: ["tamil"],
   variable: "--font-tamil",
   display: "swap",
+  preload: false,
 });
 
 const notoTelugu = Noto_Sans_Telugu({
   subsets: ["telugu"],
   variable: "--font-telugu",
   display: "swap",
+  preload: false,
 });
 
 const notoKannada = Noto_Sans_Kannada({
   subsets: ["kannada"],
   variable: "--font-kannada",
   display: "swap",
+  preload: false,
 });
 
 const notoMalayalam = Noto_Sans_Malayalam({
   subsets: ["malayalam"],
   variable: "--font-malayalam",
   display: "swap",
+  preload: false,
 });
 
 const atkinson = Atkinson_Hyperlegible({
@@ -97,12 +107,14 @@ const atkinson = Atkinson_Hyperlegible({
   weight: ["400", "700"],
   variable: "--font-atkinson",
   display: "swap",
+  preload: false,
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
   display: "swap",
+  preload: false,
 });
 
 function resolveSiteUrl(): string {

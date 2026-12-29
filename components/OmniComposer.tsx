@@ -4194,12 +4194,12 @@ export function OmniComposer() {
           shareReady={Boolean(activeReceipt) || familyCardOpen}
         />
 
-        {/* 2-Pane Sarvam Playground Split */}
-        <div className="grid lg:grid-cols-12">
+        {/* 2-Pane Sarvam Playground Split: phones show source -> explanation -> collapsible original; wide screens pair page left & explanation right */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-start">
           {/* LEFT RAIL: Source, Voice Selector, Language & Controls */}
           <aside
             id="studio-left-rail"
-            className="space-y-5 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)]/55 p-4 sm:p-5 lg:col-span-4 lg:border-b-0 lg:border-r"
+            className="order-1 space-y-5 border-b border-[var(--border-hairline)] bg-[var(--surface-rail)]/55 p-4 sm:p-5 lg:order-none lg:col-span-5 lg:col-start-1 lg:row-start-1 lg:border-b-0 lg:border-r"
           >
             {/* 1. Source Upload & Preview */}
             <div className="space-y-2.5">
@@ -4349,14 +4349,14 @@ export function OmniComposer() {
             {/* 2. Voice Picker */}
             <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
               <div>
-                <span className="block text-xs font-semibold text-[var(--ink-primary)]">
-                  Narrator voice
+                <span className="block text-sm font-semibold text-[var(--ink-primary)]">
+                  Reading style (optional)
                 </span>
-                <p className="text-[11px] text-[var(--ink-muted)]">
-                  Pick how you want the page explained. Your page stays the same.
+                <p className="text-sm text-[var(--ink-muted)]">
+                  Keep the same page and switch how it is explained.
                 </p>
               </div>
-              <div className="grid gap-1.5" role="group" aria-label="Select narrator voice">
+              <div className="grid gap-1.5" role="group" aria-label="Select reading style">
                 {PERSONA_LIST.map((p) => {
                   const active = selectedPersona === p.id;
                   const plain = getPlainVoiceLabel(p.id);
@@ -4379,10 +4379,10 @@ export function OmniComposer() {
                           style={{ backgroundColor: p.theme.accentColor }}
                         />
                         <span className="min-w-0 leading-tight">
-                          <span className="block text-xs font-semibold">
+                          <span className="block text-sm font-semibold">
                             {plain.title}
                           </span>
-                          <span className="block truncate text-[11px] font-normal text-[var(--ink-muted)]">
+                          <span className="block truncate text-sm font-normal text-[var(--ink-muted)]">
                             {p.displayName} · {p.nativeName}
                           </span>
                         </span>
@@ -4397,10 +4397,10 @@ export function OmniComposer() {
             {guideMode === "book" && (
               <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
                 <div>
-                  <span className="block text-xs font-semibold text-[var(--ink-primary)]">
+                  <span className="block text-sm font-semibold text-[var(--ink-primary)]">
                     Reading level
                   </span>
-                  <p className="text-[11px] text-[var(--ink-muted)]">
+                  <p className="text-sm text-[var(--ink-muted)]">
                     Choose simpler words or deeper details for answers and quizzes.
                   </p>
                 </div>
@@ -4415,7 +4415,7 @@ export function OmniComposer() {
                         aria-pressed={active}
                         onClick={() => selectReadingLevel(lvl.id)}
                         title={lvl.shortHint}
-                        className={`min-h-[38px] cursor-pointer rounded-[10px] border px-2 py-1 text-center text-[11px] font-medium transition-colors ${
+                        className={`min-h-[44px] cursor-pointer rounded-[10px] border px-2 py-1.5 text-center text-sm font-medium transition-colors ${
                           active
                             ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)] text-[var(--neel-text)] font-semibold"
                             : "border-[var(--border-hairline)] bg-[var(--surface-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
@@ -4423,7 +4423,7 @@ export function OmniComposer() {
                       >
                         <span className="block">{lvl.label}</span>
                         <span
-                          className={`block text-[10px] font-normal ${
+                          className={`block text-xs font-normal ${
                             active
                               ? "text-[var(--neel-text)]"
                               : "text-[var(--ink-muted)]"
@@ -4562,8 +4562,51 @@ export function OmniComposer() {
             )}
           </aside>
 
+          {/* PAIRED ORIGINAL PAGE: sits below explanation on phones, paired on left column at lg+ */}
+          {Boolean(visualContext?.ocrText) && (
+            <div
+              className={
+                activeTab === "read"
+                  ? "order-3 border-t border-[var(--border-hairline)] bg-[var(--surface-rail)]/35 p-4 sm:p-5 lg:order-none lg:col-span-5 lg:col-start-1 lg:row-start-2 lg:border-r lg:border-t"
+                  : "hidden"
+              }
+            >
+              <WhatIReadPanel
+                visualContext={visualContext}
+                sampleId={activeSampleId}
+                outputLanguageId={outputLanguageId}
+                ocrLanguageCode={ocrLanguage}
+                resetKey={sourceResetKey}
+                highlightedLineIndex={highlightedLineIndex}
+                forceOpenKey={whatIReadOpenKey}
+                readAlong={readAlongState}
+                dataSaver={userSettings.dataSaver}
+                defaultOpenOnWide
+                onReadPageAloud={(idx) => handleReadPageAloud(idx ?? 0)}
+                onPlayBridgeAudio={(items, hash) => {
+                  if (items.length === 0) return;
+                  startReadAlong({
+                    targetId: `bridge:${hash}`,
+                    sentences: items.map((it) => it.text),
+                    startIndex: 0,
+                    personaId: selectedPersona,
+                    languageCode: items[0].languageCode,
+                    languageCodes: items.map((it) => it.languageCode),
+                    speaker: activeMeta?.voicePreset || "ashok_hi_news",
+                  });
+                }}
+                onClearHighlight={() => setHighlightedLineIndex(null)}
+                onTranslated={(ms) => setTranslateLatencyMs(ms)}
+                onLookupWord={(rawText, rect, contextText, sourceHash, sourceTitle) =>
+                  void handleLookupWord(rawText, rect, contextText, sourceHash, sourceTitle)
+                }
+                onUnauthorized={() => setNeedsUnlock(true)}
+              />
+            </div>
+          )}
+
           {/* RIGHT CANVAS: Active Stage, Output Thread, Composer & Audio Dock */}
-          <div className="flex min-h-[520px] flex-col lg:col-span-8">
+          <div className="order-2 flex min-h-[520px] flex-col lg:order-none lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2">
             {/* Active Voice Status Header */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3 sm:px-6">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -5855,42 +5898,6 @@ export function OmniComposer() {
             showToast("Loaded 5 starter words from Idgah.");
           }}
           onClearTrail={handleClearTrail}
-        />
-        </div>
-      )}
-
-      {/* Collapsible "What I read" Panel (kept mounted; visible on Read tab) */}
-      {Boolean(visualContext?.ocrText) && (
-        <div className={activeTab === "read" ? "block" : "hidden"}>
-        <WhatIReadPanel
-          visualContext={visualContext}
-          sampleId={activeSampleId}
-          outputLanguageId={outputLanguageId}
-          ocrLanguageCode={ocrLanguage}
-          resetKey={sourceResetKey}
-          highlightedLineIndex={highlightedLineIndex}
-          forceOpenKey={whatIReadOpenKey}
-          readAlong={readAlongState}
-          dataSaver={userSettings.dataSaver}
-          onReadPageAloud={(idx) => handleReadPageAloud(idx ?? 0)}
-          onPlayBridgeAudio={(items, hash) => {
-            if (items.length === 0) return;
-            startReadAlong({
-              targetId: `bridge:${hash}`,
-              sentences: items.map((it) => it.text),
-              startIndex: 0,
-              personaId: selectedPersona,
-              languageCode: items[0].languageCode,
-              languageCodes: items.map((it) => it.languageCode),
-              speaker: activeMeta?.voicePreset || "ashok_hi_news",
-            });
-          }}
-          onClearHighlight={() => setHighlightedLineIndex(null)}
-          onTranslated={(ms) => setTranslateLatencyMs(ms)}
-          onLookupWord={(rawText, rect, contextText, sourceHash, sourceTitle) =>
-            void handleLookupWord(rawText, rect, contextText, sourceHash, sourceTitle)
-          }
-          onUnauthorized={() => setNeedsUnlock(true)}
         />
         </div>
       )}

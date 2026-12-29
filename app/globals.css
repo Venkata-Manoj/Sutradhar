@@ -1,48 +1,50 @@
 @import "tailwindcss";
 
-/* Exact surface & brand tokens extracted from https://www.sarvam.ai/ */
+/* Warm paper surface tokens paired with Sarvam indigo & semantic accents */
 :root {
   color-scheme: light dark;
-  --surface-canvas: #fcfcfc;   /* --color-sf */
-  --surface-panel: #ffffff;    /* --color-sr-white */
-  --surface-subtle: #f0f0f0;   /* --color-sf-tertiary */
-  --surface-rail: #f5f5f5;     /* --color-sf-secondary */
-  --ink-primary: #141414;      /* --color-sr-black */
-  --ink-secondary: #3d3d3d;    /* --color-sr-grey-900 */
-  --ink-muted: #666666;        /* --color-sr-grey-700 */
-  --border-hairline: #e6e6e6;  /* --color-sf-quaternary / --color-sr-grey-300 */
-  --border-strong: #cccccc;    /* --color-sr-grey-400 */
+  --surface-canvas: #faf6ee;   /* warm paper background */
+  --surface-panel: #fffdf8;    /* elevated clean sheet */
+  --surface-subtle: #f1ece2;   /* soft warm tint */
+  --surface-rail: #f5f0e6;     /* quiet chrome surface */
+  --ink-primary: #171512;      /* deep warm ink */
+  --ink-secondary: #3a3630;    /* secondary ink (AA+) */
+  --ink-muted: #5c564e;        /* supporting label ink (~6.9:1 on panel) */
+  --border-hairline: #e5ddd0;  /* calm divider */
+  --border-strong: #c9bfb0;    /* interactive outline */
 
   /* Sarvam official chromatic ramps */
-  --neel: #4250d5;             /* --color-sr-indigo-700 */
-  --neel-soft: #e8effc;        /* --color-sr-indigo-100 */
-  --neel-border: #d2dff9;      /* --color-sr-indigo-200 */
-  --neel-text: #212191;        /* --color-sr-indigo-900 */
+  --neel: #4250d5;             /* primary indigo action */
+  --neel-soft: #e8effc;        /* indigo wash */
+  --neel-border: #d2dff9;      /* indigo border */
+  --neel-text: #212191;        /* indigo ink on light */
 
-  --turmeric: #e96c2f;         /* --color-sr-orange-700 (dot/graphic accent) */
-  --turmeric-text: #a5460f;    /* --color-sr-orange-900 (AA text on light) */
-  --turmeric-deep: #6b4c1c;    /* --color-sr-yellow-900 (AA warning text) */
+  --turmeric: #e96c2f;         /* graphic accent */
+  --turmeric-soft: #fef4e6;    /* soft amber notice surface */
+  --turmeric-border: #f0c994;  /* soft amber notice border */
+  --turmeric-text: #96410b;    /* AA warm amber text on paper */
+  --turmeric-deep: #6b4414;    /* AA warning text */
 
-  --kumkum: #a5460f;           /* --color-sr-orange-900 (AA button fill) */
-  --kumkum-soft: #feede6;      /* --color-sr-orange-100 */
-  --kumkum-border: #f9bb9e;    /* --color-sr-orange-300 */
-  --kumkum-text: #682906;      /* --color-sr-orange-950 */
+  --kumkum: #a5460f;           /* warm storytelling accent */
+  --kumkum-soft: #feede6;
+  --kumkum-border: #f9bb9e;
+  --kumkum-text: #682906;
 
-  --error-accent: #b81514;     /* --color-sr-red-500 */
-  --error-soft: #fde7e2;       /* --color-sr-red-50 */
-  --error-border: #eba18f;     /* --color-sr-red-200 */
-  --error-text: #a21913;       /* --color-sr-red-600 */
+  --error-accent: #b81514;
+  --error-soft: #fde7e2;
+  --error-border: #eba18f;
+  --error-text: #a21913;
 
-  --leaf: #496d21;             /* --color-sr-green-700 */
-  --leaf-soft: #f2f8eb;        /* --color-sr-green-50 */
-  --leaf-border: #c8e4b0;      /* --color-sr-green-200 */
-  --leaf-text: #263d0e;        /* --color-sr-green-900 */
+  --leaf: #496d21;
+  --leaf-soft: #f2f8eb;
+  --leaf-border: #c8e4b0;
+  --leaf-text: #263d0e;
 
   /* Compatibility aliases */
   --sarvam-blue: var(--neel);
-  --sarvam-indigo: #6a88e2;    /* --color-sr-indigo-500 */
-  --sarvam-saffron: #f38858;   /* --color-sr-orange-500 */
-  --sarvam-terracotta: #e96c2f;/* --color-sr-orange-700 */
+  --sarvam-indigo: #6a88e2;
+  --sarvam-saffron: #f38858;
+  --sarvam-terracotta: #e96c2f;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --thread-gradient: linear-gradient(
@@ -52,11 +54,11 @@
     #f38858 72%,
     #e96c2f 100%
   );
-  --btn-primary-bg: #141414;
-  --btn-primary-bg-hover: #292929;
+  --btn-primary-bg: #4250d5;
+  --btn-primary-bg-hover: #3340b8;
   --btn-primary-text: #ffffff;
-  --kolam-dot: #d1d5db;
-  --border-band-opacity: 0.14;
+  --kolam-dot: rgba(92, 86, 78, 0.14);
+  --border-band-opacity: 0.08;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -74,6 +76,8 @@
     --neel-soft: #1d2248;
     --neel-border: #3a4691;
     --neel-text: #dce6fc;
+    --turmeric-soft: #332410;
+    --turmeric-border: #785524;
     --turmeric-text: #ffcbae;
     --turmeric-deep: #ffcf86;
     --kumkum-soft: #331c10;
@@ -87,11 +91,11 @@
     --leaf-text: #d5efc0;
 
     --sarvam-blue: #81a0e9;
-    --btn-primary-bg: #fcfcfc;
-    --btn-primary-bg-hover: #e6e6e6;
+    --btn-primary-bg: #81a0e9;
+    --btn-primary-bg-hover: #9ab3f0;
     --btn-primary-text: #141414;
     --kolam-dot: #333845;
-    --border-band-opacity: 0.18;
+    --border-band-opacity: 0.12;
   }
 }
 
@@ -110,6 +114,8 @@
   --neel-soft: #1d2248;
   --neel-border: #3a4691;
   --neel-text: #dce6fc;
+  --turmeric-soft: #332410;
+  --turmeric-border: #785524;
   --turmeric-text: #ffcbae;
   --turmeric-deep: #ffcf86;
   --kumkum-soft: #331c10;
@@ -123,11 +129,11 @@
   --leaf-text: #d5efc0;
 
   --sarvam-blue: #81a0e9;
-  --btn-primary-bg: #fcfcfc;
-  --btn-primary-bg-hover: #e6e6e6;
+  --btn-primary-bg: #81a0e9;
+  --btn-primary-bg-hover: #9ab3f0;
   --btn-primary-text: #141414;
   --kolam-dot: #333845;
-  --border-band-opacity: 0.18;
+  --border-band-opacity: 0.12;
 }
 
 :root[data-theme="light"] {
@@ -168,6 +174,15 @@ select,
 input,
 textarea {
   touch-action: manipulation;
+}
+
+input[type="text"],
+input[type="search"],
+input[type="password"],
+input[type="number"],
+textarea,
+select {
+  font-size: 1rem;
 }
 
 .tap-target {
@@ -438,8 +453,8 @@ a {
 }
 
 .persona-response-surface {
-  --p-font-size: 15.5px;
-  --p-line-height: 1.7;
+  --p-font-size: 1.125rem; /* 18px comfortable reading default */
+  --p-line-height: 1.65;
   --p-pad: 1.25rem;
   --p-gap: 0.75rem;
   font-size: var(--p-font-size);
@@ -448,11 +463,11 @@ a {
 }
 
 .persona-response-surface[data-font-scale="compact"] {
-  --p-font-size: 14.5px;
+  --p-font-size: 1.0625rem; /* 17px */
 }
 
 .persona-response-surface[data-font-scale="comfortable"] {
-  --p-font-size: 16.5px;
+  --p-font-size: 1.25rem; /* 20px */
 }
 
 .persona-response-surface[data-density="tight"] {
@@ -461,12 +476,38 @@ a {
 }
 
 .persona-response-surface[data-density="relaxed"] {
-  --p-pad: 1.375rem;
-  --p-line-height: 1.8;
+  --p-pad: 1.5rem;
+  --p-line-height: 1.82;
 }
 
 .persona-response-surface[data-contrast="high"] {
   color: var(--ink-primary);
+}
+
+/* Script-aware line height so Indic matras & stacked vowels never clip */
+.indic-prose,
+[data-script="indic"],
+:lang(hi),
+:lang(mr),
+:lang(bn),
+:lang(gu),
+:lang(pa),
+:lang(or),
+:lang(od),
+:lang(ta),
+:lang(te),
+:lang(kn),
+:lang(ml) {
+  line-height: 1.82;
+}
+
+.reading-measure {
+  max-width: 60ch;
+}
+
+.reading-body-text {
+  font-size: 1.125rem;
+  line-height: 1.72;
 }
 
 /* Phase G: Purposeful pure-CSS motion (<= 400ms except scan/thread loops) */

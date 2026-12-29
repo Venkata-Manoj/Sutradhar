@@ -55,6 +55,7 @@ export function WhatIReadPanel({
   forceOpenKey,
   readAlong = null,
   dataSaver = false,
+  defaultOpenOnWide = false,
   onReadPageAloud,
   onPlayBridgeAudio,
   onClearHighlight,
@@ -71,6 +72,7 @@ export function WhatIReadPanel({
   forceOpenKey?: number;
   readAlong?: ReadAlongState | null;
   dataSaver?: boolean;
+  defaultOpenOnWide?: boolean;
   onReadPageAloud?: (startIndex?: number) => void;
   onPlayBridgeAudio?: (
     items: Array<{
@@ -104,6 +106,14 @@ export function WhatIReadPanel({
   const [error, setError] = useState<string | null>(null);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const lineRef = useRef<HTMLDivElement | null>(null);
+
+  // Open automatically on wide desktop screens when paired side-by-side; stay collapsible on phones
+  useEffect(() => {
+    if (!defaultOpenOnWide || typeof window === "undefined") return;
+    if (window.matchMedia?.("(min-width: 1024px)").matches) {
+      setOpen(true);
+    }
+  }, [defaultOpenOnWide, resetKey]);
 
   // Reset per-source translation & bridge UI when a new source loads
   useEffect(() => {
@@ -140,6 +150,8 @@ export function WhatIReadPanel({
     outputLanguageId !== "tenglish" &&
     sourceCode === langOption.ttsLanguageCode;
   const sourceLangLabel = getOutputLanguage(sourceCode).label;
+  const sourceIsIndic = sourceCode !== "en-IN" && sourceCode !== "en";
+  const targetIsIndic = langOption.ttsLanguageCode !== "en-IN" && langOption.ttsLanguageCode !== "en";
   const canTransliterate = isTransliterationPairSupported(
     sourceCode,
     langOption.ttsLanguageCode
@@ -335,14 +347,14 @@ export function WhatIReadPanel({
         aria-expanded={open}
         className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-subtle)]/60 sm:px-5"
       >
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold text-[var(--ink-primary)]">What I read</span>
-          <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
+          <span className="font-mono-data text-sm text-[var(--ink-muted)]">
             {lines.filter((l) => l.trim()).length}{" "}
             {lines.filter((l) => l.trim()).length === 1 ? "line" : "lines"}
           </span>
           {typeof highlightedLineIndex === "number" && highlightedLineIndex >= 0 && (
-            <span className="rounded-full bg-[var(--kumkum-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--kumkum-text)]">
+            <span className="rounded-full bg-[var(--kumkum-soft)] px-2.5 py-0.5 text-sm font-medium text-[var(--kumkum-text)]">
               Line {highlightedLineIndex + 1} highlighted
             </span>
           )}
@@ -366,7 +378,7 @@ export function WhatIReadPanel({
                 }
               }}
               aria-label="Read the page aloud"
-              className="inline-flex min-h-[28px] cursor-pointer items-center rounded-full border border-[var(--neel-border)] bg-[var(--neel-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--neel-text)] hover:opacity-90"
+              className="inline-flex min-h-[36px] cursor-pointer items-center rounded-full border border-[var(--neel-border)] bg-[var(--neel-soft)] px-3 py-1 text-sm font-medium text-[var(--neel-text)] hover:opacity-90"
             >
               {isPageReading ? "Reading page…" : "Read the page aloud"}
             </span>
@@ -388,22 +400,22 @@ export function WhatIReadPanel({
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {sameLanguage ? (
-              <p className="text-xs font-medium text-[var(--ink-secondary)]">
-                Already in {langOption.label}
+              <p className="text-sm font-medium text-[var(--ink-secondary)]">
+                Already in {langOption.nativeLabel} ({langOption.label})
               </p>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-primary)]">
+                <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-medium text-[var(--ink-primary)]">
                   <input
                     type="checkbox"
                     checked={bridgeMode}
                     onChange={(e) => void toggleBridge(e.target.checked)}
                     className="h-4 w-4 accent-[var(--sarvam-blue)]"
                   />
-                  <span>Two languages side by side ({langOption.label})</span>
+                  <span>Two languages side by side ({langOption.nativeLabel})</span>
                 </label>
                 {bridgeMode && canTransliterate && (
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
+                  <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-medium text-[var(--ink-secondary)]">
                     <input
                       type="checkbox"
                       checked={showMyScript}
@@ -469,13 +481,13 @@ export function WhatIReadPanel({
           )}
 
           {!sameLanguage && bridgeMode && (
-            <div className="space-y-2 rounded-[10px] border border-[var(--neel-border)] bg-[var(--surface-canvas)] p-3">
-              <p className="text-[11px] font-semibold text-[var(--ink-secondary)]">
-                Bridge view · original sentence + {langOption.label} underneath
+            <div className="space-y-3 border-t border-[var(--border-hairline)] pt-3">
+              <p className="text-sm font-semibold text-[var(--ink-secondary)]">
+                Two languages side by side · original + {langOption.nativeLabel} ({langOption.label})
                 {bridgeLoading ? " · translating…" : ""}
                 {translitLoading ? " · transliterating…" : ""}
               </p>
-              <div className="max-h-72 space-y-2 overflow-auto">
+              <div className="max-h-96 divide-y divide-[var(--border-hairline)] overflow-auto lg:max-h-[34rem]">
                 {pageSentences.map((sentence, idx) => {
                   const tKey = bridgeSentenceKey(sentence, outputLanguageId);
                   const tlKey = bridgeSentenceKey(sentence, `tl:${langOption.ttsLanguageCode}`);
@@ -487,15 +499,25 @@ export function WhatIReadPanel({
                   return (
                     <div
                       key={idx}
-                      className={`rounded-[8px] border px-3 py-2 text-xs transition-colors ${
+                      className={`reading-measure py-3 text-[17px] transition-colors ${
                         pairActive
-                          ? "border-[var(--sarvam-blue)] bg-[var(--neel-soft)]"
-                          : "border-[var(--border-hairline)] bg-[var(--surface-panel)]"
+                          ? "rounded-[8px] bg-[var(--neel-soft)] px-3"
+                          : ""
                       }`}
                     >
-                      <p className="font-medium text-[var(--ink-primary)]">{sentence}</p>
+                      <p
+                        lang={sourceCode}
+                        data-script={sourceIsIndic ? "indic" : "latin"}
+                        className="font-medium leading-[1.7] text-[var(--ink-primary)]"
+                      >
+                        {sentence}
+                      </p>
                       {showMyScript && canTransliterate && translit && (
-                        <p className="mt-0.5 italic text-[var(--ink-muted)]">
+                        <p
+                          lang={langOption.ttsLanguageCode}
+                          data-script={targetIsIndic ? "indic" : "latin"}
+                          className="mt-1 text-sm italic text-[var(--ink-muted)]"
+                        >
                           <span className="mr-1 font-medium not-italic">
                             {sourceLangLabel} sounds in {langOption.label} letters:
                           </span>
@@ -503,11 +525,15 @@ export function WhatIReadPanel({
                         </p>
                       )}
                       {trans ? (
-                        <p className="mt-1 text-[var(--neel-text)]">
+                        <p
+                          lang={langOption.ttsLanguageCode}
+                          data-script={targetIsIndic ? "indic" : "latin"}
+                          className="mt-1.5 leading-[1.75] text-[var(--neel-text)]"
+                        >
                           {applySampleNameMap(stripBridgeMarkers(trans), sampleId, outputLanguageId)}
                         </p>
                       ) : bridgeLoading ? (
-                        <div className="skeleton-shimmer mt-1.5 h-3 w-3/4 rounded" />
+                        <div className="skeleton-shimmer mt-2 h-3.5 w-3/4 rounded" />
                       ) : null}
                     </div>
                   );
@@ -517,16 +543,18 @@ export function WhatIReadPanel({
           )}
 
           <div
-            className={`grid gap-3 ${
+            className={`grid gap-4 border-t border-[var(--border-hairline)] pt-3 ${
               !sameLanguage && showTranslation ? "md:grid-cols-2" : "grid-cols-1"
             }`}
           >
-            <div className="rounded-[10px] bg-[var(--surface-subtle)]/70 p-3">
-              <p className="mb-1.5 text-[11px] font-semibold text-[var(--ink-secondary)]">
-                Original extracted text · select up to 4 words for meaning
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-[var(--ink-secondary)]">
+                Original text · select up to 4 words for meaning
               </p>
               <div
-                className="max-h-60 space-y-1 overflow-auto text-xs leading-relaxed select-text"
+                lang={sourceCode}
+                data-script={sourceIsIndic ? "indic" : "latin"}
+                className="reading-measure max-h-80 space-y-1.5 overflow-auto text-[18px] leading-[1.72] select-text lg:max-h-[34rem]"
                 onMouseUp={() => {
                   if (!onLookupWord || !visualContext) return;
                   const sel = window.getSelection();

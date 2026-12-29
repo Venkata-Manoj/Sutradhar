@@ -228,6 +228,13 @@ export function MessageList({
 
         const pMeta = PERSONAS_BY_ID[msg.personaId];
         const msgUi = getUiStrings(msg.languageId);
+        const msgLangAttr =
+          msg.languageId === "hinglish"
+            ? "hi-IN"
+            : msg.languageId === "tenglish"
+              ? "te-IN"
+              : msg.languageId;
+        const msgIsIndic = msg.languageId !== "en-IN" && msg.languageId !== "en";
         const canTapSentence = Boolean(msg.sourceOcrText?.trim() || canHighlightSource);
         const shareSnippet = `${msg.personaLabel} (${msg.languageLabel}): ${msg.text.slice(0, 240)}${msg.text.length > 240 ? "…" : ""}`;
         const siteUrl =
@@ -244,27 +251,27 @@ export function MessageList({
             data-contrast={msg.theme.contrastMode}
             style={{ borderColor: msg.theme.accentBorder }}
           >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
+              <div className="flex flex-wrap items-center gap-1.5 text-sm">
                 <span data-persona={msg.personaId} className="persona-text font-semibold">
                   {msg.personaLabel}
                 </span>
                 {pMeta?.nativeName && (
                   <>
                     <span className="text-[var(--ink-muted)]" aria-hidden="true">·</span>
-                    <span lang="hi" className="text-[11px] text-[var(--ink-muted)]">
+                    <span lang="hi" className="text-sm text-[var(--ink-muted)]">
                       {pMeta.nativeName}
                     </span>
                   </>
                 )}
                 <span className="text-[var(--ink-muted)]" aria-hidden="true">·</span>
-                <span className="text-[11px] text-[var(--ink-muted)]">
+                <span className="text-sm text-[var(--ink-muted)]">
                   {msg.languageLabel}
                 </span>
                 {pMeta?.voiceDisplayName && (
                   <>
                     <span className="text-[var(--ink-muted)]" aria-hidden="true">·</span>
-                    <span className="text-[11px] text-[var(--ink-muted)]">
+                    <span className="text-sm text-[var(--ink-muted)]">
                       {pMeta.voiceDisplayName}
                     </span>
                   </>
@@ -272,24 +279,24 @@ export function MessageList({
                 {msg.readingLevel && (
                   <>
                     <span className="text-[var(--ink-muted)]" aria-hidden="true">·</span>
-                    <span className="text-[11px] text-[var(--ink-muted)]">
+                    <span className="text-sm text-[var(--ink-muted)]">
                       {getReadingLevelLabel(msg.readingLevel)}
                     </span>
                   </>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onCopy(msg.id, msg.text)}
                   aria-label="Copy answer"
-                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
+                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-panel)] px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)]"
                 >
                   {copiedId === msg.id ? (
-                    <CheckIcon className="h-3 w-3 text-[var(--leaf-text)]" />
+                    <CheckIcon className="h-3.5 w-3.5 text-[var(--leaf-text)]" />
                   ) : (
-                    <CopyIcon className="h-3 w-3" />
+                    <CopyIcon className="h-3.5 w-3.5" />
                   )}
                   <span>{copiedId === msg.id ? "Copied" : "Copy"}</span>
                 </button>
@@ -297,10 +304,10 @@ export function MessageList({
                   type="button"
                   onClick={() => onSpeak(msg)}
                   aria-label={`Play answer in ${msg.personaLabel} voice`}
-                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[#fcfcfc] hover:opacity-90"
+                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium text-[#fcfcfc] hover:opacity-90"
                   style={{ backgroundColor: msg.theme.accentColor }}
                 >
-                  <PlayIcon className="h-2.5 w-2.5" />
+                  <PlayIcon className="h-3 w-3" />
                   <span>Speak</span>
                 </button>
               </div>
@@ -308,7 +315,9 @@ export function MessageList({
 
             {canTapSentence && onHighlightSentence ? (
               <div
-                className="max-w-[70ch] space-y-1 select-text"
+                lang={msgLangAttr}
+                data-script={msgIsIndic ? "indic" : "latin"}
+                className="reading-measure space-y-1.5 select-text"
                 onMouseUp={() => {
                   if (!onLookupWord) return;
                   const sel = window.getSelection();
@@ -392,7 +401,7 @@ export function MessageList({
                     </button>
                   );
                 })}
-                <p className="pt-1.5 text-[11px] text-[var(--ink-muted)]">
+                <p className="pt-2 text-sm text-[var(--ink-muted)]">
                   {dataSaver
                     ? "Data saver is on: audio read-along is paused. Tap a sentence to highlight its source line."
                     : msg.cachedAudioUrl && msg.audioCoverage === "excerpt" && readAlong?.targetId !== msg.id
@@ -402,14 +411,16 @@ export function MessageList({
                         : msgUi.tapAnySentence}
                 </p>
                 {msg.cachedAudioUrl && msg.audioCoverage === "excerpt" && (
-                  <p className="mt-1 inline-flex rounded-full border border-[var(--turmeric-border)] bg-[var(--turmeric-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--turmeric-text)]">
+                  <p className="mt-1 inline-flex rounded-full border border-[var(--turmeric-border)] bg-[var(--turmeric-soft)] px-2.5 py-0.5 text-sm font-semibold text-[var(--turmeric-text)]">
                     Audio excerpt
                   </p>
                 )}
               </div>
             ) : (
               <p
-                className="max-w-[70ch] whitespace-pre-wrap select-text"
+                lang={msgLangAttr}
+                data-script={msgIsIndic ? "indic" : "latin"}
+                className="reading-measure whitespace-pre-wrap select-text"
                 onMouseUp={() => {
                   if (!onLookupWord) return;
                   const sel = window.getSelection();
@@ -660,7 +671,7 @@ export function MessageList({
           >
             {activeLabel} · narrating…
           </p>
-            <p className="max-w-[70ch] whitespace-pre-wrap stream-fade-up">
+            <p className="reading-measure whitespace-pre-wrap stream-fade-up">
             {streamingText}
             <span
               className="streaming-caret"
